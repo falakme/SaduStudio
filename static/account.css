@@ -42,6 +42,31 @@
 .auth-form input { min-height: 44px; border-radius: 8px; }
 .auth-form .button { min-height: 44px; margin-top: 12px; border-radius: 8px; }
 .auth-hint { color: var(--muted); font-size: 12px; }
+.auth-roles { border: 0; padding: 0; margin: 7px 0 0; }
+.auth-roles .field-label { padding: 0; margin: 0 0 6px; }
+.auth-role-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.auth-role-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fffefa;
+  cursor: pointer;
+}
+.auth-role-options label:has(:checked) { border-color: var(--wine); }
+.auth-role-options input[type="radio"] {
+  appearance: auto;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--wine);
+}
 .auth-panel .warning { margin-block: 13px 0; color: var(--wine-dark); }
 
 .account-header, .account-actions {

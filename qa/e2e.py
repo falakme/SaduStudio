@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, expect, sync_playwright
 
-from auth import PASSWORD, register
+from auth import PASSWORD, register, sign_in_as_admin
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument(
@@ -107,8 +107,26 @@ def check_account_persistence(browser) -> None:
     new_browser.close()
 
 
+def check_weaver_account(browser) -> None:
+    page = browser.new_page(viewport={"width": 320, "height": 780})
+    email = register(page, BASE, "/account", role="Weaver")
+    expect(page.get_by_text(f"{email} · Weaver")).to_be_visible()
+    expect(page.get_by_role("link", name="Open Weaver desk")).to_be_visible()
+    expect(page.get_by_role("link", name="Open Studio")).to_have_count(0)
+    page.get_by_role("button", name="Sign out").click()
+    page.wait_for_url("**/sign-in")
+    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    page.locator("#account-email").fill(email)
+    page.locator("#account-password").fill(PASSWORD)
+    page.get_by_role("button", name="Continue", exact=True).click()
+    page.wait_for_url("**/maker")
+    expect(page.get_by_role("heading", name="Your workbench")).to_be_visible()
+    assert page.request.get(f"{BASE}/operator").status == 403
+    page.close()
+
+
 def flow(page: Page, label: str, decline: bool) -> None:
-    register(page, BASE)
+    sign_in_as_admin(page, BASE, "/studio")
     page.goto(f"{BASE}/studio?product=bookmark")
     page.wait_for_load_state("networkidle")
     for product in ("bookmark", "scarf", "dress", "pillow"):
@@ -316,6 +334,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(**launch)
     assert_mobile_and_localized(browser)
     check_account_persistence(browser)
+    check_weaver_account(browser)
     for label, decline in (("ordinary", False), ("decline-rework", True)):
         context = browser.new_context(viewport={"width": 1440, "height": 1000})
         page = context.new_page()

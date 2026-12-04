@@ -5,7 +5,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from auth import register
+from auth import sign_in_as_admin
 
 
 SIZES = [(320, 720), (390, 844), (430, 900), (768, 1024),
@@ -153,7 +153,7 @@ def run(base_url, evidence):
         expect(page.get_by_role("region", name="About Al Sadu")).to_be_focused()
         make.click()
         page.wait_for_url("**/studio")
-        register(page, base_url, "/studio")
+        sign_in_as_admin(page, base_url, "/studio")
 
         for locale in ("en", "ar"):
             if locale == "ar":

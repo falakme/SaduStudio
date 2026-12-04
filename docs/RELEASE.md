@@ -19,6 +19,8 @@ Run the backend tests with an isolated temporary SQLite database and then run th
 .venv/bin/python -m pip install playwright==1.62.0
 .venv/bin/python -m playwright install chromium
 docker compose -p sadu-check up -d --build --wait
+export SADU_OPERATIONS_PASSWORD="$(openssl rand -hex 24)"
+docker compose -p sadu-check exec -T -e "SADU_OPERATIONS_PASSWORD=$SADU_OPERATIONS_PASSWORD" studio flask --app app set-operations-password
 .venv/bin/python qa/e2e.py
 .venv/bin/python qa/viewports.py
 docker compose -p sadu-check down

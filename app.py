@@ -9,6 +9,7 @@ from pathlib import Path
 from time import time_ns
 from urllib.parse import urlsplit
 
+import click
 import qrcode
 from qrcode.image.svg import SvgPathImage
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
@@ -89,6 +90,7 @@ def template_context():
             "csrf": session.get("csrf"), "state_name": state_name, "aed": aed,
             "date": date, "products": PRODUCTS, "colors": COLORS, "motifs": MOTIFS,
             "routes": ROUTES, "policy": POLICY, "account": g.get("account"),
+            "account_role": g.get("account_role", "buyer"),
             "sign_in_url": url_for("sign_in", next=request.full_path.rstrip("?"))}
 
 
@@ -111,14 +113,23 @@ def local_destination(destination, fallback="/"):
 
 
 def start_account_session(account, destination):
+    role = account["role"]
+    path = urlsplit(destination).path
+    if role == "operator" and path in {url_for("studio"), url_for("orders")}:
+        role = "buyer"
+    elif role == "operator" and path == url_for("seller"):
+        role = "maker"
+    elif role == "maker" and path in {url_for("studio"), url_for("orders"), url_for("operator")}:
+        destination = url_for("seller")
     session.clear()
     session.update(account=account["id"], buyer=account["id"], csrf=secrets.token_urlsafe(24),
-                   locale=account["locale"], role="buyer")
+                   locale=account["locale"], role=role)
     session.permanent = True
-    if urlsplit(destination).path == url_for("seller"):
-        session.update(role="maker", maker="b")
-    elif urlsplit(destination).path == url_for("operator"):
-        session["role"] = "operator"
+    if role == "maker":
+        session["maker"] = account["id"] if account["role"] == "maker" else "b"
+    if not destination:
+        destination = url_for({"buyer": "account_page", "maker": "seller", "operator": "operator"}[role])
+    return redirect(destination)
 
 
 @app.before_request
@@ -128,6 +139,16 @@ def session_and_expiry():
     account_id = session.get("account")
     g.account = db().execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone() if account_id else None
     if g.account:
+        g.account_role = g.account["role"]
+        if g.account_role == "operator" and g.account["email"].casefold() != s.OPERATIONS_EMAIL:
+            g.account_role = "buyer"
+        if g.account_role != "operator" or session.get("role") not in {"buyer", "maker", "operator"}:
+            if session.get("role") != g.account_role:
+                session["role"] = g.account_role
+        if g.account_role == "maker" and session.get("maker") != account_id:
+            session["maker"] = account_id
+        elif session.get("role") == "maker" and g.account_role == "operator" and session.get("maker") not in s.DEMO_MAKERS:
+            session["maker"] = "b"
         if session.get("buyer") != g.account["id"]:
             session["buyer"] = g.account["id"]
         if session.get("locale") != g.account["locale"]:
@@ -155,7 +176,7 @@ def session_and_expiry():
         s.ensure_workspace(db(), session["buyer"])
     if request.endpoint in {"orders", "seller", "operator", "order", "command", "work_order"}:
         with s.write(db()):
-            s.expire(db(), session["buyer"])
+            s.expire(db(), session["buyer"] if g.account_role == "buyer" else None)
 
 
 @app.after_request
@@ -202,20 +223,28 @@ def health():
 
 @app.route("/sign-in", methods=["GET", "POST"])
 def sign_in():
-    destination = local_destination(request.values.get("next"), url_for("account_page"))
+    requested_destination = request.values.get("next")
+    destination = local_destination(requested_destination, url_for("account_page") if requested_destination else "")
     if g.account:
         return redirect(url_for("account_page"))
     if request.method == "GET":
-        return render_template("auth.html", page="auth", destination=destination, email="")
+        signup_role = "maker" if urlsplit(destination).path == url_for("seller") else "buyer"
+        return render_template("auth.html", page="auth", destination=destination, email="", signup_role=signup_role)
 
     email = request.form.get("email", "").strip().casefold()
     password = request.form.get("password", "")
+    signup_role = request.form.get("role", "buyer")
     connection = db()
     account = connection.execute("SELECT * FROM accounts WHERE email = ?", (email,)).fetchone()
     error = tr("That email and password do not match.", "البريد الإلكتروني وكلمة المرور غير متطابقين.")
     if account is None:
         if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             error = tr("Enter a valid email address.", "أدخل عنوان بريد إلكتروني صالحاً.")
+        elif email == s.OPERATIONS_EMAIL:
+            error = tr("Ask your administrator to set up this Operations account.",
+                       "اطلب من المسؤول إعداد حساب العمليات هذا.")
+        elif signup_role not in {"buyer", "maker"}:
+            error = tr("Choose Buyer or Weaver to create an account.", "اختر حساب مشتري أو حرفية لإنشاء حساب.")
         elif not 8 <= len(password) <= 128:
             error = tr("Use a password between 8 and 128 characters.", "استخدم كلمة مرور من ٨ إلى ١٢٨ حرفاً.")
         else:
@@ -226,13 +255,20 @@ def sign_in():
                 account_id = session["buyer"]
                 if connection.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone():
                     account_id = s.uid()
-                created = connection.execute("""INSERT INTO accounts (id, email, password_hash, locale, created)
-                    VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING""",
-                    (account_id, email, password_hash, locale, s.now())).rowcount == 1
+                created = connection.execute("""INSERT INTO accounts (id, email, password_hash, locale, created, role)
+                    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING""",
+                    (account_id, email, password_hash, locale, s.now(), signup_role)).rowcount == 1
+                if created and signup_role == "maker":
+                    # Use a display name that never exposes the sign-in email on provenance records.
+                    connection.execute("""INSERT INTO makers
+                        (id, name, capacity, baseline, min_payout, paused, skills)
+                        VALUES (?, ?, 8, 0, 0, 0, ?)""",
+                        (account_id, f"Weaver {account_id[:6].upper()}", ",".join((*MOTIFS, "woven_text"))))
             if created:
-                start_account_session({"id": account_id, "locale": locale}, destination)
-                session["claim_browser_drafts"] = True
-                return redirect(destination)
+                response = start_account_session({"id": account_id, "locale": locale, "role": signup_role}, destination)
+                if signup_role == "buyer":
+                    session["claim_browser_drafts"] = True
+                return response
             # Another request created this email while the password was being hashed.
             account = connection.execute("SELECT * FROM accounts WHERE email = ?", (email,)).fetchone()
 
@@ -243,14 +279,29 @@ def sign_in():
                 (workspace, scope, product, base_version, recipe, updated)
                 SELECT ?, scope, product, base_version, recipe, updated FROM design_drafts
                 WHERE workspace = ? AND scope = product""", (account["id"], session["buyer"]))
-        start_account_session(account, destination)
-        return redirect(destination)
-    return render_template("auth.html", page="auth", destination=destination, email=email, error=error), 400
+        return start_account_session(account, destination)
+    return render_template("auth.html", page="auth", destination=destination, email=email, signup_role=signup_role,
+                           error=error), 400
 
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
     return redirect(url_for("sign_in", next=request.args.get("next")), code=307 if request.method == "POST" else 302)
+
+
+@app.cli.command("set-operations-password")
+@click.password_option(confirmation_prompt=True, envvar="SADU_OPERATIONS_PASSWORD")
+def set_operations_password(password):
+    """Set the password for the reserved Operations account."""
+    if not 8 <= len(password) <= 128:
+        raise click.BadParameter("Use 8 to 128 characters.", param_hint="password")
+    password_hash = generate_password_hash(password)
+    with s.write(db()):
+        db().execute("""INSERT INTO accounts (id, email, password_hash, locale, created, role)
+            VALUES (?, ?, ?, 'en', ?, 'operator')
+            ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, role = excluded.role""",
+            (s.uid(), s.OPERATIONS_EMAIL, password_hash, s.now()))
+    click.echo(f"Operations password set for {s.OPERATIONS_EMAIL}.")
 
 
 @app.post("/sign-out")
@@ -263,6 +314,8 @@ def sign_out():
 
 @app.get("/account")
 def account_page():
+    if g.account_role == "maker":
+        return render_template("account.html", page="account")
     workspace = session["buyer"]
     drafts = db().execute("""SELECT product FROM design_drafts
         WHERE workspace = ? AND scope = product ORDER BY updated DESC""", (workspace,)).fetchall()
@@ -279,12 +332,14 @@ def account_page():
 def change_view(view):
     if view not in {"buyer", "maker", "operator"}:
         abort(404)
-    session["role"] = view
+    if g.account_role != "operator":
+        abort(403)
     if view == "maker":
         maker = request.form.get("maker", session.get("maker", "b"))
-        if maker not in {"a", "b", "c"}:
+        if maker not in s.DEMO_MAKERS:
             abort(400)
         session["maker"] = maker
+    session["role"] = view
     return redirect(url_for({"buyer": "studio", "maker": "seller", "operator": "operator"}[view]))
 
 
@@ -304,12 +359,11 @@ def scoped_order(order_id):
     role = session.get("role", "buyer")
     if role == "buyer" and order["buyer"] == session["buyer"]:
         return order
-    if role == "operator" and order["buyer"] == session["buyer"]:
+    if role == "operator":
         return order
     if role == "maker":
         offer = s.live_offer(db(), order_id)
-        if (order["buyer"] == session["buyer"] and offer
-                and offer["maker"] == session.get("maker")):
+        if offer and offer["maker"] == session.get("maker"):
             return order
     abort(404)
 
@@ -356,7 +410,9 @@ def story():
 def studio():
     order_id = request.args.get("order")
     design_id = request.args.get("design")
-    if not order_id and not design_id:
+    if g.get("account_role") == "maker" and not order_id and not design_id:
+        return redirect(url_for("seller"))
+    if g.get("account_role") == "operator":
         session["role"] = "buyer"
     require("buyer")
     if order_id:
@@ -377,6 +433,8 @@ def studio():
 
 @app.get("/resume/<token>")
 def resume(token):
+    if g.get("account_role") == "maker":
+        return redirect(url_for("seller"))
     source = db().execute("SELECT * FROM designs WHERE resume = ?", (token,)).fetchone()
     source_version = request.args.get("r", type=int)
     if not source:
@@ -539,6 +597,8 @@ def request_quote():
 
 @app.get("/orders")
 def orders():
+    if g.account_role == "operator":
+        session["role"] = "buyer"
     require("buyer")
     rows = db().execute("SELECT * FROM orders WHERE buyer = ? ORDER BY created DESC",
                         (session["buyer"],)).fetchall()
@@ -550,21 +610,32 @@ def with_products(rows):
             for row in rows]
 
 
+def maker_profile():
+    maker_id = session["maker"]
+    if g.account_role == "operator":
+        workspace = session["buyer"]
+        maker = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? AND id = ?",
+                             (workspace, maker_id)).fetchone()
+        return maker, workspace
+    return db().execute("SELECT * FROM makers WHERE id = ?", (maker_id,)).fetchone(), None
+
+
 @app.get("/maker")
 def seller():
+    if g.account_role == "operator":
+        session["role"] = "maker"
+        session.setdefault("maker", "b")
     require("maker")
-    maker_id = session["maker"]
-    maker = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? AND id = ?",
-                         (session["buyer"], maker_id)).fetchone()
+    maker, workspace = maker_profile()
     rows = db().execute("""SELECT orders.*, offers.payout, offers.hours, offers.expires,
         offers.state AS offer_state FROM orders
         JOIN offers ON offers.order_id = orders.id
         WHERE offers.maker = ? AND offers.state IN ('open', 'accepted', 'complete')
-          AND orders.buyer = ? ORDER BY orders.created DESC""", (maker_id, session["buyer"])).fetchall()
-    makers = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? ORDER BY id",
-                          (session["buyer"],)).fetchall()
+        ORDER BY orders.created DESC""", (maker["id"],)).fetchall()
+    makers = (db().execute("SELECT * FROM workspace_makers WHERE workspace = ? ORDER BY id",
+                           (workspace,)).fetchall() if workspace else [])
     return render_template("dashboard.html", page="maker", rows=with_products(rows), maker=maker, makers=makers,
-                           used=s.usage(db(), maker, s.now(), session["buyer"]))
+                           used=s.usage(db(), maker, s.now(), workspace))
 
 
 @app.post("/maker/capacity")
@@ -577,13 +648,16 @@ def capacity():
     except (KeyError, ValueError):
         raise DesignError("Enter a capacity between 0 and 160 hours.")
     with s.write(db()):
-        maker = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? AND id = ?",
-                             (session["buyer"], session["maker"])).fetchone()
-        used = s.usage(db(), maker, s.now(), session["buyer"])
+        maker, workspace = maker_profile()
+        used = s.usage(db(), maker, s.now(), workspace)
         if hours < used and hours < maker["capacity"]:
             raise DesignError("Keep capacity at or above committed hours, or pause new offers.")
-        db().execute("UPDATE workspace_makers SET capacity = ?, paused = ? WHERE workspace = ? AND id = ?",
-                     (hours, int("paused" in request.form), session["buyer"], session["maker"]))
+        paused = int("paused" in request.form)
+        if workspace:
+            db().execute("UPDATE workspace_makers SET capacity = ?, paused = ? WHERE workspace = ? AND id = ?",
+                         (hours, paused, workspace, maker["id"]))
+        else:
+            db().execute("UPDATE makers SET capacity = ?, paused = ? WHERE id = ?", (hours, paused, maker["id"]))
     flash(tr("Capacity updated.", "تم تحديث السعة."))
     return redirect(url_for("seller"))
 
@@ -599,15 +673,17 @@ def quote_components(product, item, maker_payout):
 
 @app.get("/operator")
 def operator():
-    require("operator")
+    if g.account_role != "operator":
+        abort(403)
+    session["role"] = "operator"
     workspace = session["buyer"]
-    rows = db().execute("SELECT * FROM orders WHERE buyer = ? ORDER BY created DESC", (workspace,)).fetchall()
-    makers = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? ORDER BY id", (workspace,)).fetchall()
+    rows = db().execute("SELECT * FROM orders ORDER BY created DESC").fetchall()
+    makers = s.registered_makers(db())
     example = PRODUCTS["bookmark"]
     return render_template("dashboard.html", page="operator", rows=with_products(rows),
                            rules=s.workspace_rules_for(db(), workspace),
                            scenario_components=quote_components(example, example["item"], example["payout"]),
-                           loads=[(maker, s.usage(db(), maker, s.now(), workspace)) for maker in makers])
+                           loads=[(maker, s.usage(db(), maker, s.now())) for maker in makers])
 
 
 @app.post("/operator/rules")

@@ -26,18 +26,50 @@ class BackendTests(unittest.TestCase):
 
     def csrf(self, client=None):
         client = client or self.client
-        client.get("/studio")
+        client.get("/sign-in")
         with client.session_transaction() as session:
             return session["csrf"]
 
-    def register(self, client=None, email=None):
+    def register(self, client=None, email=None, role="buyer"):
         client = client or self.client
         email = email or f"{s.uid()}@example.test"
         response = client.post("/sign-in", data={
-            "csrf": self.csrf(client), "email": email, "password": "woven-demo-pass",
+            "csrf": self.csrf(client), "email": email, "password": "woven-demo-pass", "role": role,
         })
         self.assertEqual(response.status_code, 302)
         return self.csrf(client)
+
+    def sign_in_as_admin(self, client):
+        with patch.dict(os.environ, {"SADU_OPERATIONS_PASSWORD": "test-operations-password"}):
+            provisioned = web.app.test_cli_runner().invoke(args=["set-operations-password"])
+        self.assertEqual(provisioned.exit_code, 0, provisioned.output)
+        response = client.post("/sign-in", data={
+            "csrf": self.csrf(client), "email": s.OPERATIONS_EMAIL.upper(), "password": "test-operations-password",
+        })
+        self.assertEqual(response.location, "/operator")
+        return self.csrf(client)
+
+    def test_weaver_role_survives_sign_in_and_operations_is_reserved(self):
+        email = f"{s.uid()}@example.test"
+        token = self.register(email=email, role="maker")
+        self.assertNotIn(b"Operations", self.client.get("/maker").data)
+        self.assertEqual(self.client.post("/view/operator", data={"csrf": token}).status_code, 403)
+        self.assertEqual(self.client.get("/operator").status_code, 403)
+        self.assertEqual(self.client.post("/api/quote-requests", headers={"X-CSRF-Token": token}).status_code, 403)
+        other = web.app.test_client()
+        response = other.post("/sign-in", data={
+            "csrf": self.csrf(other), "email": email, "password": "woven-demo-pass", "role": "buyer",
+        })
+        self.assertEqual(response.location, "/maker")
+        self.assertEqual(other.get("/maker").status_code, 200)
+
+        guest = web.app.test_client()
+        for email, role in ((s.OPERATIONS_EMAIL.upper(), "buyer"), (f"{s.uid()}@example.test", "operator")):
+            response = guest.post("/sign-in", data={
+                "csrf": self.csrf(guest), "email": email, "password": "woven-demo-pass", "role": role,
+            })
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(guest.get("/account").status_code, 302)
 
     def test_sign_in_restores_account_drafts_designs_and_orders(self):
         email = f"{s.uid()}@example.test"
@@ -145,25 +177,38 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(third.status_code, 200)
         self.assertNotEqual(first.json["url"], third.json["url"])
 
-    def test_quote_snapshots_compensation_components(self):
+    def test_commission_moves_between_buyer_weaver_and_operations(self):
         token = self.register()
         recipe = starter(self.rules())
         created = self.client.post("/api/quote-requests", json={
             "recipe": recipe, "route": "pickup", "submission_key": "quote_test_0123456789",
         }, headers={"X-CSRF-Token": token})
         order_id = created.json["url"].rsplit("/", 1)[-1]
-        self.client.post("/view/operator", data={"csrf": token})
-        reviewed = self.client.post(f"/orders/{order_id}/review", data={"csrf": token})
+        self.assertEqual(self.client.post("/view/operator", data={"csrf": token}).status_code, 403)
+        self.assertEqual(self.client.post(f"/orders/{order_id}/review", data={"csrf": token}).status_code, 403)
+        admin = web.app.test_client()
+        admin_token = self.sign_in_as_admin(admin)
+        self.assertIn(order_id.encode(), admin.get("/operator").data)
+        weaver = web.app.test_client()
+        weaver_token = self.register(weaver, role="maker")
+        reviewed = admin.post(f"/orders/{order_id}/review", data={"csrf": admin_token})
         self.assertEqual(reviewed.status_code, 302)
         with web.app.app_context():
             offer = s.live_offer(web.db(), order_id)
             maker_id, offer_id = offer["maker"], offer["id"]
-        self.client.post("/view/maker", data={"csrf": token, "maker": maker_id})
-        accepted = self.client.post(f"/orders/{order_id}/accept", data={"csrf": token, "offer": offer_id})
+        with weaver.session_transaction() as session:
+            self.assertEqual(maker_id, session["account"])
+        self.assertIn(order_id.encode(), weaver.get("/maker").data)
+        another_weaver = web.app.test_client()
+        another_token = self.register(another_weaver, role="maker")
+        self.assertEqual(another_weaver.get(f"/orders/{order_id}").status_code, 404)
+        self.assertEqual(another_weaver.post(f"/orders/{order_id}/accept", data={
+            "csrf": another_token, "offer": offer_id,
+        }).status_code, 404)
+        accepted = weaver.post(f"/orders/{order_id}/accept", data={"csrf": weaver_token, "offer": offer_id})
         self.assertEqual(accepted.status_code, 302)
-        self.client.post("/view/operator", data={"csrf": token})
-        quoted = self.client.post(f"/orders/{order_id}/quote", data={
-            "csrf": token, "item": "35", "delivery": "0", "note": "",
+        quoted = admin.post(f"/orders/{order_id}/quote", data={
+            "csrf": admin_token, "item": "35", "delivery": "0", "note": "",
         })
         self.assertEqual(quoted.status_code, 302)
         with web.app.app_context():
@@ -172,6 +217,17 @@ class BackendTests(unittest.TestCase):
         self.assertTrue(all(part is not None for part in parts))
         self.assertEqual(sum(parts), quote["item"])
         self.assertEqual(quote["maker_payout"], offer["payout"])
+        assent = self.client.post(f"/orders/{order_id}/assent", data={
+            "csrf": token, "quote": quote["id"], "assent": "yes",
+        })
+        self.assertEqual(assent.status_code, 302)
+        self.assertEqual(weaver.get(f"/orders/{order_id}/work-sheet").status_code, 200)
+        for action in ("start", "finish"):
+            self.assertEqual(weaver.post(f"/orders/{order_id}/{action}", data={"csrf": weaver_token}).status_code, 302)
+        for action in ("quality_pass", "dispatch", "deliver"):
+            response = admin.post(f"/orders/{order_id}/{action}", data={"csrf": admin_token, "inspection": "yes"})
+            self.assertEqual(response.status_code, 302)
+        self.assertIn(b"Delivered", self.client.get(f"/orders/{order_id}").data)
 
     def test_revision_requires_current_version(self):
         token = self.register()
@@ -290,6 +346,21 @@ class BackendTests(unittest.TestCase):
         with sqlite3.connect(path) as migrated:
             names = {row[1] for row in migrated.execute("PRAGMA table_info(quotes)")}
         self.assertTrue({"maker_payout", "materials", "packaging", "coordination_fee"}.issubset(names))
+
+    def test_migration_preserves_existing_account_ids_and_credentials(self):
+        path = os.path.join(_data.name, "legacy-accounts.sqlite")
+        with sqlite3.connect(path) as legacy:
+            legacy.execute("""CREATE TABLE accounts (
+                id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                password_hash TEXT NOT NULL, locale TEXT NOT NULL, created INTEGER NOT NULL)""")
+            legacy.executemany("INSERT INTO accounts VALUES (?, ?, ?, ?, ?)", [
+                ("old-account", "buyer@example.test", "old-hash", "ar", 1),
+                ("admin-account", s.OPERATIONS_EMAIL, "admin-hash", "en", 2),
+            ])
+        s.initialize(path)
+        with sqlite3.connect(path) as migrated:
+            roles = migrated.execute("SELECT id, password_hash, role FROM accounts ORDER BY created").fetchall()
+        self.assertEqual(roles, [("old-account", "old-hash", "buyer"), ("admin-account", "admin-hash", "operator")])
 
     def test_legacy_rules_are_copied_once_and_new_workspace_stays_at_base(self):
         path = os.path.join(_data.name, "workspace-migration.sqlite")

@@ -31,7 +31,7 @@
     <div class="operator-mast-note">
       <span>{{ tr('WORK QUEUE','قائمة العمل') }}</span>
       <strong>{{ rows|length }}</strong>
-      <small>{{ tr('commissions in this workspace','طلبات في مساحة العمل هذه') }}</small>
+      <small>{{ tr('commissions across the studio','طلبات في الاستوديو') }}</small>
     </div>
   </header>
   {% else %}
@@ -154,6 +154,7 @@
 
     {% if page == 'maker' %}
     <aside class="role-rail maker-rail">
+      {% if makers %}
       <section class="maker-profile">
         <p class="section-kicker">{{ tr('DEMO PROFILE','ملف تجريبي') }}</p>
         <h2>{{ maker.name }}</h2>
@@ -162,6 +163,7 @@
         </div>
         <p class="rail-note">{{ tr('These are synthetic maker profiles.','هذه ملفات حرفيات تجريبية.') }}</p>
       </section>
+      {% endif %}
       <section class="availability-block">
         <div class="rail-heading"><div><p class="section-kicker">{{ tr('CAPACITY','السعة') }}</p><h2>{{ tr('Availability','التوفر') }}</h2></div><strong><bdi dir="ltr">{{ used }} / {{ maker.capacity }}</bdi><small> h</small></strong></div>
         <meter min="0" max="{{ [maker.capacity,1]|max }}" value="{{ used }}">{{ used }}</meter>
@@ -192,10 +194,12 @@
       </section>
       <section class="load-sheet">
         <p class="section-kicker">{{ tr('CURRENT DEMO WINDOW','فترة العرض الحالية') }}</p><h2>{{ tr('Maker capacity','سعة الحرفيات') }}</h2>
+        {% if loads %}
         <ul class="loads">{% for person, used in loads %}<li><span>{{ person.name }}</span><strong><bdi dir="ltr">{{ used }} / {{ person.capacity }} h</bdi>{% if person.paused %}<em>{{ tr('Paused','متوقفة') }}</em>{% endif %}</strong></li>{% endfor %}</ul>
+        {% else %}<p class="rail-note">{{ tr('Weavers appear here when they create an account.','تظهر الحرفيات هنا بعد إنشاء حساباتهن.') }}</p>{% endif %}
       </section>
       <details class="rules-sheet">
-        <summary><span><small>{{ tr('CONFIGURATION','الإعدادات') }}</small>{{ tr('Studio rules','قواعد الاستوديو') }} · v{{ rules.version }}</span>{{ icon('chevron',17) }}</summary>
+        <summary><span><small>{{ tr('CONFIGURATION','الإعدادات') }}</small>{{ tr('Demo studio rules','قواعد الاستوديو التجريبية') }} · v{{ rules.version }}</span>{{ icon('chevron',17) }}</summary>
         <form method="post" action="{{ url_for('update_rules') }}" class="stack">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <div class="numeric-fields">

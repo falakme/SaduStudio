@@ -18,7 +18,7 @@
   <a class="skip" href="#main">{{ tr('Skip to content','تخطّ إلى المحتوى') }}</a>
   <header class="top">
     <div class="top-inner">
-      {% if role == 'buyer' or public %}
+      {% if role == 'buyer' or public or account_role != 'operator' %}
         <a href="{{ url_for('story') }}" class="brand">{{ icon('logo', 30) }} <span>{{ tr('Sadu Studio','استوديو السدو') }}</span></a>
       {% else %}
         <form method="post" action="{{ url_for('change_view', view='buyer') }}">
@@ -31,17 +31,17 @@
         {% if role == 'buyer' %}
           <a class="nav-link{{ ' active' if page == 'studio' }}" href="{{ url_for('studio') }}" {% if page == 'studio' %}aria-current="page"{% endif %}>{{ tr('Studio','الاستوديو') }}</a>
           <a class="nav-link{{ ' active' if page in ('orders', 'commission') }}" href="{{ url_for('orders') }}" {% if page in ('orders', 'commission') %}aria-current="page"{% endif %}>{{ tr('My commissions','طلباتي') }}</a>
-        {% else %}
+        {% elif account_role == 'operator' %}
           {{ view_form('buyer', tr('Studio','الاستوديو')) }}
         {% endif %}
-        {% if account and role == 'maker' %}
+        {% if role == 'maker' %}
           <a class="nav-link active" href="{{ url_for('seller') }}" aria-current="page">{{ tr('Weaver desk','مكتب الحرفية') }}</a>
-        {% elif account %}
+        {% elif account_role == 'operator' %}
           {{ view_form('maker', tr('Weaver desk','مكتب الحرفية')) }}
         {% endif %}
-        {% if account and role == 'operator' %}
+        {% if role == 'operator' %}
           <a class="nav-link active" href="{{ url_for('operator') }}" aria-current="page">{{ tr('Operations','العمليات') }}</a>
-        {% elif account %}
+        {% elif account_role == 'operator' %}
           {{ view_form('operator', tr('Operations','العمليات')) }}
         {% endif %}
       </nav>

@@ -7,16 +7,30 @@
 {% block content %}
 <div class="account-page">
   <header class="account-header">
-    <div><h1>{{ tr('Your account','حسابك') }}</h1><p><bdi>{{ account.email }}</bdi></p></div>
+    <div>
+      <h1>{{ tr('Your account','حسابك') }}</h1>
+      <p><bdi>{{ account.email }}</bdi> · {{ {'maker': tr('Weaver','حرفية'), 'buyer': tr('Buyer','مشتري'), 'operator': tr('Operations admin','مسؤول العمليات')}[account_role] }}</p>
+    </div>
     <form method="post" action="{{ url_for('sign_out') }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit" class="button outlined">{{ tr('Sign out','سجّل الخروج') }}</button>
     </form>
   </header>
   <div class="account-actions">
+    {% if account_role == 'maker' %}
+    <a class="button primary" href="{{ url_for('seller') }}">{{ tr('Open Weaver desk','افتحي مكتب الحرفية') }}{{ icon('arrow',16) }}</a>
+    {% else %}
+    {% if account_role == 'operator' %}
+    <form method="post" action="{{ url_for('change_view', view='operator') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="button primary">{{ tr('Open Operations','افتح العمليات') }}{{ icon('arrow',16) }}</button>
+    </form>
+    {% endif %}
     <a class="button primary" href="{{ url_for('studio') }}">{{ tr('Open Studio','افتح الاستوديو') }}{{ icon('arrow',16) }}</a>
     <a class="button outlined" href="{{ url_for('orders') }}">{{ tr('My commissions','طلباتي') }}{{ icon('arrow',16) }}</a>
+    {% endif %}
   </div>
+  {% if account_role != 'maker' %}
   <div class="account-designs">
     <section class="account-section" aria-labelledby="drafts-title">
       <h2 id="drafts-title">{{ tr('Drafts','المسودات') }}</h2>
@@ -39,5 +53,6 @@
       {% else %}<p>{{ tr('Save a design in Studio to find it here.','احفظ تصميماً في الاستوديو ليظهر هنا.') }}</p>{% endif %}
     </section>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

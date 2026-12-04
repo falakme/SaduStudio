@@ -18,6 +18,13 @@
       <label class="field-label" for="account-password">{{ tr('Password','كلمة المرور') }}</label>
       <input id="account-password" name="password" type="password" autocomplete="current-password" maxlength="128" aria-describedby="account-password-hint" required>
       <p class="auth-hint" id="account-password-hint">{{ tr('New passwords need at least 8 characters.','يجب أن تتكون كلمة المرور الجديدة من ٨ أحرف على الأقل.') }}</p>
+      <fieldset class="auth-roles">
+        <legend class="field-label">{{ tr('New account type','نوع الحساب الجديد') }}</legend>
+        <div class="auth-role-options">
+          <label><input type="radio" name="role" value="buyer" {% if signup_role != 'maker' %}checked{% endif %}>{{ tr('Buyer','مشتري') }}</label>
+          <label><input type="radio" name="role" value="maker" {% if signup_role == 'maker' %}checked{% endif %}>{{ tr('Weaver','حرفية') }}</label>
+        </div>
+      </fieldset>
       <button class="button primary" type="submit">{{ tr('Continue','متابعة') }}</button>
     </form>
   </div>

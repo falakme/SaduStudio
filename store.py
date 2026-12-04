@@ -11,10 +11,13 @@ from flask import g
 from design import BASE_RULES, POLICY, ROUTES, encode, product_for
 
 
+OPERATIONS_EMAIL = "admin@falak.me"
+DEMO_MAKERS = ("a", "b", "c")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts (
     id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    password_hash TEXT NOT NULL, locale TEXT NOT NULL, created INTEGER NOT NULL
+    password_hash TEXT NOT NULL, locale TEXT NOT NULL, created INTEGER NOT NULL,
+    role TEXT NOT NULL DEFAULT 'buyer' CHECK (role IN ('buyer', 'maker', 'operator'))
 );
 CREATE TABLE IF NOT EXISTS design_drafts (
     workspace TEXT NOT NULL, scope TEXT NOT NULL, product TEXT NOT NULL,
@@ -81,7 +84,7 @@ CREATE TABLE IF NOT EXISTS records (
 WINDOW = 28 * 86400
 HOLD = 86400
 QUOTE_WINDOW = 3 * 86400
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def uid():
@@ -107,6 +110,12 @@ def initialize(path):
         ])
         db.execute("UPDATE makers SET skills = replace(skills, ',label', ',woven_text') WHERE skills LIKE '%,label'")
         # Additive migrations keep existing named Docker volumes usable.
+        account_columns = {row[1] for row in db.execute("PRAGMA table_info(accounts)")}
+        if "role" not in account_columns:
+            db.execute("ALTER TABLE accounts ADD COLUMN role TEXT NOT NULL DEFAULT 'buyer' "
+                       "CHECK (role IN ('buyer', 'maker', 'operator'))")
+        db.execute("UPDATE accounts SET role = 'operator' WHERE email = ? AND role != 'operator'",
+                   (OPERATIONS_EMAIL,))
         quote_columns = {row[1] for row in db.execute("PRAGMA table_info(quotes)")}
         for name in ("maker_payout", "materials", "packaging", "coordination_fee"):
             if name not in quote_columns:
@@ -218,6 +227,11 @@ def latest_quote(db, order_id):
                       (order_id,)).fetchone()
 
 
+def registered_makers(db):
+    return db.execute("""SELECT makers.* FROM makers JOIN accounts ON accounts.id = makers.id
+        WHERE accounts.role = 'maker' ORDER BY makers.name""").fetchall()
+
+
 def usage(db, maker, stamp, workspace=None):
     if workspace is not None:
         return maker["baseline"] + db.execute("""
@@ -251,20 +265,26 @@ def allocate(db, order_id):
     required = {band["motif"] for band in recipe["bands"]}
     if recipe["inscription"]:
         required.add("woven_text")
-    seen = {offer["maker"] for offer in db.execute(
-        "SELECT maker FROM offers WHERE order_id = ? AND cycle = ?", (order_id, row["cycle"]))}
+    past_offers = db.execute("SELECT maker, cycle FROM offers WHERE order_id = ?", (order_id,)).fetchall()
+    seen = {offer["maker"] for offer in past_offers if offer["cycle"] == row["cycle"]}
+    buyer = db.execute("SELECT role FROM accounts WHERE id = ?", (workspace,)).fetchone()
+    # Keep seeded offers usable for demo and legacy commissions.
+    demo = not buyer or buyer["role"] == "operator" or any(
+        offer["maker"] in DEMO_MAKERS for offer in past_offers)
+    maker_workspace = workspace if demo else None
+    makers = (db.execute("SELECT * FROM workspace_makers WHERE workspace = ?", (workspace,))
+              if demo else registered_makers(db))
     stamp = now()
     eligible = []
-    for maker in db.execute("SELECT * FROM workspace_makers WHERE workspace = ? AND paused = 0 AND capacity > 0",
-                            (workspace,)):
+    for maker in makers:
         # Synthetic small-goods rate cards are quoted per piece.
         small_goods = {"bookmark": {"a": 2400, "b": 2200, "c": 2500},
                        "pillow": {"a": 6200, "b": 6000, "c": 6500}}
         floor = small_goods.get(recipe.get("product", "bookmark"), {}).get(maker["id"], maker["min_payout"])
-        if (maker["id"] in seen or floor > product["payout"]
+        if (maker["paused"] or maker["capacity"] <= 0 or maker["id"] in seen or floor > product["payout"]
                 or not required.issubset(maker["skills"].split(","))):
             continue
-        used = usage(db, maker, stamp, workspace)
+        used = usage(db, maker, stamp, maker_workspace)
         if used + product["hours"] <= maker["capacity"]:
             eligible.append((Fraction(used, maker["capacity"]), maker["last_offered"] or 0, maker["id"]))
     if not eligible:
@@ -274,11 +294,14 @@ def allocate(db, order_id):
     ratio, _, maker = min(eligible)
     db.execute("INSERT INTO offers VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)",
                (uid(), order_id, maker, row["cycle"], stamp, stamp + HOLD, product["hours"], product["payout"]))
-    db.execute("UPDATE workspace_makers SET last_offered = ? WHERE workspace = ? AND id = ?",
-               (stamp, workspace, maker))
+    if demo:
+        db.execute("UPDATE workspace_makers SET last_offered = ? WHERE workspace = ? AND id = ?",
+                   (stamp, workspace, maker))
+    else:
+        db.execute("UPDATE makers SET last_offered = ? WHERE id = ?", (stamp, maker))
     db.execute("INSERT INTO events (order_id, at, actor, state, note) VALUES (?, ?, ?, ?, ?)",
                (order_id, stamp, "allocation", "offer_open",
-                f"Maker {maker.upper()} selected at {float(ratio):.0%} committed before reservation."))
+                f"Maker {maker[:6].upper()} selected at {float(ratio):.0%} committed before reservation."))
     db.execute("UPDATE orders SET state = 'offer_open' WHERE id = ?", (order_id,))
 
 
