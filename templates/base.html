@@ -4,12 +4,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#faf8f3">
+  <meta name="theme-color" content="#211f1c">
   <title>{% block title %}Sadu Studio{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='studio.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='customer.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='atelier.css') }}">
   <script src="{{ url_for('static', filename='ui.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='refinement.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body class="page-{{ page|default('public') }} role-{{ role|default('public') }}">

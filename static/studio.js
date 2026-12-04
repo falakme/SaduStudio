@@ -13,6 +13,7 @@
   let back = [];
   let forward = [];
   let detail = false;
+  let zoom = 1;
   let compareStarter = false;
   let busy = false;
   let fallbackSubmissionKey = null;
@@ -159,15 +160,28 @@
         ]],
       ].filter(([, , bands]) => bands.length <= rules.max_bands);
       const signature = list => JSON.stringify(list.map(({motif,repeat,color,mirror}) => ({motif,repeat,color,mirror})));
-      presetRoot.replaceChildren(...presets.map(([key, label, bands]) => {
+      const renderKey = `${recipe.product}:${recipe.palette.join(",")}`;
+      if (presetRoot.dataset.renderKey !== renderKey) {
+        presetRoot.replaceChildren(...presets.map(([key, label, bands]) => {
         const available = bands.every(band => rules.motifs.includes(band.motif));
-        const selectedPreset = signature(recipe.bands) === signature(bands);
-        const control = button(label, () => patch(next => {
+        const control = button("", () => patch(next => {
           next.bands = bands.map(band => ({...band, motif:rules.motifs.includes(band.motif) ? band.motif : rules.motifs[0]}));
-        }), "pattern-preset", {"aria-pressed":String(selectedPreset), "data-preset":key});
+        }), "pattern-preset", {"aria-label":label, "data-preset":key});
+        const thumb = el("span",{class:"pattern-thumb","aria-hidden":"true"});
+        control.append(thumb,el("span",{class:"pattern-name",text:label}));
+        window.SaduWeave.paint(thumb,{...clone(recipe),bands,inscription:""},colors,{detail:true,label}).catch(() => {
+          control.classList.add("pattern-preset-unavailable");
+          thumb.replaceChildren(el("span",{class:"pattern-thumb-unavailable",text:t("Preview unavailable","المعاينة غير متاحة")}));
+        });
         control.disabled = !available;
         return control;
-      }));
+        }));
+        presetRoot.dataset.renderKey = renderKey;
+      }
+      presetRoot.querySelectorAll("[data-preset]").forEach(control => {
+        const option = presets.find(([key]) => key === control.dataset.preset);
+        control.setAttribute("aria-pressed",String(option && signature(recipe.bands) === signature(option[2])));
+      });
     }
     const band = recipe.bands[selected];
     const controls = $("band-controls");
@@ -236,12 +250,8 @@
     const dayRange = product.days.join("–");
     const days = t(dayRange, `\u2066${dayRange}\u2069`);
     const displayedRecipe = compareStarter ? data.starters[recipe.product] : recipe;
-    window.SaduWeave.paint($("weave"), displayedRecipe, colors, {
-      detail,
-      label:compareStarter
-        ? t(`Starter ${name.toLowerCase()} design`,`معاينة التصميم الأولي: ${name}`)
-        : t(`Live ${name.toLowerCase()} design`,`معاينة تصميم ${name}`),
-    });
+    paintCurrentPreview(displayedRecipe, name);
+    updateZoom();
     $("product-name").textContent = name;
     if ($("request-product")) $("request-product").textContent = name;
     if ($("request-design-note")) {
@@ -282,6 +292,49 @@
     $("compare-mode").setAttribute("aria-label",compareStarter
       ? t("Return to your design","عد إلى تصميمك")
       : t("Compare with starter","قارن بالتصميم الأولي"));
+  }
+
+  let previewRender = 0;
+  function paintCurrentPreview(displayedRecipe, productName) {
+    const target = $("weave");
+    const label = compareStarter
+      ? t(`Starter ${productName.toLowerCase()} design`,`معاينة التصميم الأولي: ${productName}`)
+      : t(`Live ${productName.toLowerCase()} design`,`معاينة تصميم ${productName}`);
+    const ticket = ++previewRender;
+    target.setAttribute("aria-busy","true");
+    target.setAttribute("aria-label",label);
+    target.setAttribute("role","status");
+    target.classList.remove("preview-error");
+    target.querySelector(".preview-message,.preview-failure")?.remove();
+    if (!target.querySelector("canvas")) {
+      target.append(el("span",{class:"preview-message",text:t("Loading textile preview…","جارٍ تحميل معاينة النسيج…")}));
+    } else {
+      target.append(el("span",{class:"preview-message preview-message-overlay",text:t("Updating textile preview…","جارٍ تحديث معاينة النسيج…")}));
+    }
+    window.SaduWeave.paint(target, displayedRecipe, colors, {detail,label}).then(() => {
+      if (ticket !== previewRender) return;
+      target.setAttribute("aria-busy","false");
+      target.classList.remove("preview-error");
+    }).catch(() => {
+      if (ticket !== previewRender) return;
+      target.setAttribute("aria-busy","false");
+      target.setAttribute("role","group");
+      target.removeAttribute("aria-label");
+      target.classList.add("preview-error");
+      target.querySelector(".preview-message")?.remove();
+      const failure = el("div",{class:"preview-failure"},[
+        el("p",{role:"alert",text:t("The textile preview could not load.","تعذّر تحميل معاينة النسيج.")}),
+        button(t("Try preview again","أعد المحاولة"),() => paintCurrentPreview(displayedRecipe,productName),"button outlined small"),
+      ]);
+      target.append(failure);
+    });
+  }
+
+  function updateZoom() {
+    $("weave").style.setProperty("--weave-zoom",zoom);
+    $("zoom-level").textContent = `${Math.round(zoom*100)}%`;
+    $("zoom-out").disabled = zoom <= 1;
+    $("zoom-in").disabled = zoom >= 1.6;
   }
 
   function draw() {
@@ -395,12 +448,56 @@
   $("flat-mode").onclick = () => { detail = false; updatePreview(); };
   $("mock-mode").onclick = () => { detail = true; updatePreview(); };
   $("compare-mode").onclick = () => { compareStarter = !compareStarter; updatePreview(); };
+  $("zoom-in").onclick = () => { zoom = Math.min(1.6, +(zoom + .2).toFixed(1)); updateZoom(); };
+  $("zoom-out").onclick = () => { zoom = Math.max(1, +(zoom - .2).toFixed(1)); updateZoom(); };
+  $("zoom-reset").onclick = () => { zoom = 1; updateZoom(); };
+  function closeMobileEditor() {
+    document.body.classList.remove("mobile-editor-open");
+    $("mobile-editor-backdrop").hidden = true;
+    $("mobile-editor-open").setAttribute("aria-expanded","false");
+    $("atelier-editor").removeAttribute("aria-modal");
+    $("atelier-editor").removeAttribute("role");
+    $("mobile-editor-open").focus();
+  }
+  $("mobile-editor-open").onclick = () => {
+    document.body.classList.add("mobile-editor-open");
+    $("mobile-editor-backdrop").hidden = false;
+    $("mobile-editor-open").setAttribute("aria-expanded","true");
+    $("atelier-editor").setAttribute("role","dialog");
+    $("atelier-editor").setAttribute("aria-modal","true");
+    setTimeout(() => $("mobile-editor-close").focus(), 240);
+  };
+  $("mobile-editor-close").onclick = closeMobileEditor;
+  $("mobile-editor-backdrop").onclick = closeMobileEditor;
+  document.addEventListener("focusin",event => {
+    if (!document.body.classList.contains("mobile-editor-open")) return;
+    const dialog = $("atelier-editor");
+    if (dialog.contains(event.target)) return;
+    $("mobile-editor-close").focus();
+  });
+  document.addEventListener("keydown",event => {
+    if (!document.body.classList.contains("mobile-editor-open")) return;
+    if (event.key === "Escape") { closeMobileEditor(); return; }
+    if (event.key !== "Tab") return;
+    const dialog = $("atelier-editor");
+    const tabbable = [...dialog.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+      .filter(node => node.getClientRects().length && getComputedStyle(node).visibility !== "hidden"
+        && (!node.closest("details:not([open])") || node.matches("summary")));
+    if (!tabbable.length) { event.preventDefault(); dialog.focus(); return; }
+    const first = tabbable[0], last = tabbable[tabbable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      event.preventDefault(); first.focus();
+    }
+  });
   const productDrafts = new Map();
   $("reset").onclick = () => change(clone(data.starters[recipe.product]));
   $("product-picker").addEventListener("click", event => {
     const button = event.target.closest("[data-product]");
     if (!button) return;
     detail = false;
+    zoom = 1;
     const product = button.dataset.product;
     if (product === recipe.product) {
       updatePreview();

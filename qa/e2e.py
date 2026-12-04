@@ -101,8 +101,7 @@ def flow(page: Page, label: str, decline: bool) -> None:
     page.wait_for_url("**/orders/**")
     page.wait_for_load_state("networkidle")
     assert "Bookmark" in page.locator("h1").inner_text()
-    assert "35" in page.locator(".panel-head bdi").inner_text()
-    assert "165" in page.locator(".panel-head bdi").inner_text()
+    assert "35 × 165 mm" in page.locator(".commission-dimensions").inner_text()
     order_id = page.url.rsplit("/", 1)[-1]
     print(label, "commission", order_id)
     screenshot(page, f"{label}-order-review")
@@ -190,7 +189,7 @@ def flow(page: Page, label: str, decline: bool) -> None:
     page.locator(f'a[href="/orders/{order_id}/work-sheet"]').click()
     page.wait_for_load_state("networkidle")
     assert "Bookmark" in page.locator("h1").inner_text()
-    assert "r1" in page.locator(".sheet-meta").inner_text()
+    assert "Design revision r1" in page.locator(".sheet-head-meta").inner_text()
     assert "35 × 165 mm" in page.locator(".sheet-meta").inner_text()
     screenshot(page, f"{label}-worksheet")
     page.pdf(path=str(OUT / f"{label}-worksheet.pdf"), format="A4", print_background=True)

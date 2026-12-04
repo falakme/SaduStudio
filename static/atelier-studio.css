@@ -1,0 +1,195 @@
+/* Atelier Studio: a quiet, high-contrast workspace built around the textile. */
+body.page-studio {
+  --bg:#f4efe6;
+  --paper:#fbf8f2;
+  --text:#211f1c;
+  --muted:#746b61;
+  --border:#d7cec1;
+  --line:#e5ddd1;
+  --wine:#943a31;
+  --wine-dark:#762d27;
+  --pink:#efe0d9;
+  --soft:#e9e2d8;
+  background:var(--bg);
+}
+.page-studio .shell{max-width:1600px;padding:0 clamp(16px,3.2vw,54px) 46px}
+.page-studio .atelier-mast{display:flex;justify-content:space-between;align-items:end;gap:32px;margin:25px 0 0;padding:0 0 15px;border:0;border-bottom:1px solid var(--border);min-height:0}
+.page-studio .atelier-title{padding:0}
+.page-studio .atelier-title p{color:var(--wine);font-size:10px;font-weight:700;letter-spacing:.16em;margin:0 0 5px}
+.page-studio .atelier-title h1{font:400 clamp(36px,4vw,54px)/1 Georgia,"Instrument Serif",serif;letter-spacing:-.035em}
+.page-studio .atelier-intro{max-width:360px;margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.page-studio .design-steps{max-width:none;margin:0 0 14px;padding:11px 2px 12px;border-color:var(--border);gap:0}
+.page-studio .design-steps li{font-size:11px;color:#8b8175}
+.page-studio .design-steps li[aria-current=step]{color:var(--wine)}
+.page-studio .design-steps li+li::before{width:clamp(20px,5vw,68px);margin-inline:12px;background:#cfc4b6}
+.page-studio .studio-grid{grid-template-columns:minmax(0,1fr) minmax(318px,366px);gap:clamp(18px,2vw,30px);align-items:start}
+
+/* Dark drawing table, chalk field, and one clear editor rail. */
+.page-studio .preview-panel{background:#211f1c;color:#f4efe6;border:1px solid #211f1c;border-radius:8px;box-shadow:0 8px 24px #211f1c16;padding:12px 16px 10px;min-width:0}
+.page-studio .product-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;margin:0;border-bottom:1px solid #ffffff27}
+.page-studio .product-picker button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:45px;padding:6px 8px;border:0;border-radius:0;background:transparent;color:#c6beb4;font-size:12px;font-weight:600}
+.page-studio .product-picker button:hover{color:#fff}
+.page-studio .product-picker button[aria-pressed=true]{background:transparent;color:#f4efe6;box-shadow:inset 0 -2px #d49a76}
+.page-studio .product-picker button[aria-pressed=true] svg{color:#d49a76}
+.page-studio .preview-panel .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:0;padding:13px 2px 12px}
+.page-studio .preview-panel h2{font:400 25px/1.05 Georgia,"Instrument Serif",serif;letter-spacing:-.02em;color:#fffaf2}
+.page-studio #product-size{color:#c4bbb0;font-size:12px}
+.page-studio .preview-state{margin-top:5px;color:#b8ab9c;font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.page-studio .segmented{background:#302d2a;border-color:#49443f;border-radius:4px;padding:3px;gap:2px}
+.page-studio .segmented button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;border-radius:2px;padding:5px 8px;color:#d0c8be;font-size:11px}
+.page-studio .segmented button[aria-pressed=true]{background:#f4efe6;color:#211f1c;box-shadow:none}
+.page-studio .preview-surface{position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;overflow:hidden;min-height:clamp(390px,47vw,620px);height:clamp(390px,47vw,620px);margin:0;border:1px solid #d8ccbb;border-radius:3px;background:#f4efe6;background-image:radial-gradient(ellipse at center,#fffdf8 0,#f4efe6 74%);direction:ltr}
+.page-studio .preview-surface>.weave{position:absolute;inset:0;display:block;box-sizing:border-box;width:auto;height:auto;max-width:none;padding:20px;line-height:0;transform:none}
+.page-studio .preview-surface>.weave>canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;transform:scale(var(--weave-zoom,1));transform-origin:center;transition:transform .16s ease}
+.page-studio .preview-zoom{position:absolute;inset-inline-end:12px;top:12px;z-index:1;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid #d7cec1;border-radius:4px;background:#fbf8f2eF;box-shadow:0 2px 8px #211f1c14}
+.page-studio .zoom-control{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:30px;min-height:30px;padding:3px 5px;border-radius:2px;color:#4d453d}
+.page-studio .zoom-control:hover:not(:disabled){background:#e9e2d8;color:#211f1c}
+.page-studio .zoom-control:disabled{opacity:.36}
+.page-studio .zoom-readout{font-size:10px;font-weight:700;min-width:52px}
+.page-studio .preview-tools{padding:9px 2px 7px;gap:8px;border-bottom:1px solid #ffffff27}
+.page-studio .save-status{color:#d7c9b7;font-size:11px}
+.page-studio .history .icon-btn{color:#d3c9be}
+.page-studio .history .plain-btn{color:#cec5ba}
+.page-studio .history .icon-btn:hover:not(:disabled),.page-studio .history .plain-btn:hover{background:#393531;color:white}
+.page-studio .preview-panel .button.outlined{background:transparent;border-color:#8f8377;color:#f4efe6}
+.page-studio .preview-panel .button.outlined:hover{background:#393531;border-color:#c7b9a9}
+.page-studio .preview-note{padding:8px 2px 2px;border:0;color:#bdb3a6;font-size:10px}
+.page-studio .preview-note svg{color:#d49a76}
+.page-studio .preview-message,.page-studio .preview-failure{display:grid;justify-items:center;gap:10px;padding:20px;color:#6c6258;font-size:12px;line-height:1.5;text-align:center}
+.page-studio .preview-message-overlay{position:absolute;inset:auto 12px 12px;width:max-content;max-width:calc(100% - 24px);margin:auto;padding:7px 10px;border-radius:3px;background:#fbf8f2eF;box-shadow:0 2px 8px #211f1c18}
+.page-studio .weave[aria-busy="true"]{cursor:progress}
+.page-studio .weave.preview-error{place-items:center}
+.page-studio .preview-failure p{margin:0}
+.page-studio .pattern-thumb-unavailable{padding:5px;color:#746b61;font-size:9px;line-height:1.3}
+.page-studio .mobile-editor-launch,.page-studio .mobile-editor-close{display:none}
+.page-studio .mobile-editor-backdrop{display:none}
+
+/* Editorial controls stay flat and close to the work. */
+.page-studio .controls{position:sticky;top:16px;display:grid;gap:17px;min-width:0;border-inline-start:1px solid var(--border);padding-inline-start:20px}
+.page-studio .customize{background:transparent;border:0;border-radius:0;box-shadow:none}
+.page-studio .customize .panel-head{padding:2px 0 10px;min-height:0}
+.page-studio .customize h2{font:400 25px/1.05 Georgia,"Instrument Serif",serif;color:var(--text)}
+.page-studio .customize details{border-top:1px solid var(--border)}
+.page-studio .customize details:last-child{border-bottom:1px solid var(--border)}
+.page-studio .customize summary{min-height:43px;padding:10px 1px;font-size:12px;color:#332e29}
+.page-studio .customize summary>svg:first-child{color:var(--wine);width:17px;height:17px}
+.page-studio .customize summary>svg:last-child{color:#8b8175}
+.page-studio .customize summary:hover{background:transparent;color:var(--wine)}
+.page-studio .section-body{padding:4px 0 14px}
+.page-studio .palette-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.page-studio .yarn{padding:6px;border:1px solid transparent;border-radius:4px;background:#faf7f1;gap:5px}
+.page-studio .yarn:focus-within{border-color:var(--wine);box-shadow:0 0 0 2px #943a3122}
+.page-studio .swatch{min-height:38px;border-radius:2px;background-image:repeating-linear-gradient(0deg,#ffffff27 0 1px,#2c1d1710 1px 2px,transparent 2px 4px),repeating-linear-gradient(90deg,#ffffff18 0 1px,transparent 1px 3px);box-shadow:inset 0 1px #ffffff45,inset 0 -2px #211f1c20}
+.page-studio .yarn-name{font-size:10px;color:#453d35;font-weight:650}
+.page-studio .yarn select{min-height:34px;padding:3px 5px;border-color:#e0d8cd;border-radius:2px;background:#fbf8f2;font-size:11px;color:#3d3731}
+.page-studio .field-label{color:#51473f;font-size:11px}
+.page-studio .colorways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.page-studio .colorway{display:grid;justify-items:center;gap:5px;min-height:48px;padding:5px 4px;border:1px solid #d7cec1;border-radius:3px;background:#faf7f1;font-size:10px;color:#4c443c}
+.page-studio .colorway:hover,.page-studio .colorway[aria-pressed=true]{border-color:var(--wine);background:#f1e5dc;color:var(--wine)}
+.page-studio .colorway-dots span{width:11px;height:11px;margin-inline-start:-3px;border:1px solid #faf7f1}
+.page-studio .pattern-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:11px}
+.page-studio .pattern-preset{display:grid;grid-template-rows:66px auto;gap:5px;min-width:0;padding:4px;border:1px solid #d7cec1;border-radius:3px;background:#faf7f1;color:#433c35;text-align:center}
+.page-studio .pattern-preset:hover,.page-studio .pattern-preset[aria-pressed=true]{border-color:var(--wine);background:#f1e5dc;color:var(--wine)}
+.page-studio .pattern-preset:focus-visible{outline:2px solid var(--wine);outline-offset:2px}
+.page-studio .pattern-thumb{display:grid;place-items:center;overflow:hidden;min-width:0;background:#e9e1d5}
+.page-studio .pattern-thumb>canvas{display:block;width:auto;height:100%;max-width:100%;object-fit:contain}
+.page-studio .pattern-name{font-size:9px;line-height:1.25;font-weight:650}
+.page-studio .band-selectors{gap:5px;margin-bottom:9px}
+.page-studio .band-select{min-width:31px;min-height:31px;border-color:#d7cec1;border-radius:3px;background:#faf7f1;color:#564d43}
+.page-studio .band-select[aria-pressed=true]{background:#211f1c;color:#f4efe6;border-color:#211f1c}
+.page-studio .band-fields{gap:6px}
+.page-studio .band-fields>label{font-size:10px}
+.page-studio .band-actions{gap:5px;margin-top:8px}
+.page-studio .band-actions .button{min-height:31px;padding:5px 8px;border-radius:3px}
+.page-studio #inscription{min-height:40px;border-radius:3px;background:#fbf8f2}
+.page-studio #inscription-hint{font-size:11px;line-height:1.45}
+.page-studio .price-card{padding:13px 0 0;border:0;border-top:2px solid #211f1c;border-radius:0;background:transparent;box-shadow:none}
+.page-studio .price-row{align-items:end;margin-bottom:12px}
+.page-studio .price{font:400 34px/1 Georgia,"Instrument Serif",serif;color:#211f1c}
+.page-studio .time{max-width:135px;white-space:normal;font-size:10px;line-height:1.3;color:#6c6258}
+.page-studio .price-card .button.primary{min-height:46px;border-radius:3px;background:#943a31;color:#fffaf2;font-size:13px}
+.page-studio .price-card .button.primary:hover{background:#762d27}
+.page-studio .price-card>p{text-align:start;font-size:10px;color:#746b61}
+.page-studio .foot{max-width:1600px;padding-inline:clamp(16px,3.2vw,54px)}
+
+@media(max-width:1100px){
+  .page-studio .studio-grid{grid-template-columns:minmax(0,1fr) minmax(300px,330px);gap:18px}
+  .page-studio .preview-surface{min-height:clamp(360px,45vw,540px);height:clamp(360px,45vw,540px)}
+  .page-studio .preview-panel{padding-inline:12px}
+  .page-studio .product-picker button{gap:5px;font-size:11px}
+}
+@media(max-width:850px){
+  .page-studio .studio-grid{grid-template-columns:minmax(0,1fr)}
+  .page-studio .controls{position:static;grid-template-columns:minmax(0,1fr) minmax(240px,.7fr);align-items:start;border:0;border-top:1px solid var(--border);padding:14px 0 0}
+  .page-studio .customize{grid-row:span 2}
+  .page-studio .price-card{align-self:start}
+  .page-studio .preview-surface{height:clamp(400px,64vw,620px);min-height:400px}
+  .page-studio .atelier-intro{max-width:300px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .page-studio .preview-surface>.weave>canvas,.page-studio .customize{transition:none}
+}
+@media(max-width:600px){
+  .page-studio .shell{padding-inline:12px;padding-bottom:24px}
+  .page-studio .atelier-mast{align-items:start;flex-direction:column;gap:6px;margin-top:16px;padding-bottom:11px}
+  .page-studio .atelier-title h1{font-size:35px}
+  .page-studio .atelier-intro{font-size:12px}
+  .page-studio .design-steps{overflow:hidden;padding:8px 0 10px;margin-bottom:8px}
+  .page-studio .design-steps li{font-size:9px;gap:4px}
+  .page-studio .design-steps li+li::before{width:13px;margin-inline:5px}
+  .page-studio .studio-grid{gap:10px}
+  .page-studio .preview-panel{padding:8px 9px 7px;border-radius:5px}
+  .page-studio .product-picker button{flex-direction:column;gap:2px;min-height:49px;padding:4px 1px;font-size:9px}
+  .page-studio .product-picker button svg{width:17px;height:17px}
+  .page-studio .preview-panel .panel-head{align-items:flex-start;flex-wrap:wrap;padding:9px 1px 8px}
+  .page-studio .preview-panel h2{font-size:21px}
+  .page-studio .preview-state{font-size:8px}
+  .page-studio .segmented{max-width:100%;overflow-x:auto}
+  .page-studio .segmented button{flex:0 0 auto;min-height:30px;padding:5px 6px;font-size:9px}
+  .page-studio .segmented button svg{width:13px;height:13px}
+  .page-studio .preview-surface{height:min(62svh,470px);min-height:300px;padding:4px}
+  .page-studio .weave{padding:12px}
+  .page-studio .preview-zoom{top:7px;inset-inline-end:7px}
+  .page-studio .zoom-control{min-width:27px;min-height:27px}
+  .page-studio .zoom-readout{min-width:45px}
+  .page-studio .preview-tools{flex-wrap:wrap;padding:7px 1px;gap:5px}
+  .page-studio .save-status{flex:1;min-width:0}
+  .page-studio .mobile-editor-launch{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 8px;border:1px solid #8f8377;border-radius:3px;color:#f4efe6;font-size:10px}
+  .page-studio .mobile-editor-launch:hover{background:#393531}
+  .page-studio .preview-tools .button{font-size:10px;min-height:31px;padding:5px 7px}
+  .page-studio .preview-note{font-size:9px}
+  .page-studio .controls{position:relative;grid-template-columns:1fr;gap:8px;padding-top:9px}
+  .page-studio .customize{position:fixed;inset:auto 0 0;z-index:30;grid-row:auto;max-height:min(80svh,680px);overflow:auto;margin:0;padding:12px 16px max(14px,env(safe-area-inset-bottom));border:0;border-top:3px solid #943a31;border-radius:8px 8px 0 0;background:#f4efe6;box-shadow:0 -12px 36px #211f1c32;transform:translateY(105%);visibility:hidden;transition:transform .2s ease,visibility .2s;overscroll-behavior:contain}
+  .page-studio.mobile-editor-open .customize,.mobile-editor-open .page-studio .customize{transform:translateY(0);visibility:visible}
+  .page-studio .customize .panel-head{position:sticky;top:-12px;z-index:2;align-items:center;padding:7px 0 10px;background:#f4efe6}
+  .page-studio .customize h2{font-size:21px}
+  .page-studio .mobile-editor-close{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #d7cec1;border-radius:3px;background:#fbf8f2;color:#211f1c;font-size:22px;line-height:1}
+  .mobile-editor-open #mobile-editor-backdrop{display:block;position:fixed;inset:0;z-index:28;width:100%;height:100%;border:0;background:#211f1c8a}
+  .mobile-editor-backdrop{cursor:pointer}
+  .page-studio .controls{padding-top:0}
+  .page-studio .customize .panel-head{padding:3px 0 7px}
+  .page-studio .customize h2{font-size:22px}
+  .page-studio .palette-options{gap:5px}
+  .page-studio .swatch{min-height:32px}
+  .page-studio .yarn-name{font-size:9px}
+  .page-studio .yarn select{min-height:44px;font-size:11px}
+  .page-studio .pattern-presets{gap:5px}
+  .page-studio .pattern-preset{grid-template-rows:58px auto;padding:3px}
+  .page-studio .pattern-name{font-size:8px}
+  .page-studio .price-card{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:1fr minmax(145px,.8fr);align-items:center;gap:9px;padding:8px 0 max(8px,env(safe-area-inset-bottom));border-top:2px solid #211f1c;background:#f4efe6f2;backdrop-filter:blur(12px)}
+  .page-studio .price-row{margin:0;display:block}
+  .page-studio .price-row .time{display:none}
+  .page-studio .price{font-size:26px;margin-top:2px}
+  .page-studio .price-card .button.primary{min-height:43px;padding:7px}
+  .page-studio .price-card>p{display:none}
+}
+@media(max-width:360px){
+  .page-studio .shell{padding-inline:9px}
+  .page-studio .product-picker button{font-size:8px}
+  .page-studio .segmented button{padding-inline:4px;font-size:8px}
+  .page-studio .preview-surface{min-height:280px}
+  .page-studio .price-card{grid-template-columns:1fr minmax(132px,.9fr)}
+}
+@media(prefers-reduced-motion:reduce){.page-studio .weave>canvas{transition:none}}
+@media print{.page-studio .preview-zoom,.page-studio .controls,.page-studio .preview-tools{display:none}.page-studio .preview-panel{background:#fff;border:0;color:#211f1c;box-shadow:none}}

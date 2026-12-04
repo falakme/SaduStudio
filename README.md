@@ -41,3 +41,5 @@ docker compose up -d --no-build --wait
 - [Deployment, backup and rollback](docs/RELEASE.md)
 - [Tatweer pitch, demo script and remote test protocol](docs/SUBMISSION.md)
 - [Cultural source register and practitioner review requirements](CULTURAL-SOURCES.md)
+- [Visual direction and references](docs/VISUAL-DIRECTION.md)
+- [Front-end component and license decisions](docs/COMPONENTS.md)

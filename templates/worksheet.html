@@ -1,47 +1,52 @@
 {% extends "base.html" %}
-{% from "components.html" import icon %}
 {% block title %}Work sheet · Sadu Studio{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='ops.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='atelier-ops.css') }}">
 <script id="sheet-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-<section class="hero detail-hero">
-  <a class="back-link" href="{{ url_for('order',order_id=row.id) }}">← {{ tr('Back to commission','العودة إلى الطلب') }}</a>
-  <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('DEMO WORK SHEET','ورقة العمل التجريبية') }}</p>
-  <h1>{{ tr(product.name, product.ar) }}</h1>
-  <p>{{ row.id[:8]|upper }} · {{ tr('Design revision','إصدار التصميم') }} {{ row.revision }} · {{ tr('Rules','القواعد') }} v{{ recipe.rules_version }}</p>
-</section>
-<section class="panel padded worksheet">
-  <button type="button" class="button outlined no-print" data-print>{{ tr('Print work sheet','اطبع ورقة العمل') }}</button>
-  <div class="sheet-layout">
+<div class="sheet-document">
+  <header class="sheet-head">
     <div>
-      <h2 class="sheet-section-title">{{ tr('Locked design','التصميم المعتمد') }}</h2>
-      <div id="sheet-preview" class="order-preview sheet-preview" data-weave="sheet-weave" data-label="{{ tr('Locked textile design','التصميم المعتمد') }}"></div>
-      <dl class="sheet-meta">
-        <div><dt>{{ tr('Product dimensions','أبعاد القطعة') }}</dt><dd><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
-        <div><dt>{{ tr('Revision and rules','التصميم والقواعد') }}</dt><dd>r{{ row.revision }} · v{{ recipe.rules_version }}</dd></div>
-        <div><dt>{{ tr('Warp ends','خيوط السدى') }}</dt><dd>{{ product.ends }}</dd></div>
-        <div><dt>{{ tr('Pick estimate','تقدير اللحمة') }}</dt><dd>{{ product.body_picks }} + {{ product.edge_picks }} {{ tr('per edge','لكل حافة') }}</dd></div>
-      </dl>
-      <h2 class="sheet-section-title">{{ tr('Yarn palette','ألوان الخيوط') }}</h2>
-      <p class="sheet-palette">{% for color in recipe.palette %}<span>{{ loop.index }}. {{ tr(colors[color][0],colors[color][1]) }}</span>{% if not loop.last %}<span aria-hidden="true"> · </span>{% endif %}{% endfor %}</p>
-      {% if recipe.inscription %}<p class="sheet-note"><strong>{{ tr('Personalization to check','تحقق من الاسم') }}</strong> · <bdi>{{ recipe.inscription }}</bdi></p>{% endif %}
+      <a class="back-link no-print" href="{{ url_for('order',order_id=row.id) }}">← {{ tr('Back to commission','العودة إلى الطلب') }}</a>
+      <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('MAKER SPECIFICATION · DEMO','مواصفات العمل · تجريبية') }}</p>
+      <h1>{{ tr(product.name,product.ar) }}</h1>
     </div>
-    <div>
-      <h2 class="sheet-section-title">{{ tr('Pattern sequence','تسلسل الزخرفة') }}</h2>
-      <div class="table-scroll">
-    <table class="worksheet-table">
-      <thead><tr><th>{{ tr('Band','الشريط') }}</th><th>{{ tr('Motif','الزخرفة') }}</th><th>{{ tr('Repeats','التكرار') }}</th><th>{{ tr('Yarn','الخيط') }}</th><th>{{ tr('Pick range','نطاق السطور') }}</th></tr></thead>
-      <tbody>{% for band in bands %}
-        <tr><td>{{ loop.index }}</td><td>{{ tr(motifs[band.motif].name,motifs[band.motif].ar) }} v{{ band.motif_version }}{{ ' · ' ~ tr('mirrored','معكوس') if band.mirror }}</td><td>{{ band.repeat }}</td><td>{{ tr(colors[band.yarn][0],colors[band.yarn][1]) }}</td><td>{{ band.start }}–{{ band.end }}</td></tr>
-      {% endfor %}</tbody>
-    </table>
+    <div class="sheet-head-meta"><strong>{{ tr('Commission','الطلب') }} {{ row.id[:8]|upper }}</strong>{{ tr('Design revision','إصدار التصميم') }} r{{ row.revision }}<br>{{ tr('Studio rules','قواعد الاستوديو') }} v{{ recipe.rules_version }}</div>
+  </header>
+  <div class="sheet-toolbar">
+    <p>{{ tr('Revision-locked reference · verify assumptions with the maker before production.', 'مرجع مرتبط بإصدار التصميم · تحققي من الافتراضات مع الحرفية قبل الإنتاج.') }}</p>
+    <button type="button" class="button outlined no-print" data-print>{{ tr('Print work sheet','اطبع ورقة العمل') }}</button>
   </div>
-      <p class="sheet-note">{{ tr('Synthetic grid and yarn references. Confirm production technique, yarn availability and tolerances with the maker before weaving.',
-              'الشبكة والخيوط تجريبية. أكّد التقنية وتوفر الخيوط والقياسات مع الحرفية قبل النسج.') }}</p>
+  <section class="worksheet">
+    <div class="sheet-layout">
+      <section class="sheet-visual">
+        <h2>{{ tr('Locked design','التصميم المعتمد') }}</h2>
+        <div id="sheet-preview" class="order-preview sheet-preview" data-weave="sheet-weave" data-label="{{ tr('Locked textile design','التصميم المعتمد') }}"></div>
+        <dl class="sheet-meta">
+          <div><dt>{{ tr('Product dimensions','أبعاد القطعة') }}</dt><dd><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
+          <div><dt>{{ tr('Warp ends','خيوط السدى') }}</dt><dd><bdi dir="ltr">{{ product.ends }}</bdi></dd></div>
+          <div><dt>{{ tr('Body picks','سطور المتن') }}</dt><dd><bdi dir="ltr">{{ product.body_picks }}</bdi></dd></div>
+          <div><dt>{{ tr('Edge picks','سطور الحافة') }}</dt><dd><bdi dir="ltr">{{ product.edge_picks }} × 2</bdi></dd></div>
+        </dl>
+        <h2>{{ tr('Yarn palette','ألوان الخيوط') }}</h2>
+        <p class="sheet-palette">{% for color in recipe.palette %}<span><bdi>{{ loop.index }}.</bdi> {{ tr(colors[color][0],colors[color][1]) }}</span>{% endfor %}</p>
+        {% if recipe.inscription %}<p class="sheet-note"><strong>{{ tr('Personalization to verify','تحققي من الاسم') }}</strong> · <bdi>{{ recipe.inscription }}</bdi></p>{% endif %}
+      </section>
+      <section class="sheet-specs">
+        <h2>{{ tr('Pattern sequence','تسلسل الزخرفة') }}</h2>
+        <div class="table-scroll sheet-sequence">
+          <table class="worksheet-table">
+            <thead><tr><th>{{ tr('Band','الشريط') }}</th><th>{{ tr('Motif','الزخرفة') }}</th><th>{{ tr('Repeats','التكرار') }}</th><th>{{ tr('Yarn','الخيط') }}</th><th>{{ tr('Pick range','نطاق السطور') }}</th></tr></thead>
+            <tbody>{% for band in bands %}
+              <tr><td><bdi>{{ loop.index }}</bdi></td><td>{{ tr(motifs[band.motif].name,motifs[band.motif].ar) }} v{{ band.motif_version }}{{ ' · ' ~ tr('mirrored','معكوس') if band.mirror }}</td><td><bdi>{{ band.repeat }}</bdi></td><td>{{ tr(colors[band.yarn][0],colors[band.yarn][1]) }}</td><td><bdi dir="ltr">{{ band.start }}–{{ band.end }}</bdi></td></tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
+        <p class="sheet-note">{{ tr('Synthetic grid and yarn references. Confirm production technique, yarn availability and tolerances with the maker before weaving.', 'الشبكة والخيوط تجريبية. أكّد التقنية وتوفر الخيوط والقياسات مع الحرفية قبل النسج.') }}</p>
+      </section>
     </div>
-  </div>
-</section>
+  </section>
+</div>
 {% endblock %}

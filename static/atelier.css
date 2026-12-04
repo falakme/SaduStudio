@@ -1,0 +1,95 @@
+/* Shared atelier typography, controls, and navigation. */
+:root {
+  --atelier-ink: #211f1c;
+  --atelier-chalk: #f4efe6;
+  --atelier-accent: #943a31;
+  --atelier-hairline: #d8cfc1;
+  --atelier-move: 180ms cubic-bezier(.2,.7,.25,1);
+  --bg: var(--atelier-chalk);
+  --paper: #fbf8f1;
+  --text: var(--atelier-ink);
+  --muted: #655e53;
+  --wine: var(--atelier-accent);
+  --wine-dark: #74281f;
+  --border: var(--atelier-hairline);
+  --line: #e5ddcf;
+  --pink: #f1e3da;
+  --soft: #eae2d5;
+  --shadow: none;
+}
+.top {
+  --nav-ink: #f8efe1;
+  background: var(--atelier-ink);
+  border-bottom: 1px solid #4b423a;
+  color: var(--nav-ink);
+}
+.top .top-inner {
+  background: none;
+  min-height: 64px;
+  max-width: 1600px;
+}
+.top .brand { color: var(--nav-ink); }
+.top .brand svg { color: #d4aa88; width: 24px; height: 24px; }
+.top .nav-link {
+  color: #e3d5c5;
+  border-radius: 0;
+  border-block-end: 1px solid transparent;
+  background: transparent;
+  transition: color var(--atelier-move), border-color var(--atelier-move);
+}
+.top .nav-link.active,
+.top .nav-link:hover { color: white; background: transparent; border-block-end-color: #d4aa88; }
+.top .demo { background: transparent; color: #dfcbb5; border: 0; padding: 0; border-radius: 0; }
+.top .demo span { background: #c79a72; }
+.top .lang-btn { color: var(--nav-ink); }
+.top :focus-visible { outline-color: #e2b897; }
+.foot { border-top-color: var(--atelier-hairline); }
+.button, .icon-btn, .plain-btn, summary, .segmented button {
+  transition: background-color var(--atelier-move), color var(--atelier-move),
+              border-color var(--atelier-move), opacity var(--atelier-move);
+}
+.button:active:not(:disabled), .icon-btn:active:not(:disabled) { translate: 0 1px; }
+dialog[open] { animation: atelier-dialog-in 180ms cubic-bezier(.2,.7,.25,1) both; }
+@keyframes atelier-dialog-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button, .icon-btn, .plain-btn, .segmented button, .top .nav-link, summary { transition: none; }
+  dialog[open] { animation: none; }
+}
+@media (max-width: 620px) {
+  .top .top-inner { gap: 3px 12px; padding-block: 10px 3px; }
+  .top .brand { font-size: clamp(22px, 6vw, 27px); }
+  .top .nav-link { min-height: 37px; align-items: center; }
+}
+@media (max-width: 380px) {
+  .top .top-inner nav {
+    overflow: visible;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .top .top-inner nav .nav-link { padding-inline: 5px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-studio #main { animation: atelier-arrival 160ms ease-out both; }
+}
+@keyframes atelier-arrival {
+  from { opacity: .84; }
+  to { opacity: 1; }
+}
+.atelier-error {
+  display: grid;
+  align-items: center;
+  margin-block: clamp(40px, 10vw, 140px);
+  border-block: 1px solid var(--atelier-hairline);
+  padding-block: clamp(35px, 7vw, 100px);
+}
+.atelier-error-copy {
+  border-inline-start: 3px solid var(--atelier-accent);
+  padding-inline-start: clamp(18px, 4vw, 60px);
+}
+.atelier-error h1 { font-size: clamp(38px, 5.5vw, 72px); }
+.atelier-error p { margin-block: 14px 24px; color: var(--muted); max-width: 58ch; }
+.atelier-error a { border-radius: 2px; }
+[dir=rtl] .atelier-error a svg { transform: scaleX(-1); }

@@ -156,7 +156,13 @@
     const token={};
     renders.set(target,token);
     target.classList.add("sample-preview");
-    if(!maps.has(product)) maps.set(product,Promise.all([pixels(config.photo+".webp"),pixels(product+"-warp.png")]));
+    if (!maps.has(product)) {
+      const assets = Promise.all([pixels(config.photo + ".webp"), pixels(product + "-warp.png")]);
+      maps.set(product, assets.catch(error => {
+        maps.delete(product);
+        throw error;
+      }));
+    }
     const [photo,map]=await maps.get(product);
     if(renders.get(target)!==token) return;
     const plain=artwork(product,recipe,colors,false);

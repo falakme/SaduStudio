@@ -1,23 +1,29 @@
 {% extends "base.html" %}
 {% from "components.html" import icon %}
 {% block title %}{{ tr('Design a textile · Sadu Studio','صمّم قطعة منسوجة · استوديو السدو') }}{% endblock %}
-{% block head %}<script src="{{ url_for('static', filename='story.js') }}" defer></script>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='atelier-customer.css') }}">
+<script src="{{ url_for('static', filename='story.js') }}" defer></script>
+{% endblock %}
 {% block content %}
 <section class="welcome" aria-labelledby="welcome-title">
   <div class="welcome-copy">
     <p class="welcome-kicker">{{ tr('A contemporary textile atelier · Liwa, Al Dhafra','مرسم نسيج معاصر · ليوا، الظفرة') }}</p>
-    <h1 id="welcome-title">{{ tr('Design a textile with a story in every thread.','صمّم قطعةً تحمل حكايةً في كل خيط.') }}</h1>
-    <p class="welcome-deck">{{ tr('Shape a woven piece around your colours, pattern and personal details. Then request a review from a maker.','اختر ألوان قطعتك المنسوجة وزخارفها وتفاصيلها، ثم أرسلها لمراجعة الحرفية.') }}</p>
+    <h1 id="welcome-title"><span>{{ tr('Make a textile','صمّم قطعةً') }}</span><span>{{ tr('your own.','على ذوقك.') }}</span></h1>
+    <p class="welcome-deck">{{ tr('Choose a piece, shape its colours, then send the design for review.','اختر قطعة، ونسّق ألوانها، ثم أرسل التصميم للمراجعة.') }}</p>
     <div class="welcome-actions">
       <a class="button primary" href="{{ url_for('studio') }}">{{ tr('Design your textile','صمّم قطعتك') }}{{ icon('arrow', 18) }}</a>
       <a class="text-action" href="#craft-notes">{{ tr('Learn about Al Sadu','تعرّف على السدو') }}{{ icon('arrow', 15) }}</a>
     </div>
-    <p class="welcome-note">{{ tr('Explore freely · a maker reviews every request · no payment in this demo','صمّم بحرية · تراجع الحرفية كل طلب · لا يوجد دفع في هذا العرض') }}</p>
+    <p class="welcome-note">{{ tr('Explore freely · each request is reviewed before a maker accepts it · no payment in this demo','جرّب التصميم بحرية · يراجع كل طلب قبل قبوله من الحرفية · لا يوجد دفع في هذا العرض') }}</p>
+    {% if role == 'buyer' %}
+    <a class="welcome-return" href="{{ url_for('orders') }}">{{ tr('Already started a design? Track a commission','هل بدأت تصميماً؟ تابع طلبك') }}{{ icon('arrow', 15) }}</a>
+    {% endif %}
   </div>
   <figure class="welcome-image">
     <img src="{{ url_for('static', filename='sadu-loom.webp') }}" width="1536" height="1024"
-      alt="{{ tr('Illustration of hands weaving geometric red and ivory bands on a ground loom.','رسم توضيحي ليدين تنسجان أشرطة هندسية حمراء وعاجية على نول أرضي.') }}" fetchpriority="high">
-    <figcaption>{{ tr('A visual illustration of a ground loom','رسم توضيحي لنول أرضي') }}</figcaption>
+      alt="{{ tr('Studio illustration of weaving hands and a geometric textile on a ground loom.','رسم توضيحي من الاستوديو ليدين تنسجان قطعة هندسية على نول أرضي.') }}" fetchpriority="high">
+    <figcaption>{{ tr('Studio illustration · ground loom','رسم توضيحي · نول أرضي') }}</figcaption>
   </figure>
 </section>
 

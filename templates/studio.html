@@ -2,6 +2,7 @@
 {% from "components.html" import icon %}
 {% block title %}{{ tr('Design a textile · Sadu Studio','صمّم قطعة منسوجة · استوديو السدو') }}{% endblock %}
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='atelier-studio.css') }}">
 <script id="studio-data" type="application/json">{{ boot|tojson }}</script>
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 <script src="{{ url_for('static', filename='studio.js') }}" defer></script>
@@ -14,15 +15,10 @@
   </div>
   <p class="atelier-intro">{{ tr('Choose a piece, make it yours, then send the exact design for maker review.','اختر القطعة وأضف لمستك، ثم أرسل التصميم نفسه لمراجعة الحرفية.') }}</p>
 </header>
-<ol class="design-steps" aria-label="{{ tr('Design process','خطوات التصميم') }}">
-  <li aria-current="step"><span>01</span>{{ tr('Choose a piece','اختر القطعة') }}</li>
-  <li><span>02</span>{{ tr('Shape the weave','نسّق النسيج') }}</li>
-  <li><span>03</span>{{ tr('Request review','اطلب المراجعة') }}</li>
-</ol>
 <div id="studio-alert" class="warning" role="alert" hidden></div>
 <div class="studio-grid">
   <section class="panel preview-panel" aria-labelledby="preview-title">
-    <div id="product-picker" class="product-picker" role="group" aria-label="{{ tr('Choose what to design','اختر ما تريد تصميمه') }}">
+    <div id="product-picker" class="product-picker" role="group" aria-label="{{ tr('Choose what to design','اختر ما تريد تصميمه') }}" data-refinement="roving-group">
   {% for key, option in products.items() %}
   <button type="button" data-product="{{ key }}" aria-pressed="{{ 'true' if boot.recipe.product == key else 'false' }}">
     {{ icon(key, 22) }}<span>{{ tr(option.name, option.ar) }}</span>
@@ -39,9 +35,15 @@
     </div>
     <div class="preview-surface">
       <div id="weave" class="weave"></div>
+      <div class="preview-zoom" role="group" aria-label="{{ tr('Zoom preview','تكبير المعاينة') }}">
+        <button type="button" id="zoom-out" class="zoom-control" aria-label="{{ tr('Zoom out','تصغير') }}" title="{{ tr('Zoom out','تصغير') }}">{{ icon('zoom-out', 16) }}</button>
+        <button type="button" id="zoom-reset" class="zoom-control zoom-readout" aria-label="{{ tr('Fit product to view','ملاءمة القطعة للعرض') }}" title="{{ tr('Fit to view','ملاءمة للعرض') }}">{{ icon('focus', 16) }}<span id="zoom-level">100%</span></button>
+        <button type="button" id="zoom-in" class="zoom-control" aria-label="{{ tr('Zoom in','تكبير') }}" title="{{ tr('Zoom in','تكبير') }}">{{ icon('zoom-in', 16) }}</button>
+      </div>
     </div>
     <div class="preview-tools">
       <span id="save-status" class="save-status" role="status">{{ icon('check', 16) }} <span>{{ tr('Starter design','تصميم أولي') }}</span></span>
+      <button type="button" id="mobile-editor-open" class="mobile-editor-launch" aria-controls="atelier-editor" aria-expanded="false">{{ icon('sliders-horizontal', 16) }}{{ tr('Customize','تخصيص') }}</button>
       <div class="history">
         <button type="button" id="undo" class="icon-btn" title="{{ tr('Undo','تراجع') }}" aria-label="{{ tr('Undo','تراجع') }}" disabled>{{ icon('undo', 17) }}</button>
         <button type="button" id="redo" class="icon-btn" title="{{ tr('Redo','إعادة') }}" aria-label="{{ tr('Redo','إعادة') }}" disabled>{{ icon('redo', 17) }}</button>
@@ -55,19 +57,19 @@
   </section>
 
   <aside class="controls">
-    <section class="panel customize">
-      <div class="panel-head"><h2>{{ tr('Materials & pattern','الخيوط والزخارف') }}</h2></div>
+    <section class="panel customize" id="atelier-editor" aria-labelledby="atelier-editor-title" aria-label="{{ tr('Customize textile','تخصيص القطعة') }}">
+      <div class="panel-head"><h2 id="atelier-editor-title">{{ tr('Materials & pattern','الخيوط والزخارف') }}</h2><button type="button" id="mobile-editor-close" class="mobile-editor-close" aria-label="{{ tr('Close editor','إغلاق المحرر') }}">×</button></div>
       <details open name="editor">
         <summary>{{ icon('palette', 19) }}<span>{{ tr('Yarn colors','ألوان الخيوط') }}</span><span class="summary-meta" id="palette-count"></span>{{ icon('chevron', 17) }}</summary>
         <div class="section-body">
           <div id="palette-options" class="palette-options"></div>
           <p class="field-label">{{ tr('Colorways','مجموعات الألوان') }}</p>
-          <div id="colorways" class="colorways"></div>
+          <div id="colorways" class="colorways" role="group" aria-label="{{ tr('Curated color combinations','توليفات ألوان مختارة') }}" data-refinement="roving-group"></div>
         </div>
       </details>
       <details name="editor">
         <summary>{{ icon('layers', 19) }}<span>{{ tr('Pattern bands','أشرطة الزخارف') }}</span><span class="summary-meta" id="band-count"></span>{{ icon('chevron', 17) }}</summary>
-        <div class="section-body"><div id="pattern-presets" class="pattern-presets"></div><div id="band-selectors" class="band-selectors"></div><div id="band-controls"></div></div>
+        <div class="section-body"><div id="pattern-presets" class="pattern-presets" role="group" aria-label="{{ tr('Starting patterns','أنماط البداية') }}" data-refinement="roving-group"></div><div id="band-selectors" class="band-selectors"></div><div id="band-controls"></div></div>
       </details>
       <details name="editor">
         <summary>{{ icon('text', 19) }}<span>{{ tr('Woven name','اسم منسوج') }}</span><span class="summary-meta">{{ tr('Optional','اختياري') }}</span>{{ icon('chevron', 17) }}</summary>
@@ -90,6 +92,7 @@
     </section>
   </aside>
 </div>
+<button type="button" id="mobile-editor-backdrop" class="mobile-editor-backdrop" aria-label="{{ tr('Close editor','إغلاق المحرر') }}" hidden></button>
 
 <dialog id="save-dialog">
   <div class="dialog-head"><h2>{{ tr('Design saved','تم حفظ التصميم') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>

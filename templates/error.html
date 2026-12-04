@@ -1,5 +1,16 @@
 {% extends "base.html" %}
+{% from "components.html" import icon %}
+{% block title %}{{ title }} · Sadu Studio{% endblock %}
 {% block content %}
-<section class="hero"><h1>{{ title }}</h1><p>{{ message }}</p></section>
-<a class="button outlined" href="{{ url_for({'buyer':'studio','maker':'seller','operator':'operator'}[role]) }}">{{ tr('Return to dashboard','العودة إلى الواجهة') }}</a>
+<section class="atelier-error" aria-labelledby="atelier-error-title">
+  <div class="atelier-error-copy">
+    <h1 id="atelier-error-title">{{ title }}</h1>
+    <p>{{ message }}</p>
+    {% set destination = {'buyer':'studio','maker':'seller','operator':'operator'}[role] %}
+    {% set label = {'buyer':tr('Return to the Studio','العودة إلى الاستوديو'),
+                    'maker':tr('Return to the weaver desk','العودة إلى مكتب النسّاج'),
+                    'operator':tr('Return to operations','العودة إلى العمليات')}[role] %}
+    <a class="button primary" href="{{ url_for(destination) }}">{{ label }}{{ icon('arrow', 16) }}</a>
+  </div>
+</section>
 {% endblock %}
