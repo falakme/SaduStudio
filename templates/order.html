@@ -7,6 +7,7 @@
 {% macro submit(label, class='button primary') %}<button class="{{ class }}">{{ label }}</button>{% endmacro %}
 {% block title %}{{ tr('Commission','طلب') }} {{ row.id[:8]|upper }} · Sadu Studio{% endblock %}
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='ops.css') }}">
 <script id="order-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 {% endblock %}
@@ -20,7 +21,7 @@
 <div class="desk-grid">
   <div class="desk-aside">
     <section class="panel">
-      <div class="panel-head"><h2>{{ tr('Design preview','معاينة التصميم') }}</h2><span class="muted small-text"><bdi>{{ product.width }} × {{ product.length }} mm</bdi></span></div>
+      <div class="panel-head"><h2>{{ tr('Design preview','معاينة التصميم') }}</h2><span class="muted small-text"><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></span></div>
       <div id="order-preview" class="order-preview" data-weave="order-weave" data-label="{{ tr('Saved textile design','التصميم المحفوظ') }}"></div>
       {% if recipe.inscription %}
       <div class="preview-note"><strong>{{ tr('Woven name','الاسم المنسوج') }}</strong> <bdi>{{ recipe.inscription }}</bdi></div>
@@ -63,10 +64,17 @@
       <dl class="breakdown">
         <div><dt>{{ tr('Route','طريقة الاستلام') }}</dt><dd>{{ tr(routes[row.route][0],routes[row.route][1]) }}</dd></div>
         <div><dt>{{ tr('Item','القطعة') if issued else tr('Estimated item','السعر التقديري') }}</dt><dd>{{ aed(quote.item if issued else item) }}</dd></div>
-        <div><dt>{{ tr('Estimated making time','مدة النسج التقديرية') }}</dt><dd>{{ product.days|join('–') }} {{ tr('days','يوماً') }}</dd></div>
+        <div><dt>{{ tr('Estimated making time','مدة النسج التقديرية') }}</dt><dd><bdi dir="ltr">{{ product.days|join('–') }}</bdi> {{ tr('days','يوماً') }}</dd></div>
         <div><dt>{{ tr('Delivery','الشحن') }}</dt><dd>{{ aed(quote.delivery if issued else delivery) }}</dd></div>
         {% if issued %}
         <div class="total"><dt>{{ tr('Quote total','إجمالي العرض') }}</dt><dd>{{ aed(quote.item + quote.delivery) }}</dd></div>
+        {% if quote.maker_payout is not none and quote.materials is not none and quote.packaging is not none and quote.coordination_fee is not none %}
+        <div class="quote-components-heading"><dt>{{ tr('Demo item estimate composition','تفاصيل السعر التجريبي') }}</dt><dd>{{ tr('Simulated','تقديري') }}</dd></div>
+        <div><dt>{{ tr('Maker compensation','مستحق الحرفية') }}</dt><dd>{{ aed(quote.maker_payout) }}</dd></div>
+        <div><dt>{{ tr('Materials','المواد') }}</dt><dd>{{ aed(quote.materials) }}</dd></div>
+        <div><dt>{{ tr('Packaging','التغليف') }}</dt><dd>{{ aed(quote.packaging) }}</dd></div>
+        <div><dt>{{ tr('Studio coordination','تنسيق الاستوديو') }}</dt><dd>{{ aed(quote.coordination_fee) }}</dd></div>
+        {% endif %}
         {% if row.state == 'quote_issued' %}<div><dt>{{ tr('Valid until','صالح حتى') }}</dt><dd>{{ date(quote.expires) }}</dd></div>{% endif %}
         <div><dt>{{ tr('Design / Quote / Terms','التصميم / العرض / الشروط') }}</dt><dd>r{{ quote.revision }} / v{{ quote.version }} / {{ quote.policy }}</dd></div>
         {% endif %}

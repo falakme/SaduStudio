@@ -1,21 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Demo provenance · Sadu Studio{% endblock %}
+{% block title %}{{ tr('Product record · Sadu Studio','سجل المنتج · استوديو السدو') }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='verify.css') }}">
+{% if not record.revoked %}
+<script id="record-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
+<script src="{{ url_for('static', filename='weave.js') }}" defer></script>
+{% endif %}
+{% endblock %}
 {% block content %}
-<section class="hero">
-  <p class="eyebrow"><span class="tiny-diamond"></span>DEMO PROVENANCE</p>
-  <h1>{{ 'Record revoked' if record.revoked else tr(product.name, product.ar) }}</h1>
-  <p>{{ 'The studio has withdrawn this demonstration record.' if record.revoked else 'This record represents a simulated commission and inspection.' }}</p>
+<section class="hero record-hero">
+  <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('PUBLIC PRODUCT RECORD','سجل المنتج العام') }}</p>
+  <h1>{{ tr('A record of this demo commission','سجل لهذا الطلب التجريبي') if not record.revoked else tr('Record withdrawn','تم سحب السجل') }}</h1>
+  <p>{{ tr('This page records a simulated commission and inspection. It is not an independent authenticity certificate.', 'توثّق هذه الصفحة طلباً وفحصاً تجريبيين. وهي ليست شهادة أصالة مستقلة.') if not record.revoked else tr('This demonstration record was withdrawn by the studio and is no longer valid.', 'سحب الاستوديو هذا السجل التجريبي، ولم يعد سارياً.') }}</p>
+  <a class="button outlined small record-language" href="?locale={{ 'en' if lang == 'ar' else 'ar' }}" lang="{{ 'en' if lang == 'ar' else 'ar' }}" hreflang="{{ 'en' if lang == 'ar' else 'ar' }}" aria-label="{{ tr('عرض الصفحة باللغة العربية','View this page in English') }}">{{ tr('العربية','English') }}</a>
 </section>
 {% if not record.revoked %}
-<section class="panel padded">
-  <h2>Verification</h2>
-  <dl class="breakdown">
-    <div><dt>Status</dt><dd>Valid demo record</dd></div>
-    <div><dt>Product</dt><dd>{{ tr(product.name, product.ar) }}</dd></div>
-    <div><dt>Design revision</dt><dd>{{ record.revision }}</dd></div>
-    <div><dt>Issued</dt><dd>{{ date(record.issued) }}</dd></div>
-    {% if record.attribution %}<div><dt>Synthetic maker</dt><dd>{{ record.name }}</dd></div>{% endif %}
-  </dl>
+<div class="record-grid">
+  <section class="panel padded record-design" aria-labelledby="record-design-title">
+    <h2 id="record-design-title">{{ tr('Design on file','التصميم المسجل') }}</h2>
+    <div id="record-preview" class="order-preview" data-weave="record-weave" data-label="{{ tr('Saved textile design, without private personalization','التصميم المسجل دون تفاصيل التخصيص الخاصة') }}"></div>
+    <p class="muted small-text">{{ tr('Personal lettering and customer details are not published in this record.', 'لا يعرض هذا السجل العبارات الشخصية أو بيانات العميل.') }}</p>
+  </section>
+  <section class="panel padded record-details" aria-labelledby="record-details-title">
+    <h2 id="record-details-title">{{ tr('Commission details','تفاصيل الطلب') }}</h2>
+    <dl class="breakdown">
+      <div><dt>{{ tr('Record status','حالة السجل') }}</dt><dd>{{ tr('Valid demo record','سجل تجريبي سارٍ') }}</dd></div>
+      <div><dt>{{ tr('Product concept','فكرة المنتج') }}</dt><dd>{{ tr(product.name, product.ar) }}</dd></div>
+      <div><dt>{{ tr('Design revision','نسخة التصميم') }}</dt><dd><bdi>{{ record.revision }}</bdi></dd></div>
+      <div><dt>{{ tr('Inspection','الفحص') }}</dt><dd>{{ tr('Passed in this simulation','اجتاز الفحص في هذه المحاكاة') }}</dd></div>
+      <div><dt>{{ tr('Record issued','تاريخ إصدار السجل') }}</dt><dd><bdi>{{ date(record.issued) }}</bdi></dd></div>
+      {% if record.attribution %}<div><dt>{{ tr('Demo maker · attribution consented','حرفية تجريبية · بإذنها لذكر الاسم') }}</dt><dd>{{ record.name }}</dd></div>{% endif %}
+    </dl>
+  </section>
+</div>
+<section class="panel padded record-context">
+  <h2>{{ tr('About Al Sadu','عن السدو') }}</h2>
+  <p>{{ tr('Al Sadu is a traditional weaving skill in the UAE. This digital product concept is a contemporary interpretation; a practitioner has not reviewed its design, materials or production method.', 'السدو مهارة نسيج تقليدية في دولة الإمارات. هذا المنتج الرقمي تصور معاصر؛ ولم تراجع حرفية متخصصة تصميمه أو مواده أو طريقة إنتاجه.') }}</p>
+  <p class="small-text"><a class="button outlined small" href="https://ich.unesco.org/en/RL/al-sadu-traditional-weaving-skills-in-the-united-arab-emirates-02223" target="_blank" rel="noopener noreferrer">{{ tr('Read the UNESCO UAE heritage entry','اقرأ سجل السدو الإماراتي لدى اليونسكو') }}</a></p>
 </section>
 {% endif %}
 {% endblock %}

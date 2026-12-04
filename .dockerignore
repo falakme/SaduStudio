@@ -3,6 +3,7 @@
 !app.py
 !design.py
 !store.py
+!locales.py
 !templates/
 !templates/**
 !static/

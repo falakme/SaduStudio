@@ -16,8 +16,8 @@ Open [http://localhost:3000](http://localhost:3000). Use `SADU_PORT=3001 docker 
 
 ## Demo walkthrough
 
-1. The home page introduces Al Sadu in three ten-second chapters, then opens **Studio**. **Enter the designer** skips the introduction. In Studio, choose a bookmark, scarf, dress or pillow, then change yarn colors and bands. The optional Arabic or Latin name renders directly in the fabric preview.
-2. **Save design** returns a private link for the exact revision. **Request a quote** submits the design and a fulfilment route. In **Operations**, select the commission, review the woven name if one is present, then approve and allocate.
+1. Choose **Design your textile** on the home page to enter Studio. **Learn about Al Sadu** opens the optional heritage section. In Studio, choose a bookmark, scarf, dress or pillow, then change yarn colors and bands. The optional Arabic or Latin name renders directly in the fabric preview.
+2. **Save design** returns a bearer link for the exact revision. Anyone with the link can open a copy. **Request a quote** submits the design and a fulfilment route. In **Operations**, select the commission, review the woven name if one is present, then approve and allocate.
 3. Open **Weaver desk** and accept as the assigned maker. Noura is the first match for a bookmark on fresh data. To demonstrate reallocation on that item, decline as Noura and accept as Mariam. The eligible maker with the lowest committed-hours ratio receives the offer. At most one offer is active.
 4. In **Operations**, issue a quote. Then return to **Studio → My commissions** and approve that exact quote.
 5. Back in **Weaver desk**, open the revision-locked work sheet, start weaving and submit for quality review.
@@ -25,7 +25,7 @@ Open [http://localhost:3000](http://localhost:3000). Use `SADU_PORT=3001 docker 
 
 ## Demo boundaries
 
-The view buttons intentionally let a tester act as a buyer, any seeded weaver, or the operator. Keep the instance within a demo audience and use synthetic data. Ordinary buyer views use a browser session to scope designs and tracking. Resume links give anyone holding the link access to a copy of the saved revision.
+The view buttons intentionally let a tester act as a buyer, any seeded weaver, or the operator. Keep the instance within a demo audience and use synthetic data. The demonstration uses a browser session to scope designs, commission tracking, and role switches. Resume links give anyone holding the link access to a copy of the saved revision.
 
 Payments, making, fulfilment and maker payouts are simulated. International shipping is quote-only. Email accounts, verified identity, shipment integrations and real practitioner approvals are outside this build. Product dimensions, prices and production windows are demo estimates. The textile contours and woven lettering are visual proofs for maker review. Interface labels support Arabic and English with RTL layout. Some server messages and audit notes are in English.
 
@@ -35,3 +35,9 @@ A TLS-inspecting build environment may require its CA bundle during the dependen
 docker build --secret id=cloud_ca,src=/etc/ssl/certs/ca-certificates.crt -t sadu-studio:local .
 docker compose up -d --no-build --wait
 ```
+
+## Release and submission
+
+- [Deployment, backup and rollback](docs/RELEASE.md)
+- [Tatweer pitch, demo script and remote test protocol](docs/SUBMISSION.md)
+- [Cultural source register and practitioner review requirements](CULTURAL-SOURCES.md)

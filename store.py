@@ -25,11 +25,21 @@ CREATE TABLE IF NOT EXISTS makers (
     baseline INTEGER NOT NULL, min_payout INTEGER NOT NULL, paused INTEGER NOT NULL,
     skills TEXT NOT NULL, last_offered INTEGER
 );
+CREATE TABLE IF NOT EXISTS workspace_rules (
+    workspace TEXT NOT NULL, version INTEGER NOT NULL, rules TEXT NOT NULL,
+    PRIMARY KEY (workspace, version)
+);
+CREATE TABLE IF NOT EXISTS workspace_makers (
+    workspace TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, capacity INTEGER NOT NULL,
+    baseline INTEGER NOT NULL, min_payout INTEGER NOT NULL, paused INTEGER NOT NULL,
+    skills TEXT NOT NULL, last_offered INTEGER, PRIMARY KEY (workspace, id)
+);
 CREATE TABLE IF NOT EXISTS orders (
     id TEXT PRIMARY KEY, buyer TEXT NOT NULL, design TEXT NOT NULL,
     revision INTEGER NOT NULL, route TEXT NOT NULL, state TEXT NOT NULL,
     cycle INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, review_note TEXT,
     accepted_quote TEXT, attribution INTEGER NOT NULL DEFAULT 0,
+    submission_key TEXT,
     FOREIGN KEY (design, revision) REFERENCES revisions(design, version)
 );
 CREATE TABLE IF NOT EXISTS offers (
@@ -45,7 +55,9 @@ CREATE TABLE IF NOT EXISTS quotes (
     id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
     version INTEGER NOT NULL, revision INTEGER NOT NULL, item INTEGER NOT NULL,
     delivery INTEGER NOT NULL, policy TEXT NOT NULL, issued INTEGER NOT NULL,
-    expires INTEGER NOT NULL, note TEXT NOT NULL, UNIQUE (order_id, version)
+    expires INTEGER NOT NULL, note TEXT NOT NULL,
+    maker_payout INTEGER, materials INTEGER, packaging INTEGER, coordination_fee INTEGER,
+    UNIQUE (order_id, version)
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
@@ -59,6 +71,7 @@ CREATE TABLE IF NOT EXISTS records (
 WINDOW = 28 * 86400
 HOLD = 86400
 QUOTE_WINDOW = 3 * 86400
+SCHEMA_VERSION = 2
 
 
 def uid():
@@ -71,6 +84,9 @@ def now():
 
 def initialize(path):
     with sqlite3.connect(path, timeout=10) as db:
+        schema_version = db.execute("PRAGMA user_version").fetchone()[0]
+        if schema_version > SCHEMA_VERSION:
+            raise RuntimeError("Database schema is newer than this Sadu Studio build.")
         db.execute("PRAGMA journal_mode = WAL")
         db.executescript(SCHEMA)
         db.execute("INSERT OR IGNORE INTO rules VALUES (?, ?)", (1, encode(BASE_RULES)))
@@ -80,6 +96,17 @@ def initialize(path):
             ("c", "Salma", 12, 3, 10000, 0, "diamond,chevron,stripe,step"),
         ])
         db.execute("UPDATE makers SET skills = replace(skills, ',label', ',woven_text') WHERE skills LIKE '%,label'")
+        # Additive migrations keep existing named Docker volumes usable.
+        quote_columns = {row[1] for row in db.execute("PRAGMA table_info(quotes)")}
+        for name in ("maker_payout", "materials", "packaging", "coordination_fee"):
+            if name not in quote_columns:
+                db.execute(f"ALTER TABLE quotes ADD COLUMN {name} INTEGER")
+        order_columns = {row[1] for row in db.execute("PRAGMA table_info(orders)")}
+        if "submission_key" not in order_columns:
+            db.execute("ALTER TABLE orders ADD COLUMN submission_key TEXT")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_submission_per_workspace "
+                   "ON orders(buyer, submission_key) WHERE submission_key IS NOT NULL")
+        db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def database(path):
@@ -113,6 +140,43 @@ def current_rules(db):
     return json.loads(row["rules"])
 
 
+def workspace_rules_for(db, workspace):
+    row = db.execute("SELECT rules FROM workspace_rules WHERE workspace = ? ORDER BY version DESC LIMIT 1",
+                     (workspace,)).fetchone()
+    return json.loads(row["rules"])
+
+
+def ensure_workspace(db, workspace):
+    """Create isolated maker settings and rule history for a browser workspace."""
+    has_rules = db.execute("SELECT 1 FROM workspace_rules WHERE workspace = ? LIMIT 1",
+                           (workspace,)).fetchone()
+    legacy = db.execute("SELECT 1 FROM designs WHERE buyer = ? LIMIT 1", (workspace,)).fetchone()
+    if not has_rules:
+        if legacy:
+            for row in db.execute("SELECT version, rules FROM rules ORDER BY version"):
+                db.execute("INSERT OR IGNORE INTO workspace_rules VALUES (?, ?, ?)",
+                           (workspace, row["version"], row["rules"]))
+        else:
+            db.execute("INSERT OR IGNORE INTO workspace_rules VALUES (?, ?, ?)",
+                       (workspace, 1, encode(BASE_RULES)))
+    makers_exist = db.execute("SELECT 1 FROM workspace_makers WHERE workspace = ? LIMIT 1",
+                              (workspace,)).fetchone()
+    if not makers_exist:
+        if legacy:
+            db.execute("""INSERT OR IGNORE INTO workspace_makers
+                (workspace, id, name, capacity, baseline, min_payout, paused, skills, last_offered)
+                SELECT ?, id, name, capacity, baseline, min_payout, paused, skills, last_offered FROM makers""",
+                       (workspace,))
+        else:
+            db.executemany("""INSERT OR IGNORE INTO workspace_makers
+                (workspace, id, name, capacity, baseline, min_payout, paused, skills, last_offered)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)""", [
+                    (workspace, "a", "Mariam", 8, 2, 9500, 0, "diamond,chevron,stripe,step,woven_text"),
+                    (workspace, "b", "Noura", 4, 0, 9000, 0, "diamond,chevron,stripe,step,woven_text"),
+                    (workspace, "c", "Salma", 12, 3, 10000, 0, "diamond,chevron,stripe,step"),
+                ])
+
+
 def revision(db, design, version=None):
     return db.execute("""
         SELECT designs.*, revisions.version, revisions.recipe FROM designs JOIN revisions
@@ -144,7 +208,15 @@ def latest_quote(db, order_id):
                       (order_id,)).fetchone()
 
 
-def usage(db, maker, stamp):
+def usage(db, maker, stamp, workspace=None):
+    if workspace is not None:
+        return maker["baseline"] + db.execute("""
+            SELECT COALESCE(SUM(
+                CASE WHEN offers.state = 'open' AND offers.expires > ? THEN offers.hours
+                     WHEN offers.state IN ('accepted', 'complete') AND offers.issued > ? THEN offers.hours ELSE 0 END
+            ), 0) FROM offers JOIN orders ON orders.id = offers.order_id
+            WHERE offers.maker = ? AND orders.buyer = ?
+        """, (stamp, stamp - WINDOW, maker["id"], workspace)).fetchone()[0]
     return maker["baseline"] + db.execute("""
         SELECT COALESCE(SUM(
             CASE WHEN state = 'open' AND expires > ? THEN hours
@@ -159,7 +231,8 @@ def allocate(db, order_id):
         return
     recipe = json.loads(revision(db, row["design"], row["revision"])["recipe"])
     product = product_for(recipe)
-    rules = current_rules(db)
+    workspace = row["buyer"]
+    rules = workspace_rules_for(db, workspace)
     if recipe["rules_version"] != rules["version"]:
         note = "Apply the current studio rules and resubmit."
         db.execute("UPDATE orders SET review_note = ? WHERE id = ?", (note, order_id))
@@ -172,7 +245,8 @@ def allocate(db, order_id):
         "SELECT maker FROM offers WHERE order_id = ? AND cycle = ?", (order_id, row["cycle"]))}
     stamp = now()
     eligible = []
-    for maker in db.execute("SELECT * FROM makers WHERE paused = 0 AND capacity > 0"):
+    for maker in db.execute("SELECT * FROM workspace_makers WHERE workspace = ? AND paused = 0 AND capacity > 0",
+                            (workspace,)):
         # Synthetic small-goods rate cards are quoted per piece.
         small_goods = {"bookmark": {"a": 2400, "b": 2200, "c": 2500},
                        "pillow": {"a": 6200, "b": 6000, "c": 6500}}
@@ -180,7 +254,7 @@ def allocate(db, order_id):
         if (maker["id"] in seen or floor > product["payout"]
                 or not required.issubset(maker["skills"].split(","))):
             continue
-        used = usage(db, maker, stamp)
+        used = usage(db, maker, stamp, workspace)
         if used + product["hours"] <= maker["capacity"]:
             eligible.append((Fraction(used, maker["capacity"]), maker["last_offered"] or 0, maker["id"]))
     if not eligible:
@@ -190,20 +264,30 @@ def allocate(db, order_id):
     ratio, _, maker = min(eligible)
     db.execute("INSERT INTO offers VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)",
                (uid(), order_id, maker, row["cycle"], stamp, stamp + HOLD, product["hours"], product["payout"]))
-    db.execute("UPDATE makers SET last_offered = ? WHERE id = ?", (stamp, maker))
+    db.execute("UPDATE workspace_makers SET last_offered = ? WHERE workspace = ? AND id = ?",
+               (stamp, workspace, maker))
     db.execute("INSERT INTO events (order_id, at, actor, state, note) VALUES (?, ?, ?, ?, ?)",
                (order_id, stamp, "allocation", "offer_open",
                 f"Maker {maker.upper()} selected at {float(ratio):.0%} committed before reservation."))
     db.execute("UPDATE orders SET state = 'offer_open' WHERE id = ?", (order_id,))
 
 
-def expire(db):
+def expire(db, workspace=None):
     stamp = now()
-    for offer in db.execute("SELECT * FROM offers WHERE state = 'open' AND expires <= ?", (stamp,)).fetchall():
+    workspace_sql = " AND order_id IN (SELECT id FROM orders WHERE buyer = ?)" if workspace else ""
+    params = (stamp, workspace) if workspace else (stamp,)
+    for offer in db.execute("SELECT * FROM offers WHERE state = 'open' AND expires <= ?" + workspace_sql,
+                            params).fetchall():
         db.execute("UPDATE offers SET state = 'expired' WHERE id = ?", (offer["id"],))
         change(db, offer["order_id"], "eligible", "system", "The maker offer expired.")
         allocate(db, offer["order_id"])
-    for order in db.execute("SELECT * FROM orders WHERE state IN ('offer_accepted', 'quote_issued')").fetchall():
+    order_sql = "SELECT * FROM orders WHERE state IN ('offer_accepted', 'quote_issued')"
+    if workspace:
+        order_sql += " AND buyer = ?"
+        orders = db.execute(order_sql, (workspace,)).fetchall()
+    else:
+        orders = db.execute(order_sql).fetchall()
+    for order in orders:
         quote = latest_quote(db, order["id"])
         offer = live_offer(db, order["id"])
         deadline = quote["expires"] if order["state"] == "quote_issued" else offer["issued"] + QUOTE_WINDOW
@@ -212,18 +296,26 @@ def expire(db):
             change(db, order["id"], "waitlisted", "system", "The assignment or quote expired. Capacity was released.")
 
 
-def issue_quote(db, order, item, delivery, note):
+def issue_quote(db, order, item, delivery, note, components):
     order_id = order["id"]
     previous = latest_quote(db, order_id)
     if order["state"] == "quote_issued" and (
         previous["item"], previous["delivery"], previous["note"]
-    ) == (item, delivery, note):
+    ) == (item, delivery, note) and all(
+        previous[key] == components[key]
+        for key in ("maker_payout", "materials", "packaging", "coordination_fee")
+    ):
         return
     version = previous["version"] + 1 if previous else 1
     stamp = now()
-    db.execute("INSERT INTO quotes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    db.execute("""INSERT INTO quotes
+        (id, order_id, version, revision, item, delivery, policy, issued, expires, note,
+         maker_payout, materials, packaging, coordination_fee)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                (uid(), order_id, version, order["revision"], item, delivery,
-                POLICY, stamp, stamp + QUOTE_WINDOW, note))
+                POLICY, stamp, stamp + QUOTE_WINDOW, note,
+                components["maker_payout"], components["materials"],
+                components["packaging"], components["coordination_fee"]))
     change(db, order_id, "quote_issued", "operator", f"Quote v{version} issued for design r{order['revision']}.")
 
 

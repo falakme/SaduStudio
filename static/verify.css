@@ -1,0 +1,10 @@
+.record-language{margin-top:17px}
+.record-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(250px,.9fr);gap:18px;align-items:start}
+.record-design,.record-details{min-width:0}
+.record-design h2,.record-details h2,.record-context h2{font:400 23px/1.2 var(--serif);margin-bottom:12px}
+.record-design .order-preview{margin:0 0 10px;padding:8px;background-color:#f1e7d8}
+.record-design .order-preview canvas{display:block;width:100%;height:auto}
+.record-context{margin-top:18px}
+.record-context p{max-width:760px;color:var(--muted);margin:8px 0;line-height:1.7}
+.record-context .button{margin-top:5px}
+@media(max-width:700px){.record-grid{grid-template-columns:1fr}.record-design .order-preview{max-width:520px;margin-inline:auto}.record-grid .panel,.record-context{border-radius:2px}}

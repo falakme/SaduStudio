@@ -2,9 +2,11 @@ import hmac
 import io
 import json
 import os
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import qrcode
 from qrcode.image.svg import SvgPathImage
@@ -18,7 +20,15 @@ from design import (COLORS, DEFAULT_PRODUCT, MOTIFS, POLICY, PRODUCTS, ROUTES,
                     validate, worksheet)
 
 app = Flask(__name__)
+public_origin = os.environ.get("SADU_PUBLIC_ORIGIN", "").rstrip("/")
+if public_origin:
+    parsed_origin = urlsplit(public_origin)
+    if (parsed_origin.scheme != "https" or not parsed_origin.netloc
+            or parsed_origin.username or parsed_origin.password or parsed_origin.path
+            or parsed_origin.query or parsed_origin.fragment):
+        raise RuntimeError("SADU_PUBLIC_ORIGIN must be a bare HTTPS origin, such as https://studio.example")
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=bool(public_origin),
                   MAX_CONTENT_LENGTH=32 * 1024)
 data_dir = Path(os.environ.get("SADU_DATA_DIR", Path(__file__).parent / "data"))
 data_dir.mkdir(parents=True, exist_ok=True)
@@ -86,7 +96,7 @@ def require(*roles):
 
 @app.before_request
 def session_and_expiry():
-    if request.endpoint in {"static", "health", "catalogue", "verify", "qr"}:
+    if request.endpoint in {"static", "health", "verify", "qr"}:
         return
     session.setdefault("buyer", s.uid())
     session.setdefault("csrf", secrets.token_urlsafe(24))
@@ -94,9 +104,11 @@ def session_and_expiry():
         token = request.headers.get("X-CSRF-Token") or request.form.get("csrf", "")
         if not hmac.compare_digest(token.encode(), session["csrf"].encode()):
             abort(403)
+    with s.write(db()):
+        s.ensure_workspace(db(), session["buyer"])
     if request.endpoint in {"orders", "seller", "operator", "order", "command", "work_order"}:
         with s.write(db()):
-            s.expire(db())
+            s.expire(db(), session["buyer"])
 
 
 @app.after_request
@@ -114,22 +126,31 @@ def headers(response):
 
 @app.errorhandler(HTTPException)
 def http_error(error):
+    from locales import translate_error, translate_http_title
+
+    locale = session.get("locale", "en")
+    message = translate_error(error.description, locale, error.code)
     if request.path.startswith("/api/"):
-        return jsonify(error=error.description), error.code
-    return render_template("error.html", title=error.name, message=error.description), error.code
+        return jsonify(error=message), error.code
+    title = translate_http_title(error.name, locale, error.code)
+    return render_template("error.html", title=title, message=message), error.code
 
 
 @app.errorhandler(DesignError)
 def design_error(error):
+    from locales import translate_error
+
+    message = translate_error(error, session.get("locale", "en"), 422)
     if request.path.startswith("/api/"):
-        return jsonify(error=str(error)), 422
-    return render_template("error.html", title="Check the details", message=str(error)), 422
+        return jsonify(error=message), 422
+    title = "تحقق من التفاصيل" if session.get("locale") == "ar" else "Check the details"
+    return render_template("error.html", title=title, message=message), 422
 
 
 @app.get("/health")
 def health():
     db().execute("SELECT version FROM rules LIMIT 1").fetchone()
-    return {"status": "ok"}
+    return {"status": "ok", "release": os.environ.get("SADU_RELEASE", "unknown")}
 
 
 @app.post("/view/<view>")
@@ -138,7 +159,7 @@ def change_view(view):
         abort(404)
     session["role"] = view
     if view == "maker":
-        maker = request.form.get("maker", "b")
+        maker = request.form.get("maker", session.get("maker", "b"))
         if maker not in {"a", "b", "c"}:
             abort(400)
         session["maker"] = maker
@@ -159,17 +180,18 @@ def scoped_order(order_id):
     role = session.get("role", "buyer")
     if role == "buyer" and order["buyer"] == session["buyer"]:
         return order
-    if role == "operator":
+    if role == "operator" and order["buyer"] == session["buyer"]:
         return order
     if role == "maker":
         offer = s.live_offer(db(), order_id)
-        if offer and offer["maker"] == session.get("maker"):
+        if (order["buyer"] == session["buyer"] and offer
+                and offer["maker"] == session.get("maker")):
             return order
     abort(404)
 
 
 def design_view(row, order_id=None, exact=False, route="pickup", product_key=DEFAULT_PRODUCT, copy=False):
-    rules = s.current_rules(db())
+    rules = s.workspace_rules_for(db(), session["buyer"])
     recipe = json.loads(row["recipe"]) if row else starter(rules, product_key)
     recipe.setdefault("product", DEFAULT_PRODUCT)
     recipe["locale"] = session.get("locale", "en")
@@ -234,11 +256,11 @@ def resume(token):
 def catalogue():
     public_products = studio_products()
     return {"product": public_products[DEFAULT_PRODUCT], "products": public_products,
-            "motifs": MOTIFS, "colors": COLORS, "rules": s.current_rules(db())}
+            "motifs": MOTIFS, "colors": COLORS, "rules": s.workspace_rules_for(db(), session["buyer"])}
 
 
 def save_design(payload):
-    recipe = validate(payload.get("recipe"), s.current_rules(db()))
+    recipe = validate(payload.get("recipe"), s.workspace_rules_for(db(), session["buyer"]))
     design_id = payload.get("design")
     if design_id is not None and not isinstance(design_id, str):
         abort(400)
@@ -284,7 +306,16 @@ def request_quote():
     route = payload.get("route")
     if not isinstance(route, str) or route not in ROUTES:
         raise DesignError("Choose a fulfilment route.")
+    submission_key = payload.get("submission_key")
+    if submission_key is not None and (not isinstance(submission_key, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", submission_key)):
+        abort(400, "Use a valid commission submission key.")
     with s.write(db()):
+        if submission_key and not payload.get("order"):
+            existing = db().execute("SELECT id FROM orders WHERE buyer = ? AND submission_key = ?",
+                                    (session["buyer"], submission_key)).fetchone()
+            if existing:
+                return {"url": url_for("order", order_id=existing["id"])}
         row = save_design(payload)
         order_id = payload.get("order")
         if order_id:
@@ -298,17 +329,13 @@ def request_quote():
                          (row["version"], route, order_id))
             s.change(db(), order_id, "review", "buyer", "A design was resubmitted for review.")
         else:
-            existing = db().execute("""SELECT id FROM orders WHERE buyer = ? AND design = ?
-                AND revision = ? AND route = ? AND state != 'canceled'""",
-                                    (session["buyer"], row["id"], row["version"], route)).fetchone()
-            if existing:
-                order_id = existing["id"]
-            else:
-                order_id = s.uid()
-                db().execute("""INSERT INTO orders (id, buyer, design, revision, route, state, created)
-                                VALUES (?, ?, ?, ?, ?, 'review', ?)""",
-                             (order_id, session["buyer"], row["id"], row["version"], route, s.now()))
-                s.change(db(), order_id, "review", "buyer", "Design and fulfilment route submitted.")
+            order_id = s.uid()
+            db().execute("""INSERT INTO orders
+                (id, buyer, design, revision, route, state, created, submission_key)
+                VALUES (?, ?, ?, ?, ?, 'review', ?, ?)""",
+                         (order_id, session["buyer"], row["id"], row["version"], route,
+                          s.now(), submission_key))
+            s.change(db(), order_id, "review", "buyer", "Design and fulfilment route submitted.")
     return {"url": url_for("order", order_id=order_id)}
 
 
@@ -329,14 +356,17 @@ def with_products(rows):
 def seller():
     require("maker")
     maker_id = session["maker"]
-    maker = db().execute("SELECT * FROM makers WHERE id = ?", (maker_id,)).fetchone()
-    rows = db().execute("""SELECT orders.*, offers.payout, offers.state AS offer_state FROM orders
+    maker = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? AND id = ?",
+                         (session["buyer"], maker_id)).fetchone()
+    rows = db().execute("""SELECT orders.*, offers.payout, offers.hours, offers.expires,
+        offers.state AS offer_state FROM orders
         JOIN offers ON offers.order_id = orders.id
         WHERE offers.maker = ? AND offers.state IN ('open', 'accepted', 'complete')
-        ORDER BY orders.created DESC""", (maker_id,)).fetchall()
-    makers = db().execute("SELECT * FROM makers ORDER BY id").fetchall()
+          AND orders.buyer = ? ORDER BY orders.created DESC""", (maker_id, session["buyer"])).fetchall()
+    makers = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? ORDER BY id",
+                          (session["buyer"],)).fetchall()
     return render_template("dashboard.html", page="maker", rows=with_products(rows), maker=maker, makers=makers,
-                           used=s.usage(db(), maker, s.now()))
+                           used=s.usage(db(), maker, s.now(), session["buyer"]))
 
 
 @app.post("/maker/capacity")
@@ -349,23 +379,37 @@ def capacity():
     except (KeyError, ValueError):
         raise DesignError("Enter a capacity between 0 and 160 hours.")
     with s.write(db()):
-        maker = db().execute("SELECT * FROM makers WHERE id = ?", (session["maker"],)).fetchone()
-        used = s.usage(db(), maker, s.now())
+        maker = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? AND id = ?",
+                             (session["buyer"], session["maker"])).fetchone()
+        used = s.usage(db(), maker, s.now(), session["buyer"])
         if hours < used and hours < maker["capacity"]:
             raise DesignError("Keep capacity at or above committed hours, or pause new offers.")
-        db().execute("UPDATE makers SET capacity = ?, paused = ? WHERE id = ?",
-                     (hours, int("paused" in request.form), session["maker"]))
+        db().execute("UPDATE workspace_makers SET capacity = ?, paused = ? WHERE workspace = ? AND id = ?",
+                     (hours, int("paused" in request.form), session["buyer"], session["maker"]))
     flash(tr("Capacity updated.", "تم تحديث السعة."))
     return redirect(url_for("seller"))
+
+
+def quote_components(product, item, maker_payout):
+    # These shares model the demo rate card and do not represent local prices.
+    materials = (product["item"] * 18 + 50) // 100
+    packaging = (product["item"] * 5 + 50) // 100
+    coordination_fee = item - maker_payout - materials - packaging
+    return {"maker_payout": maker_payout, "materials": materials,
+            "packaging": packaging, "coordination_fee": coordination_fee}
 
 
 @app.get("/operator")
 def operator():
     require("operator")
-    rows = db().execute("SELECT * FROM orders ORDER BY created DESC").fetchall()
-    makers = db().execute("SELECT * FROM makers ORDER BY id").fetchall()
-    return render_template("dashboard.html", page="operator", rows=with_products(rows), rules=s.current_rules(db()),
-                           loads=[(maker, s.usage(db(), maker, s.now())) for maker in makers])
+    workspace = session["buyer"]
+    rows = db().execute("SELECT * FROM orders WHERE buyer = ? ORDER BY created DESC", (workspace,)).fetchall()
+    makers = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? ORDER BY id", (workspace,)).fetchall()
+    example = PRODUCTS["bookmark"]
+    return render_template("dashboard.html", page="operator", rows=with_products(rows),
+                           rules=s.workspace_rules_for(db(), workspace),
+                           scenario_components=quote_components(example, example["item"], example["payout"]),
+                           loads=[(maker, s.usage(db(), maker, s.now(), workspace)) for maker in makers])
 
 
 @app.post("/operator/rules")
@@ -382,10 +426,12 @@ def update_rules():
     if not available:
         raise DesignError("Keep at least one motif available.")
     with s.write(db()):
-        current = s.current_rules(db())
+        workspace = session["buyer"]
+        current = s.workspace_rules_for(db(), workspace)
         new_rules = {**limits, "motifs": available, "allow_text": "allow_text" in request.form,
                      "version": current["version"] + 1}
-        db().execute("INSERT INTO rules VALUES (?, ?)", (new_rules["version"], encode(new_rules)))
+        db().execute("INSERT INTO workspace_rules VALUES (?, ?, ?)",
+                     (workspace, new_rules["version"], encode(new_rules)))
     flash(tr("Published a new studio rules version.", "تم نشر إصدار جديد لقواعد الاستوديو."))
     return redirect(url_for("operator"))
 
@@ -396,6 +442,21 @@ def order(order_id):
     recipe = json.loads(s.revision(db(), row["design"], row["revision"])["recipe"])
     product = product_for(recipe)
     events = db().execute("SELECT * FROM events WHERE order_id = ? ORDER BY id DESC", (order_id,)).fetchall()
+    if session.get("role", "buyer") == "buyer":
+        # Public progress is a small customer journey, not the operational audit
+        # stream. Collapse allocation changes and remove internal notes/actors.
+        public_states = {
+            "eligible": "review", "offer_open": "review", "waitlisted": "review",
+            "offer_accepted": "review",
+        }
+        projected = []
+        for event in events:
+            state = public_states.get(event["state"], event["state"])
+            if projected and projected[-1]["state"] == state:
+                continue
+            projected.append({"id": event["id"], "at": event["at"], "state": state,
+                              "actor": "customer", "note": None})
+        events = projected
     offer = s.live_offer(db(), order_id)
     quote = s.latest_quote(db(), order_id)
     record = db().execute("SELECT * FROM records WHERE order_id = ?", (order_id,)).fetchone()
@@ -431,7 +492,7 @@ def review_action(row, action):
     if action == "review":
         expect(state, "review")
         recipe = json.loads(s.revision(db(), row["design"], row["revision"])["recipe"])
-        validate(recipe, s.current_rules(db()))
+        validate(recipe, s.workspace_rules_for(db(), row["buyer"]))
         if recipe["inscription"] and request.form.get("proof") != "yes":
             raise DesignError("Confirm that the woven inscription proof was reviewed.")
         db().execute("UPDATE orders SET review_note = NULL WHERE id = ?", (order_id,))
@@ -532,13 +593,16 @@ def command(order_id, action):
         elif action == "quote":
             expect(state, "offer_accepted", "quote_issued")
             recipe = json.loads(s.revision(db(), row["design"], row["revision"])["recipe"])
-            validate(recipe, s.current_rules(db()))
+            validate(recipe, s.workspace_rules_for(db(), row["buyer"]))
+            product = product_for(recipe)
             item, delivery = money("item"), money("delivery")
-            if item < s.live_offer(db(), order_id)["payout"]:
-                raise DesignError("The item price must cover the agreed maker payout.")
+            offer = s.live_offer(db(), order_id)
+            components = quote_components(product, item, offer["payout"])
+            if components["coordination_fee"] < 0:
+                raise DesignError("The item price must cover the modeled maker payout, materials and packaging.")
             if row["route"] == "pickup" and delivery != 0:
                 raise DesignError("Set delivery to zero for pickup.")
-            s.issue_quote(db(), row, item, delivery, note(required=row["route"] == "international"))
+            s.issue_quote(db(), row, item, delivery, note(required=row["route"] == "international"), components)
         elif action == "assent":
             expect(state, "quote_issued")
             quote = s.latest_quote(db(), order_id)
@@ -546,7 +610,7 @@ def command(order_id, action):
                     or quote["expires"] <= s.now() or request.form.get("assent") != "yes"):
                 abort(409, "Confirm the current design, quote and demo terms.")
             recipe = json.loads(s.revision(db(), row["design"], row["revision"])["recipe"])
-            validate(recipe, s.current_rules(db()))
+            validate(recipe, s.workspace_rules_for(db(), row["buyer"]))
             db().execute("UPDATE orders SET accepted_quote = ? WHERE id = ?", (quote["id"], order_id))
             s.change(db(), order_id, "ready", "buyer",
                      f"Design r{row['revision']}, quote v{quote['version']} and terms {quote['policy']} accepted. No charge.")
@@ -581,21 +645,29 @@ def public_record(token):
         JOIN makers ON makers.id = offers.maker WHERE token = ?""", (token,)).fetchone()
     if not record:
         abort(404)
-    return record
+    public = dict(record)
+    recipe = json.loads(public["recipe"])
+    recipe["inscription"] = ""
+    public["recipe"] = encode(recipe)
+    return public
 
 
 @app.get("/verify/<token>")
 def verify(token):
+    locale = request.args.get("locale")
+    if locale in {"en", "ar"}:
+        session["locale"] = locale
     record = public_record(token)
+    public_recipe = json.loads(record["recipe"])
     return render_template("verify.html", public=True, record=record,
-                           product=product_for(json.loads(record["recipe"])))
+                           product=product_for(public_recipe), recipe=public_recipe)
 
 
 @app.get("/verify/<token>/qr")
 def qr(token):
     public_record(token)
     buf = io.BytesIO()
-    origin = os.environ.get("SADU_PUBLIC_ORIGIN", "").rstrip("/")
+    origin = public_origin
     path = url_for("verify", token=token, _external=not origin)
     image = qrcode.make(f"{origin}{path}", image_factory=SvgPathImage)
     image.save(buf)

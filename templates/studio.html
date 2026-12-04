@@ -9,11 +9,16 @@
 {% block content %}
 <header class="atelier-mast">
   <div class="atelier-title">
-    <p>{{ tr('Liwa, Al Dhafra','ليوا، الظفرة') }}</p>
-    <h1>{{ tr('The weaving room','مرسم النسيج') }}</h1>
+    <p>{{ tr('YOUR DESIGN · YOUR COMMISSION','تصميمك · طلبك') }}</p>
+    <h1>{{ tr('Design your textile','صمّم قطعتك') }}</h1>
   </div>
-  <div class="atelier-photo" aria-hidden="true"></div>
+  <p class="atelier-intro">{{ tr('Choose a piece, make it yours, then send the exact design for maker review.','اختر القطعة وأضف لمستك، ثم أرسل التصميم نفسه لمراجعة الحرفية.') }}</p>
 </header>
+<ol class="design-steps" aria-label="{{ tr('Design process','خطوات التصميم') }}">
+  <li aria-current="step"><span>01</span>{{ tr('Choose a piece','اختر القطعة') }}</li>
+  <li><span>02</span>{{ tr('Shape the weave','نسّق النسيج') }}</li>
+  <li><span>03</span>{{ tr('Request review','اطلب المراجعة') }}</li>
+</ol>
 <div id="studio-alert" class="warning" role="alert" hidden></div>
 <div class="studio-grid">
   <section class="panel preview-panel" aria-labelledby="preview-title">
@@ -25,10 +30,11 @@
   {% endfor %}
 </div>
     <div class="panel-head">
-      <div><h2 id="preview-title"><span id="product-name">{{ tr(product.name, product.ar) }}</span></h2><p> <bdi id="product-size">{{ product.width }} × {{ product.length }} mm</bdi></p></div>
+      <div><h2 id="preview-title"><span id="product-name">{{ tr(product.name, product.ar) }}</span></h2><p> <bdi id="product-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></p><p id="preview-state" class="preview-state" aria-live="polite">{{ tr('Your current design','تصميمك الحالي') }}</p></div>
       <div class="segmented" role="group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
         <button id="flat-mode" aria-pressed="true">{{ icon('image', 15) }}<span>{{ tr('Product view','عرض القطعة') }}</span></button>
         <button id="mock-mode" aria-pressed="false">{{ icon('grid', 15) }}<span>{{ tr('Fabric detail','تفاصيل النسيج') }}</span></button>
+        <button id="compare-mode" aria-pressed="false" aria-label="{{ tr('Compare with starter','قارن بالتصميم الأولي') }}">{{ tr('Compare','قارن') }}</button>
       </div>
     </div>
     <div class="preview-surface">
@@ -61,7 +67,7 @@
       </details>
       <details name="editor">
         <summary>{{ icon('layers', 19) }}<span>{{ tr('Pattern bands','أشرطة الزخارف') }}</span><span class="summary-meta" id="band-count"></span>{{ icon('chevron', 17) }}</summary>
-        <div class="section-body"><div id="band-selectors" class="band-selectors"></div><div id="band-controls"></div></div>
+        <div class="section-body"><div id="pattern-presets" class="pattern-presets"></div><div id="band-selectors" class="band-selectors"></div><div id="band-controls"></div></div>
       </details>
       <details name="editor">
         <summary>{{ icon('text', 19) }}<span>{{ tr('Woven name','اسم منسوج') }}</span><span class="summary-meta">{{ tr('Optional','اختياري') }}</span>{{ icon('chevron', 17) }}</summary>
@@ -96,7 +102,19 @@
 
 <dialog id="request-dialog">
   <div class="dialog-head"><h2>{{ tr('Request a quote','اطلب عرض سعر') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
-  <p>{{ tr('A reviewer will check your design and find an available demo weaver.','سيراجع المسؤول التصميم ويبحث عن حرفية متاحة للعرض.') }}</p>
+  <div class="request-summary">
+    <span class="request-summary-label">{{ tr('Your design','تصميمك') }}</span>
+    <strong id="request-product">{{ tr(product.name, product.ar) }}</strong>
+    <span id="request-design-note">{{ tr('Current saved revision will be reviewed with your request.','ستتم مراجعة الإصدار الحالي مع طلبك.') }}</span>
+    <dl class="review-facts">
+      <div><dt>{{ tr('Dimensions','الأبعاد') }}</dt><dd><bdi id="request-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
+      <div><dt>{{ tr('Price estimate','السعر التقديري') }}</dt><dd id="request-estimate">{{ aed(product.item) }}</dd></div>
+      <div><dt>{{ tr('Making window','مدة النسج') }}</dt><dd id="request-window">{{ product.days|join('–') }} {{ tr('days','يوماً') }}</dd></div>
+      <div><dt>{{ tr('Personalization','التخصيص') }}</dt><dd id="request-personalization" dir="auto">{{ tr('None','لا يوجد') }}</dd></div>
+      <div><dt>{{ tr('Design status','حالة التصميم') }}</dt><dd id="request-status">{{ tr('Starter design','تصميم أولي') }}</dd></div>
+    </dl>
+  </div>
+  <p>{{ tr('This is a request for review, not a confirmed order. A reviewer checks feasibility and a maker must accept before a quote is confirmed.','هذا طلب للمراجعة وليس طلب شراء مؤكداً. تُراجع إمكانية التنفيذ ويجب أن تقبل الحرفية قبل تأكيد عرض السعر.') }}</p>
   <form id="request-form">
     <label class="field-label" for="route">{{ tr('Fulfilment route','طريقة الاستلام') }}</label>
     <select id="route" name="route">{% for key, item in routes.items() %}<option value="{{ key }}" {% if boot.route == key %}selected{% endif %}>{{ tr(item[0], item[1]) }}</option>{% endfor %}</select>

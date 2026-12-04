@@ -8,10 +8,11 @@
   <title>{% block title %}Sadu Studio{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='studio.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='customer.css') }}">
   <script src="{{ url_for('static', filename='ui.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="page-{{ page|default('public') }} role-{{ role|default('public') }}">
   <a class="skip" href="#main">{{ tr('Skip to content','تخطّ إلى المحتوى') }}</a>
   <header class="top">
     <div class="top-inner">

@@ -1,9 +1,9 @@
 (() => {
   const products = {
-    scarf: {photo:"scarf-sample", size:[120,397], zoom:[.35,.47,.53,.35]},
-    pillow: {photo:"pillow-sample", size:[245,225], zoom:[.18,.26,.65,.49]},
-    bookmark: {photo:"bookmark-sample", size:[68,277], zoom:[.32,.35,.38,.27]},
-    dress: {photo:"hooded-dress", size:[10,451], zoom:[.30,.02,.40,.30]},
+    scarf: {photo:"scarf-sample", size:[120,397], zoom:[.35,.47,.53,.35], nameZoom:[.12,.67,.76,.28]},
+    pillow: {photo:"pillow-sample", size:[245,225], zoom:[.18,.26,.65,.49], nameZoom:[.15,.55,.70,.40]},
+    bookmark: {photo:"bookmark-sample", size:[68,277], zoom:[.32,.35,.38,.27], nameZoom:[.22,.68,.56,.30]},
+    dress: {photo:"hooded-dress", size:[10,451], zoom:[.30,.02,.40,.30], nameZoom:[.35,.16,.30,.28]},
   };
   const maps = new Map();
   const renders = new WeakMap();
@@ -114,17 +114,39 @@
       } else {
         ctx.translate(width*.50,height*(product==="pillow"?.93:.935));
       }
-      const size=product==="dress"?5:product==="pillow"?11:8;
+      // Keep short names legible on narrow pieces instead of relying on
+      // CanvasRenderingContext2D.fillText(maxWidth), which can silently
+      // squeeze long text into an unreadable strip.
+      const size=product==="dress"?5:product==="pillow"?11:product==="bookmark"?5.6:8;
       const limit=product==="dress"?48:width*.81;
       ctx.font="600 "+size+"px sans-serif";
-      const span=Math.min(ctx.measureText(recipe.inscription).width,limit);
+      const measured=ctx.measureText(recipe.inscription).width;
+      const fit=Math.min(1,limit/measured);
+      const span=Math.min(measured*fit,limit);
       // Leave a short field of the base yarn between motif picks for the lettering.
       fill(-span/2-2,-size*.62,span+4,size*1.24,base);
       const luminance = hex => [1,3,5].reduce((v,n,i)=>v+parseInt(hex.slice(n,n+2),16)*[.299,.587,.114][i],0);
       ctx.fillStyle=yarn.reduce((best,c)=>Math.abs(luminance(c)-luminance(base))>Math.abs(luminance(best)-luminance(base))?c:best);
-      ctx.fillText(recipe.inscription,0,0,limit);
+      ctx.scale(fit,1);
+      ctx.fillText(recipe.inscription,0,0);
       ctx.restore();
     }
+    // A restrained warp/weft grain gives the flat specification view the
+    // same woven reading as the photographed projection, without obscuring
+    // the repeat geometry. The photographic map supplies folds and lighting.
+    ctx.save();
+    ctx.globalAlpha=.075;
+    ctx.lineWidth=.14;
+    ctx.strokeStyle="#fff4d8";
+    ctx.beginPath();
+    for(let y=.65;y<height;y+=1.35){ctx.moveTo(0,y);ctx.lineTo(width,y);}
+    ctx.stroke();
+    ctx.globalAlpha=.045;
+    ctx.strokeStyle="#241b1b";
+    ctx.beginPath();
+    for(let x=.8;x<width;x+=1.8){ctx.moveTo(x,0);ctx.lineTo(x,height);}
+    ctx.stroke();
+    ctx.restore();
     return ctx.getImageData(0,0,piece.width,piece.height);
   }
 
@@ -158,7 +180,7 @@
     ctx.putImageData(result,0,0);
     let display=surface;
     if(options.detail) {
-      const [x,y,w,h]=config.zoom;
+      const [x,y,w,h]=recipe.inscription && config.nameZoom ? config.nameZoom : config.zoom;
       display=canvas(Math.round(w*photo.width),Math.round(h*photo.height));
       display.getContext("2d").drawImage(surface,x*photo.width,y*photo.height,w*photo.width,h*photo.height,0,0,display.width,display.height);
     }

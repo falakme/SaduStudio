@@ -1,0 +1,135 @@
+/* Customer pages: editorial entry and a focused design workbench. */
+body.page-story{--bg:#f3eee2;--paper:#fbf8f0;--text:#29281f;--muted:#625e51;--border:#d3c9b5;--line:#ded5c3;--wine:#863b2c;--wine-dark:#6d2c22;--pink:#f0e0d4;--soft:#e9e1d0}
+.page-story .shell{max-width:1376px;padding-inline:clamp(20px,5vw,76px);padding-bottom:40px}
+.page-story .welcome{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,.9fr);gap:clamp(32px,6vw,94px);align-items:center;padding-block:clamp(34px,6vw,82px) clamp(42px,6vw,78px)}
+.welcome-copy{max-width:640px}
+.welcome-kicker{color:var(--wine);font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.welcome h1{font:400 clamp(48px,6.3vw,82px)/.98 Georgia,"Instrument Serif",serif;letter-spacing:-.045em;max-width:660px;margin-top:17px}
+.welcome-deck{max-width:500px;color:var(--muted);font-size:17px;line-height:1.65;margin-top:18px}
+.welcome-actions{display:flex;align-items:center;gap:23px;flex-wrap:wrap;margin-top:26px}
+.welcome-actions .button{min-height:48px;padding-inline:19px;border-radius:2px}
+.text-action,.craft-copy>a{display:inline-flex;align-items:center;gap:8px;color:var(--wine);font-weight:700;font-size:14px}
+.text-action:hover,.craft-copy>a:hover{text-decoration:underline;text-underline-offset:4px}
+.welcome-note{font-size:12px;color:var(--muted);margin-top:17px}
+.welcome-image{position:relative;margin:0;min-width:0;aspect-ratio:1.08/1;background:#665145;overflow:hidden}
+.welcome-image::after{content:"";position:absolute;inset:12px;border:1px solid #f6ead982;pointer-events:none}
+.welcome-image img{display:block;width:100%;height:100%;object-fit:cover;object-position:52% 50%}
+.welcome-image figcaption{position:absolute;inset-inline-end:0;bottom:0;background:#29281fe8;color:#fbf8f0;padding:8px 11px;font-size:11px}
+.craft-notes{display:grid;grid-template-columns:minmax(220px,.68fr) minmax(0,1.3fr);gap:clamp(24px,7vw,100px);border-top:1px solid var(--border);padding:27px 0 9px;scroll-margin-top:25px}
+.craft-heading h2{font:400 36px/1.1 Georgia,serif;margin-top:7px}
+.craft-copy{max-width:680px;display:grid;grid-template-columns:1fr 1fr;column-gap:26px;row-gap:12px;color:var(--muted);font-size:13px;line-height:1.65}
+.craft-copy>a{grid-column:1/-1;justify-self:start;margin-top:1px;font-size:12px}
+.page-story .foot{max-width:none;padding-inline:clamp(20px,5vw,76px);margin-top:auto}
+
+body.page-studio{--bg:#f3eee2;--paper:#fbf8f0;--text:#29281f;--muted:#625e51;--border:#d3c9b5;--line:#ded5c3;--wine:#863b2c;--wine-dark:#6d2c22;--pink:#f0e0d4;--soft:#e9e1d0}
+.page-studio .shell{max-width:1450px;padding-inline:clamp(18px,4vw,60px)}
+.page-studio .atelier-mast{grid-template-columns:minmax(0,1fr) minmax(240px,.65fr);gap:30px;align-items:end;margin:30px 0 0;min-height:0;padding-bottom:19px;border-block:0;border-bottom:1px solid var(--border)}
+.page-studio .atelier-title{padding:0}
+.page-studio .atelier-title p{font-size:10px;letter-spacing:.15em;margin-bottom:5px}
+.page-studio .atelier-title h1{font:400 clamp(38px,4.2vw,57px)/1.05 Georgia,"Instrument Serif",serif;letter-spacing:-.035em}
+.atelier-intro{justify-self:end;max-width:390px;color:var(--muted);font-size:14px;line-height:1.55}
+.design-steps{list-style:none;display:flex;align-items:center;gap:0;padding:13px 0 17px;margin:0 0 12px;border-bottom:1px solid var(--border);max-width:710px}
+.design-steps li{display:flex;align-items:center;gap:8px;color:#817866;font-size:12px;white-space:nowrap}
+.design-steps li+li::before{content:"";width:clamp(18px,5vw,60px);height:1px;background:#c9bea8;margin-inline:13px}
+.design-steps li[aria-current=step]{color:var(--wine);font-weight:700}
+.design-steps li span{font-size:10px;letter-spacing:.08em;opacity:.8}
+.page-studio .studio-grid{grid-template-columns:minmax(0,1fr) minmax(300px,350px);gap:clamp(20px,3vw,40px);align-items:start}
+.page-studio .preview-panel{min-width:0}
+.page-studio .product-picker{max-width:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--border);margin:0}
+.page-studio .product-picker button{border:0;border-radius:0;min-height:48px;background:transparent;color:var(--muted);font-weight:600}
+.page-studio .product-picker button[aria-pressed=true]{color:var(--wine);background:transparent;box-shadow:inset 0 -2px var(--wine)}
+.page-studio .preview-panel .panel-head{padding:16px 0 13px;min-height:0}
+.page-studio .preview-panel h2,.page-studio .customize h2{font:400 26px/1.1 Georgia,"Instrument Serif",serif;letter-spacing:-.02em}
+.page-studio .preview-state{margin-top:4px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.page-studio .preview-surface{min-height:clamp(310px,36vw,500px);border:1px solid #c8bca5;background-color:#e5ddca;background-image:repeating-linear-gradient(0deg,#fff9e825 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#443c3022 0 1px,transparent 1px 4px)}
+.page-studio .weave{transform:none;padding:0;max-width:900px}
+.page-studio .preview-surface:has(.dress-preview),.page-studio .preview-surface:has(.sample-preview){background:#faf7ef}
+.page-studio .preview-tools{padding:11px 0;border-bottom:1px solid var(--border)}
+.page-studio .preview-note{padding:9px 0;border:0;line-height:1.4}
+.page-studio .preview-note svg{display:block;flex:none}
+.page-studio .controls{border-inline-start:1px solid var(--border);padding-inline-start:22px;gap:15px}
+.page-studio .customize .panel-head{padding:6px 0 12px;min-height:0}
+.page-studio .customize details{border-top:1px solid var(--border)}
+.page-studio .customize summary{padding:13px 0;min-height:46px}
+.page-studio .section-body{padding:3px 0 14px}
+.page-studio .price-card{border-top:2px solid #4d4b3f;padding:14px 0 0}
+.page-studio .price{font:400 31px/1 Georgia,"Instrument Serif",serif}
+.page-studio .button{border-radius:2px}
+.page-studio .preview-panel .button{border-radius:2px}
+.page-studio .request-summary{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-block:1px solid var(--border);padding:12px 0;margin:14px 0}
+.request-summary-label{grid-column:1/-1;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.request-summary strong{font:400 20px/1.1 Georgia,serif}
+#request-design-note{align-self:center;text-align:end;max-width:180px;color:var(--muted);font-size:11px}
+.review-facts{grid-column:1/-1;border-top:1px solid var(--line);margin-top:7px;padding-top:5px}
+.review-facts>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12px}
+.review-facts>div:last-child{border-bottom:0}
+.review-facts dt{color:var(--muted)}
+.review-facts dd{text-align:end;max-width:65%;overflow-wrap:anywhere}
+.page-studio .pattern-presets:empty{display:none}
+.page-studio .pattern-presets:not(:empty){margin-bottom:10px}
+.page-studio .pattern-presets{display:flex;flex-wrap:wrap;gap:6px}
+.page-studio .pattern-preset{min-height:34px;padding:6px 9px;border:1px solid var(--border);background:var(--paper);font-size:11px;color:var(--muted)}
+.page-studio .pattern-preset[aria-pressed=true]{border-color:var(--wine);background:var(--pink);color:var(--wine);font-weight:700}
+.page-studio .story-panel{display:none}
+@media(max-width:920px){
+  .page-studio .studio-grid{grid-template-columns:minmax(0,1fr)}
+  .page-studio .controls{border:0;border-top:1px solid var(--border);padding:16px 0 0;grid-template-columns:minmax(0,1fr) minmax(240px,.65fr);align-items:start}
+  .page-studio .customize{grid-row:span 2}
+  .page-studio .atelier-mast{grid-template-columns:1fr;gap:7px;margin-top:22px}
+  .atelier-intro{justify-self:start}
+}
+@media(max-width:650px){
+  .page-story .shell{padding-inline:18px}
+  .page-story .welcome{grid-template-columns:1fr;gap:0;padding-block:24px 33px}
+  .welcome h1{font-size:clamp(44px,12vw,60px);max-width:500px;margin-top:12px}
+  .welcome-deck{font-size:15px;margin-top:13px}
+  .welcome-actions{gap:15px;margin-top:19px}
+  .welcome-image{grid-row:1;aspect-ratio:1.55/1;margin-bottom:21px}
+  .welcome-image::after{inset:8px}
+  .craft-notes{grid-template-columns:1fr;gap:13px;padding-top:20px}
+  .craft-heading h2{font-size:30px}
+  .craft-copy{grid-template-columns:1fr;gap:10px}
+  .craft-copy>a{grid-column:auto}
+  .page-story .foot{padding-inline:18px}
+  .page-studio .shell{padding-inline:16px}
+  .page-studio .atelier-mast{margin-top:16px;padding-bottom:12px}
+  .page-studio .atelier-title h1{font-size:37px}
+  .atelier-intro{font-size:12px}
+  .design-steps{padding:10px 0 13px;justify-content:space-between}
+  .design-steps li{gap:5px;font-size:10px}
+  .design-steps li+li::before{width:12px;margin-inline:4px}
+  .page-studio .product-picker button{font-size:11px;gap:4px;padding-inline:2px;min-height:43px}
+  .page-studio .product-picker button svg{width:16px;height:16px}
+  .page-studio .preview-panel .panel-head{align-items:flex-start;gap:7px;flex-wrap:wrap;padding-block:12px}
+  .page-studio .preview-panel h2,.page-studio .customize h2{font-size:22px}
+  .page-studio .preview-surface{min-height:210px}
+  .page-studio .segmented button{font-size:10px;padding:6px}
+  .page-studio .controls{grid-template-columns:1fr;gap:11px;padding-top:12px}
+  .page-studio .customize{grid-row:auto}
+  .page-studio .price-card{position:static;background:transparent;padding:10px 0 max(10px,env(safe-area-inset-bottom));border-top:2px solid #4d4b3f}
+  .page-studio .price-row{margin-bottom:8px}
+  .page-studio .price-card>p{display:none}
+  .page-studio .price-card .wide{min-height:46px}
+  .page-studio .preview-tools{gap:5px}
+  .page-studio .save-status{min-width:0;flex:1}
+  .page-studio .history{gap:0}
+  .page-studio .preview-tools .button{font-size:11px;padding-inline:7px}
+}
+@media(max-width:360px){
+  .design-steps li+li::before{width:6px;margin-inline:2px}
+  .page-studio .product-picker button{font-size:10px}
+  .page-studio .preview-tools{flex-wrap:wrap}
+  .page-studio .preview-tools>.button{margin-inline-start:auto}
+}
+@media(max-width:380px){
+  .top-inner{min-width:0;padding-inline:10px!important;gap:5px 7px}
+  .brand{font-size:21px}
+  .top-tools{min-width:0;gap:6px}
+  .demo{padding-inline:4px;font-size:9px}
+  .lang-btn{font-size:11px}
+  .top nav{width:100%;min-width:0;max-width:100%;flex:0 1 100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scrollbar-width:thin}
+  .top nav>*{flex:0 0 auto}
+  .top nav .nav-link{flex:0 0 auto;padding-inline:7px}
+  html,body{max-width:100%;overflow-x:clip}
+}
+@media(prefers-reduced-motion:reduce){.page-studio *{scroll-behavior:auto!important}}

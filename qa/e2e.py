@@ -1,0 +1,268 @@
+"""Defensive Playwright journey checks for Sadu Studio's demo workflow."""
+
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+
+from playwright.sync_api import Page, sync_playwright
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--base-url",
+    default=os.environ.get("SADU_BASE_URL", "http://127.0.0.1:3000"),
+)
+parser.add_argument(
+    "--output",
+    default=os.environ.get("SADU_E2E_OUTPUT", "qa/output"),
+)
+args = parser.parse_args()
+BASE = args.base_url.rstrip("/")
+OUT = Path(args.output).resolve()
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def screenshot(page: Page, name: str) -> None:
+    page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
+
+
+def switch_role(page: Page, role: str) -> None:
+    page.locator(f'form[action="/view/{role}"]').first.click()
+    page.wait_for_load_state("networkidle")
+
+
+def select_maker(page: Page, maker_id: str) -> None:
+    switch_role(page, "maker")
+    page.locator(
+        f'.profile-tabs input[name="maker"][value="{maker_id}"] + button'
+    ).click()
+    page.wait_for_load_state("networkidle")
+
+
+def find_offer(page: Page, order_id: str) -> str:
+    """Find and open the maker profile that currently holds this offer."""
+    for tab in page.locator(".profile-tabs button").all():
+        maker_id = tab.locator("xpath=.. ").locator('input[name="maker"]').input_value()
+        tab.click()
+        page.wait_for_load_state("networkidle")
+        if page.locator(f'a[href="/orders/{order_id}"]').count():
+            page.locator(f'a[href="/orders/{order_id}"]').click()
+            page.wait_for_load_state("networkidle")
+            return maker_id
+    raise AssertionError("No maker profile has the commission offer")
+
+
+def order_link(page: Page, order_id: str) -> None:
+    page.locator(f'a[href="/orders/{order_id}"]').click()
+    page.wait_for_load_state("networkidle")
+
+
+def assert_mobile_and_localized(browser) -> None:
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = context.new_page()
+    page.set_default_timeout(8000)
+    page.goto(f"{BASE}/studio?product=bookmark")
+    page.wait_for_load_state("networkidle")
+    assert page.locator('#product-picker button[data-product]').count() == 4
+    overflow = page.evaluate(
+        "document.documentElement.scrollWidth > window.innerWidth"
+    )
+    assert not overflow, "Studio must not overflow at 390px"
+    screenshot(page, "mobile-studio")
+    page.locator('form[action="/language"] button').click()
+    page.wait_for_load_state("networkidle")
+    assert page.locator("html").get_attribute("lang") == "ar"
+    assert page.locator("html").get_attribute("dir") == "rtl"
+    screenshot(page, "mobile-studio-arabic")
+    context.close()
+
+
+def flow(page: Page, label: str, decline: bool) -> None:
+    page.goto(f"{BASE}/studio?product=bookmark")
+    page.wait_for_load_state("networkidle")
+    for product in ("bookmark", "scarf", "dress", "pillow"):
+        page.locator(f'#product-picker button[data-product="{product}"]').click()
+        page.wait_for_timeout(200)
+        screenshot(page, f"{label}-{product}")
+    page.locator('#product-picker button[data-product="bookmark"]').click()
+    page.get_by_text("Woven name", exact=True).last.click()
+    page.locator("#inscription").fill("Amna")
+    screenshot(page, f"{label}-studio-desktop")
+
+    page.locator("#save-design").click()
+    page.locator('#save-dialog[open]').wait_for()
+    resume_link = page.locator("#resume-link").input_value()
+    assert resume_link.startswith(f"{BASE}/resume/")
+    page.locator("[data-close]").first.click()
+    page.locator("#show-request").click()
+    page.locator('#request-dialog[open]').wait_for()
+    page.locator("#request-form button").click()
+    page.wait_for_url("**/orders/**")
+    page.wait_for_load_state("networkidle")
+    assert "Bookmark" in page.locator("h1").inner_text()
+    assert "35" in page.locator(".panel-head bdi").inner_text()
+    assert "165" in page.locator(".panel-head bdi").inner_text()
+    order_id = page.url.rsplit("/", 1)[-1]
+    print(label, "commission", order_id)
+    screenshot(page, f"{label}-order-review")
+
+    switch_role(page, "operator")
+    order_link(page, order_id)
+    page.locator(f'form[action="/orders/{order_id}/review"] input[name="proof"]').check()
+    page.locator(f'form[action="/orders/{order_id}/review"] button').click()
+    page.wait_for_load_state("networkidle")
+
+    switch_role(page, "maker")
+    page.wait_for_url("**/maker")
+    maker_id = find_offer(page, order_id)
+    if decline:
+        page.locator(f'form[action="/orders/{order_id}/decline"] button').click()
+        page.wait_for_load_state("networkidle")
+        screenshot(page, f"{label}-declined")
+        switch_role(page, "maker")
+        page.wait_for_url("**/maker")
+        maker_id = find_offer(page, order_id)
+    page.locator(f'form[action="/orders/{order_id}/accept"] button').click()
+    page.wait_for_load_state("networkidle")
+
+    switch_role(page, "operator")
+    order_link(page, order_id)
+    page.locator(f'form[action="/orders/{order_id}/quote"] input[name="item"]').fill("160")
+    page.locator(f'form[action="/orders/{order_id}/quote"] button').click()
+    page.wait_for_load_state("networkidle")
+
+    switch_role(page, "buyer")
+    page.goto(f"{BASE}/orders")
+    page.wait_for_load_state("networkidle")
+    order_link(page, order_id)
+    current_form = page.locator(f'form[action="/orders/{order_id}/assent"]')
+    current_quote = current_form.locator('input[name="quote"]').input_value()
+    expected_price = "160"
+
+    if decline:
+        # Keep the original quote page open while operations issues a replacement.
+        stale_form = current_form
+        stale_tab = page.context.new_page()
+        stale_tab.set_default_timeout(8000)
+        stale_tab.goto(f"{BASE}/orders/{order_id}")
+        stale_tab.wait_for_load_state("networkidle")
+        switch_role(stale_tab, "operator")
+        order_link(stale_tab, order_id)
+        stale_tab.locator(
+            f'form[action="/orders/{order_id}/quote"] input[name="item"]'
+        ).fill("175")
+        stale_tab.locator(f'form[action="/orders/{order_id}/quote"] button').click()
+        stale_tab.wait_for_load_state("networkidle")
+        switch_role(stale_tab, "buyer")
+        stale_tab.goto(f"{BASE}/orders")
+        stale_tab.wait_for_load_state("networkidle")
+        order_link(stale_tab, order_id)
+        latest_quote = stale_tab.locator(
+            f'form[action="/orders/{order_id}/assent"] input[name="quote"]'
+        ).input_value()
+        assert current_quote != latest_quote
+        stale_form.locator('input[name="assent"]').check()
+        with page.expect_response(
+            lambda response: response.request.method == "POST"
+            and response.url.endswith(f"/orders/{order_id}/assent")
+        ) as stale_response:
+            stale_form.locator("button").click()
+        assert stale_response.value.status == 409
+        stale_tab.close()
+        page.goto(f"{BASE}/orders/{order_id}")
+        page.wait_for_load_state("networkidle")
+        current_form = page.locator(f'form[action="/orders/{order_id}/assent"]')
+        assert current_form.locator('input[name="quote"]').input_value() == latest_quote
+        expected_price = "175"
+
+    breakdown = page.locator(".breakdown").inner_text()
+    assert expected_price in breakdown, f"current item quote should show {expected_price} AED"
+    current_form = page.locator(f'form[action="/orders/{order_id}/assent"]')
+    current_form.locator('input[name="assent"]').check()
+    current_form.locator("button").click()
+    page.wait_for_load_state("networkidle")
+    assert "Ready" in page.locator(".pill").first.inner_text()
+    screenshot(page, f"{label}-quote-approved")
+
+    select_maker(page, maker_id)
+    order_link(page, order_id)
+    page.locator(f'a[href="/orders/{order_id}/work-sheet"]').click()
+    page.wait_for_load_state("networkidle")
+    assert "Bookmark" in page.locator("h1").inner_text()
+    assert "r1" in page.locator(".sheet-meta").inner_text()
+    assert "35 × 165 mm" in page.locator(".sheet-meta").inner_text()
+    screenshot(page, f"{label}-worksheet")
+    page.pdf(path=str(OUT / f"{label}-worksheet.pdf"), format="A4", print_background=True)
+    page.go_back()
+    page.wait_for_load_state("networkidle")
+    page.locator(f'form[action="/orders/{order_id}/start"] button').click()
+    page.wait_for_load_state("networkidle")
+    page.locator(f'form[action="/orders/{order_id}/finish"] input[name="attribution"]').check()
+    page.locator(f'form[action="/orders/{order_id}/finish"] button').click()
+    page.wait_for_load_state("networkidle")
+
+    switch_role(page, "operator")
+    order_link(page, order_id)
+    if decline:
+        page.locator(f'form[action="/orders/{order_id}/rework"] textarea[name="note"]').fill(
+            "Repeat the finishing pass."
+        )
+        page.locator(f'form[action="/orders/{order_id}/rework"] button').click()
+        page.wait_for_load_state("networkidle")
+        assert "Weaving" in page.locator(".pill").first.inner_text()
+        select_maker(page, maker_id)
+        order_link(page, order_id)
+        page.locator(
+            f'form[action="/orders/{order_id}/finish"] input[name="attribution"]'
+        ).check()
+        page.locator(f'form[action="/orders/{order_id}/finish"] button').click()
+        page.wait_for_load_state("networkidle")
+        switch_role(page, "operator")
+        order_link(page, order_id)
+
+    page.locator(f'form[action="/orders/{order_id}/quality_pass"] input[name="inspection"]').check()
+    page.locator(f'form[action="/orders/{order_id}/quality_pass"] button').click()
+    page.wait_for_load_state("networkidle")
+    record_link = page.locator('a[href^="/verify/"]').first.get_attribute("href")
+    token = record_link.split("/")[2]
+    page.locator(f'a[href="/verify/{token}"]').click()
+    page.wait_for_load_state("networkidle")
+    assert "PUBLIC PRODUCT RECORD" in page.locator("body").inner_text()
+    screenshot(page, f"{label}-public-record")
+    page.go_back()
+    page.wait_for_load_state("networkidle")
+    page.locator(f'form[action="/orders/{order_id}/dispatch"] button').click()
+    page.wait_for_load_state("networkidle")
+    page.locator(f'form[action="/orders/{order_id}/deliver"] button').click()
+    page.wait_for_load_state("networkidle")
+    assert "Delivered" in page.locator(".pill").first.inner_text()
+    page.locator(f'form[action="/orders/{order_id}/revoke"] button').click()
+    page.wait_for_load_state("networkidle")
+    screenshot(page, f"{label}-delivered-revoked")
+    page.goto(f"{BASE}/verify/{token}")
+    page.wait_for_load_state("networkidle")
+    assert "Record withdrawn" in page.locator("body").inner_text()
+    print(label, "completed", order_id, "record", f"{BASE}/verify/{token}")
+
+
+with sync_playwright() as playwright:
+    launch = {"headless": True, "args": ["--no-sandbox"]}
+    if os.environ.get("CHROMIUM_PATH"):
+        launch["executable_path"] = os.environ["CHROMIUM_PATH"]
+    browser = playwright.chromium.launch(**launch)
+    assert_mobile_and_localized(browser)
+    for label, decline in (("ordinary", False), ("decline-rework", True)):
+        context = browser.new_context(viewport={"width": 1440, "height": 1000})
+        page = context.new_page()
+        page.set_default_timeout(8000)
+        page.on(
+            "console",
+            lambda msg: print("console", msg.type, msg.text)
+            if msg.type == "error" and "409" not in msg.text
+            else None,
+        )
+        page.on("pageerror", lambda error: print("pageerror", error))
+        flow(page, label, decline)
+        context.close()
+    browser.close()

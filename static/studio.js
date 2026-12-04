@@ -6,13 +6,16 @@
   const clone = value => structuredClone(value);
   const draftKey = () => `sadu-draft:${design || "starter"}:${data.order || ""}`;
   let recipe = clone(data.recipe);
+  let savedRecipeFingerprint = JSON.stringify(data.recipe);
   let version = data.version;
   let design = data.design;
   let selected = 0;
   let back = [];
   let forward = [];
   let detail = false;
+  let compareStarter = false;
   let busy = false;
+  let fallbackSubmissionKey = null;
   let status = data.loaded ? t("Saved revision", "إصدار محفوظ") : t("Starter design", "تصميم أولي");
 
   function readDraft() {
@@ -64,6 +67,7 @@
 
   function change(next, redraw = true) {
     if (JSON.stringify(recipe) === JSON.stringify(next)) return;
+    compareStarter = false;
     back.push(clone(recipe));
     if (back.length > 80) back.shift();
     forward = [];
@@ -81,6 +85,7 @@
 
   function swapHistory(source, destination) {
     if (source.length === 0) return;
+    compareStarter = false;
     destination.push(recipe);
     recipe = source.pop();
     storeDraft();
@@ -134,6 +139,36 @@
       String(index+1), () => { selected = index; bands(); $(`select-band-${index}`).focus(); }, "band-select",
       {id:`select-band-${index}`,"aria-label":t(`Edit band ${index+1}`,`تعديل الشريط ${index+1}`),
        "aria-pressed":String(index === selected)})));
+    const presetRoot = $("pattern-presets");
+    if (presetRoot) {
+      const presets = [
+        ["diamond", t("Open diamonds", "معيّنات مفتوحة"), [
+          {motif:"diamond",repeat:2,color:1,mirror:false},
+          {motif:"stripe",repeat:1,color:1,mirror:false},
+          {motif:"diamond",repeat:2,color:1,mirror:false},
+        ]],
+        ["step", t("Stepped rhythm", "إيقاع متدرّج"), [
+          {motif:"step",repeat:2,color:1,mirror:false},
+          {motif:"diamond",repeat:1,color:1,mirror:false},
+          {motif:"step",repeat:2,color:1,mirror:true},
+        ]],
+        ["stripe", t("Quiet stripes", "خطوط هادئة"), [
+          {motif:"stripe",repeat:1,color:1,mirror:false},
+          {motif:"chevron",repeat:2,color:1,mirror:false},
+          {motif:"stripe",repeat:1,color:1,mirror:false},
+        ]],
+      ].filter(([, , bands]) => bands.length <= rules.max_bands);
+      const signature = list => JSON.stringify(list.map(({motif,repeat,color,mirror}) => ({motif,repeat,color,mirror})));
+      presetRoot.replaceChildren(...presets.map(([key, label, bands]) => {
+        const available = bands.every(band => rules.motifs.includes(band.motif));
+        const selectedPreset = signature(recipe.bands) === signature(bands);
+        const control = button(label, () => patch(next => {
+          next.bands = bands.map(band => ({...band, motif:rules.motifs.includes(band.motif) ? band.motif : rules.motifs[0]}));
+        }), "pattern-preset", {"aria-pressed":String(selectedPreset), "data-preset":key});
+        control.disabled = !available;
+        return control;
+      }));
+    }
     const band = recipe.bands[selected];
     const controls = $("band-controls");
     controls.replaceChildren();
@@ -198,11 +233,42 @@
   function updatePreview() {
     const product = products[recipe.product];
     const name = t(product.name,product.ar);
-    window.SaduWeave.paint($("weave"), recipe, colors, {detail,label:t(`Live ${name.toLowerCase()} design`,`معاينة تصميم ${name}`)});
+    const dayRange = product.days.join("–");
+    const days = t(dayRange, `\u2066${dayRange}\u2069`);
+    const displayedRecipe = compareStarter ? data.starters[recipe.product] : recipe;
+    window.SaduWeave.paint($("weave"), displayedRecipe, colors, {
+      detail,
+      label:compareStarter
+        ? t(`Starter ${name.toLowerCase()} design`,`معاينة التصميم الأولي: ${name}`)
+        : t(`Live ${name.toLowerCase()} design`,`معاينة تصميم ${name}`),
+    });
     $("product-name").textContent = name;
+    if ($("request-product")) $("request-product").textContent = name;
+    if ($("request-design-note")) {
+      const bandCount = recipe.bands.length;
+      const yarnCount = recipe.palette.length;
+      const personalized = Boolean(recipe.inscription);
+      $("request-design-note").textContent = data.locale === "ar"
+        ? `${bandCount} أشرطة · ${yarnCount} ألوان${personalized ? " · اسم مضاف" : ""}`
+        : `${bandCount} bands · ${yarnCount} yarns${personalized ? " · name added" : ""}`;
+    }
     $("product-size").textContent = `${product.width} × ${product.length} mm`;
     $("product-price").textContent = t(`AED ${product.item/100}`,`${product.item/100} د.إ`);
-    $("product-days").textContent = `${product.days.join("–")} ${t("days to make","يوماً للنسج")}`;
+    $("product-days").textContent = `${days} ${t("days to make","يوماً للنسج")}`;
+    if ($("request-size")) $("request-size").textContent = `${product.width} × ${product.length} mm`;
+    if ($("request-estimate")) $("request-estimate").textContent = t(`AED ${product.item/100}`,`${product.item/100} د.إ`);
+    if ($("request-window")) $("request-window").textContent = `${days} ${t("days","يوماً")}`;
+    if ($("request-personalization")) $("request-personalization").textContent = recipe.inscription || t("None","لا يوجد");
+    if ($("request-status")) {
+      const saved = Boolean(version) && JSON.stringify(recipe) === savedRecipeFingerprint;
+      $("request-status").textContent = saved
+        ? t(`Saved revision ${version}`,`إصدار محفوظ ${version}`)
+        : version ? t("Unsaved changes · will save a new revision","تعديلات غير محفوظة · سيُحفظ إصدار جديد")
+          : t("New design","تصميم جديد");
+    }
+    $("preview-state").textContent = compareStarter
+      ? t("Starter design","التصميم الأولي")
+      : t("Your current design","تصميمك الحالي");
     document.querySelectorAll("[data-product]").forEach(button => {
       button.setAttribute("aria-pressed",String(button.dataset.product === recipe.product));
     });
@@ -211,6 +277,11 @@
     $("redo").disabled = forward.length === 0;
     $("flat-mode").setAttribute("aria-pressed", String(!detail));
     $("mock-mode").setAttribute("aria-pressed", String(detail));
+    $("compare-mode").setAttribute("aria-pressed",String(compareStarter));
+    $("compare-mode").textContent = compareStarter ? t("My design","تصميمي") : t("Compare","قارن");
+    $("compare-mode").setAttribute("aria-label",compareStarter
+      ? t("Return to your design","عد إلى تصميمك")
+      : t("Compare with starter","قارن بالتصميم الأولي"));
   }
 
   function draw() {
@@ -260,12 +331,42 @@
     return payload;
   }
 
+  const submissionStorageKey = `sadu-submission:${data.order || "new"}`;
+  function createSubmissionKey() {
+    if (globalThis.crypto?.randomUUID) return crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+    return Array.from(bytes, byte => byte.toString(16).padStart(2,"0")).join("");
+  }
+  function submissionKey() {
+    try {
+      let key = sessionStorage.getItem(submissionStorageKey);
+      if (!key) {
+        key = createSubmissionKey();
+        sessionStorage.setItem(submissionStorageKey,key);
+      }
+      return key;
+    } catch {
+      return fallbackSubmissionKey ||= createSubmissionKey();
+    }
+  }
+  function clearSubmissionKey() {
+    fallbackSubmissionKey = null;
+    try { sessionStorage.removeItem(submissionStorageKey); } catch { /* storage can be unavailable */ }
+  }
+
   async function save(openLink) {
+    if (compareStarter) {
+      compareStarter = false;
+      updatePreview();
+    }
     const key = draftKey();
     const savedRecipe = recipe;
     const result = await send("/api/designs");
     design = result.design;
     version = result.version;
+    savedRecipeFingerprint = JSON.stringify(savedRecipe);
     status = t(`Saved revision ${version}`,`تم حفظ الإصدار ${version}`);
     try { localStorage.removeItem(key); } catch { /* storage can be unavailable */ }
     if (recipe !== savedRecipe) storeDraft();
@@ -293,6 +394,7 @@
   $("redo").onclick = () => swapHistory(forward,back);
   $("flat-mode").onclick = () => { detail = false; updatePreview(); };
   $("mock-mode").onclick = () => { detail = true; updatePreview(); };
+  $("compare-mode").onclick = () => { compareStarter = !compareStarter; updatePreview(); };
   const productDrafts = new Map();
   $("reset").onclick = () => change(clone(data.starters[recipe.product]));
   $("product-picker").addEventListener("click", event => {
@@ -347,8 +449,10 @@
     submit.disabled = true;
     $("request-error").hidden = true;
     try {
+      const submission_key = submissionKey();
       await save(false);
-      const response = await send("/api/quote-requests", {route:$("route").value,order:data.order});
+      const response = await send("/api/quote-requests", {route:$("route").value,order:data.order,submission_key});
+      clearSubmissionKey();
       window.location.assign(response.url);
     } catch (error) {
       report(error,"request-error");

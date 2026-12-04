@@ -1,57 +1,36 @@
 {% extends "base.html" %}
 {% from "components.html" import icon %}
-{% block title %}{{ tr('The story of Al Sadu · Sadu Studio','حكاية السدو · استوديو السدو') }}{% endblock %}
+{% block title %}{{ tr('Design a textile · Sadu Studio','صمّم قطعة منسوجة · استوديو السدو') }}{% endblock %}
 {% block head %}<script src="{{ url_for('static', filename='story.js') }}" defer></script>{% endblock %}
 {% block content %}
-{% set chapters = [
-  ('A craft passed from hand to hand.', 'حرفة تتوارثها الأيدي.',
-   'Al Sadu is a traditional Bedouin craft. Across the UAE, women have passed down the skill of weaving natural fibres on a low ground loom.',
-   'السدو حرفة بدوية تقليدية. تناقلت النساء في الإمارات مهارة نسج الألياف الطبيعية على نول أرضي منخفض.',
-   'The craft', 'الحرفة'),
-  ('From wool to pattern.', 'من الصوف إلى الزخرفة.',
-   'Weavers spin and dye the yarn, then build geometric bands one row at a time. Repeated shapes and contrasting colours give Al Sadu its distinctive rhythm.',
-   'تغزل الحرفيات الخيوط ويصبغنها، ثم ينسجن أشرطة هندسية صفاً بعد صف. ويمنح تكرار الأشكال وتباين الألوان السدو إيقاعه المميز.',
-   'The weave', 'النسج'),
-  ('Make something of your own.', 'اصنع شيئاً يحمل لمستك.',
-   'Choose a scarf, dress, bookmark or pillow. Arrange colours and bands, then see how your name could be woven into the fabric.',
-   'اختر وشاحاً أو فستاناً أو علامة كتاب أو وسادة. نسّق الألوان والأشرطة وشاهد كيف يمكن نسج اسمك في القماش.',
-   'The studio', 'الاستوديو'),
-] %}
-<section class="story-panel" id="sadu-story" data-chapter-ms="10000" aria-label="{{ tr('The story of Al Sadu','حكاية السدو') }}">
-  <div class="story-copy">
-    <p class="story-kicker"><span class="tiny-diamond"></span>{{ tr('AL SADU · EMIRATI WEAVING','السدو · النسج الإماراتي') }}</p>
-    <div class="story-chapters" aria-live="polite">
-      {% for chapter in chapters %}
-      <article class="story-chapter" data-chapter="{{ loop.index0 }}" {% if not loop.first %}hidden{% endif %}>
-        <h1>{{ tr(chapter[0], chapter[1]) }}</h1>
-        <p>{{ tr(chapter[2], chapter[3]) }}</p>
-      </article>
-      {% endfor %}
+<section class="welcome" aria-labelledby="welcome-title">
+  <div class="welcome-copy">
+    <p class="welcome-kicker">{{ tr('A contemporary textile atelier · Liwa, Al Dhafra','مرسم نسيج معاصر · ليوا، الظفرة') }}</p>
+    <h1 id="welcome-title">{{ tr('Design a textile with a story in every thread.','صمّم قطعةً تحمل حكايةً في كل خيط.') }}</h1>
+    <p class="welcome-deck">{{ tr('Shape a woven piece around your colours, pattern and personal details. Then request a review from a maker.','اختر ألوان قطعتك المنسوجة وزخارفها وتفاصيلها، ثم أرسلها لمراجعة الحرفية.') }}</p>
+    <div class="welcome-actions">
+      <a class="button primary" href="{{ url_for('studio') }}">{{ tr('Design your textile','صمّم قطعتك') }}{{ icon('arrow', 18) }}</a>
+      <a class="text-action" href="#craft-notes">{{ tr('Learn about Al Sadu','تعرّف على السدو') }}{{ icon('arrow', 15) }}</a>
     </div>
-    <a id="enter-studio" class="button story-enter" href="{{ url_for('studio') }}">
-      {{ tr('Enter the designer','انتقل إلى المصمّم') }}{{ icon('arrow', 19) }}
-    </a>
-    <div class="story-controls" hidden>
-      <div class="story-steps" role="group" aria-label="{{ tr('Story chapters','فصول الحكاية') }}">
-        {% for chapter in chapters %}
-        <button type="button" data-step="{{ loop.index0 }}" aria-current="{{ 'step' if loop.first else 'false' }}">
-          <progress aria-hidden="true" max="100" value="0"></progress><span>{{ tr(chapter[4], chapter[5]) }}</span>
-        </button>
-        {% endfor %}
-      </div>
-      <button type="button" id="pause-story" class="story-pause" aria-label="{{ tr('Pause story','أوقف الحكاية مؤقتاً') }}"
-        data-pause="{{ tr('Pause story','أوقف الحكاية مؤقتاً') }}" data-play="{{ tr('Play story','شغّل الحكاية') }}">
-        <span aria-hidden="true" class="pause-mark">Ⅱ</span><span aria-hidden="true" class="play-mark">▶</span>
-      </button>
-    </div>
+    <p class="welcome-note">{{ tr('Explore freely · a maker reviews every request · no payment in this demo','صمّم بحرية · تراجع الحرفية كل طلب · لا يوجد دفع في هذا العرض') }}</p>
   </div>
-  <div class="story-visual">
+  <figure class="welcome-image">
     <img src="{{ url_for('static', filename='sadu-loom.webp') }}" width="1536" height="1024"
-      alt="{{ tr('Illustration of hands working geometric red and ivory bands on a ground loom.','صورة توضيحية ليدين تنسجان أشرطة حمراء وعاجية على نول أرضي.') }}" fetchpriority="high">
-    <span class="story-credit">{{ tr('Illustration of a ground loom','صورة توضيحية لنول أرضي') }}</span>
+      alt="{{ tr('Illustration of hands weaving geometric red and ivory bands on a ground loom.','رسم توضيحي ليدين تنسجان أشرطة هندسية حمراء وعاجية على نول أرضي.') }}" fetchpriority="high">
+    <figcaption>{{ tr('A visual illustration of a ground loom','رسم توضيحي لنول أرضي') }}</figcaption>
+  </figure>
+</section>
+
+<section id="craft-notes" class="craft-notes" aria-labelledby="craft-title">
+  <div class="craft-heading">
+    <p class="welcome-kicker">{{ tr('A living craft','حرفة حيّة') }}</p>
+    <h2 id="craft-title">{{ tr('About Al Sadu','عن السدو') }}</h2>
+  </div>
+  <div class="craft-copy">
+    <p>{{ tr('Al Sadu is a traditional Bedouin weaving practice in the UAE, recognized by UNESCO as intangible cultural heritage. Its woven bands are made by hand on a ground loom.','السدو ممارسة نسج بدوية تقليدية في الإمارات، أدرجتها اليونسكو ضمن التراث الثقافي غير المادي. تُنسج أشرطته يدوياً على نول أرضي.') }}</p>
+    <p>{{ tr('This studio is a digital design exploration. Its previews and sample patterns are contemporary visualizations; a real maker would review materials, lettering and production feasibility before accepting a commission.','هذا الاستوديو مساحة رقمية لاستكشاف التصميم. المعاينات والزخارف نماذج بصرية معاصرة؛ وتراجع الحرفية المواد والحروف وإمكانية التنفيذ قبل قبول أي طلب فعلي.') }}</p>
+    <a href="https://ich.unesco.org/en/RL/al-sadu-traditional-weaving-skills-in-the-united-arab-emirates-02223" target="_blank" rel="noopener noreferrer">{{ tr('Read UNESCO’s UAE Al Sadu record','اقرأ سجل اليونسكو عن السدو في الإمارات') }}{{ icon('arrow', 15) }}</a>
+    <a href="https://abudhabiculture.ae/en/Heritage-Carousel/Al-Sadu" target="_blank" rel="noopener noreferrer">{{ tr('Read Abu Dhabi Culture’s Al Sadu overview','اقرأ نبذة عن السدو من ثقافة أبوظبي') }}{{ icon('arrow', 15) }}</a>
   </div>
 </section>
-<div class="story-source">
-  <a href="https://ich.unesco.org/en/RL/traditional-weaving-of-al-sadu-02158" rel="noopener noreferrer" target="_blank">{{ tr('Read about Al Sadu at UNESCO','اقرأ عن السدو لدى اليونسكو') }}{{ icon('arrow', 15) }}</a>
-</div>
 {% endblock %}

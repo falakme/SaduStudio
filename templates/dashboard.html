@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "components.html" import icon, view_form with context %}
 {% block title %}{{ {'maker':tr('Weaver desk','مكتب الحرفية'),'operator':tr('Operations','العمليات'),'orders':tr('My commissions','طلباتي')}[page] }} · Sadu Studio{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='ops.css') }}"><script src="{{ url_for('static', filename='ops.js') }}" defer></script>{% endblock %}
 {% block content %}
 <section class="hero">
   {% if page == 'maker' %}
@@ -21,17 +22,47 @@
 </section>
 <div class="{{ 'desk-grid' if page != 'orders' else 'narrow' }}">
   <section class="panel">
-    <div class="panel-head"><h2>{{ tr('Offers and work','العروض والعمل') if page == 'maker' else tr('Commissions','الطلبات') }}</h2></div>
-    {% if rows %}
-    <ul class="order-list">
+    <div class="panel-head ops-list-head"><div><p class="eyebrow">{{ tr('WORK QUEUE','قائمة العمل') if page != 'orders' else tr('YOUR JOURNEY','رحلتك') }}</p><h2>{{ tr('Offers and work','العروض والعمل') if page == 'maker' else tr('Commissions','الطلبات') }}</h2></div>
+      {% if rows %}<span class="queue-count">{{ rows|length }} {{ tr('items','طلبات') }}</span>{% endif %}</div>
+    {% if page == 'operator' and rows %}<nav class="queue-filters" aria-label="{{ tr('Filter commission queue','تصفية قائمة الطلبات') }}" data-queue-filters>
+      <button type="button" aria-pressed="true" data-queue-filter="all">{{ tr('All','الكل') }}</button><button type="button" aria-pressed="false" data-queue-filter="review">{{ tr('Design review','مراجعة التصميم') }}</button><button type="button" aria-pressed="false" data-queue-filter="awaiting">{{ tr('Awaiting customer','بانتظار العميل') }}</button><button type="button" aria-pressed="false" data-queue-filter="quote">{{ tr('Quotation','عرض السعر') }}</button><button type="button" aria-pressed="false" data-queue-filter="production">{{ tr('Production','الإنتاج') }}</button><button type="button" aria-pressed="false" data-queue-filter="fulfilment">{{ tr('Fulfilment','التسليم') }}</button>
+    </nav>{% endif %}
+    {% if rows and page == 'maker' %}
+    {% set offers = rows|selectattr('offer_state','equalto','open')|list %}
+    {% set active_work = rows|selectattr('offer_state','equalto','accepted')|list %}
+    {% set finished_work = rows|selectattr('offer_state','equalto','complete')|list %}
+    {% for key, group, heading in [('offers',offers,tr('Offers to review','عروض بانتظار ردك')),('active',active_work,tr('Accepted work','الأعمال المقبولة')),('finished',finished_work,tr('Completed work','الأعمال المكتملة'))] %}
+      {% if group %}
+      <section class="maker-lane maker-lane-{{ key }}">
+        <div class="maker-lane-head"><h3>{{ heading }}</h3><span>{{ group|length }}</span></div>
+        <ul class="order-list ops-order-list">
+          {% for row in group %}
+          <li><a href="{{ url_for('order', order_id=row.id) }}">
+            <span class="item-art">{{ icon('logo', 23) }}</span>
+            <span class="order-title"><strong>{{ tr(row.product.name, row.product.ar) }}</strong>
+              <small>{{ row.id[:8]|upper }} <span class="middot">·</span>{{ aed(row.payout) }}<span class="middot">·</span>{{ row.hours }} h{% if key == 'offers' %}<span class="middot">·</span>{{ tr('Reply by','الرد قبل') }} {{ date(row.expires) }}{% endif %}</small>
+            </span>
+            <span class="pill {{ row.state }}">{{ state_name(row.state) }}</span>
+            <span class="queue-open">{{ tr('Review offer','راجع العرض') if key == 'offers' else tr('Open work','افتح العمل') }}</span>
+            {{ icon('arrow', 18) }}
+          </a></li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    {% endfor %}
+    {% elif rows %}
+    <ul class="order-list ops-order-list">
       {% for row in rows %}
-      <li>
+      {% set queue = 'review' if row.state == 'review' else 'awaiting' if row.state == 'changes' else 'quote' if row.state in ['offer_accepted','quote_issued','waitlisted','offer_open'] else 'production' if row.state in ['ready','weaving','quality'] else 'fulfilment' if row.state in ['dispatch_ready','dispatched','delivered'] else 'all' %}
+      <li data-queue-item data-queue="{{ queue }}" data-state="{{ row.state }}">
         <a href="{{ url_for('order', order_id=row.id) }}">
           <span class="item-art">{{ icon('logo', 23) }}</span>
           <span class="order-title"><strong>{{ tr(row.product.name, row.product.ar) }}</strong>
-            <small>{{ row.id[:8]|upper }} <span class="middot">·</span> {{ tr(routes[row.route][0],routes[row.route][1]) if page != 'maker' else aed(row.payout) }}</small>
+            <small>{{ row.id[:8]|upper }} <span class="middot">·</span> {{ tr(routes[row.route][0],routes[row.route][1]) }}{% if page == 'operator' %}<span class="middot">·</span>{{ tr({'review':'Design review','awaiting':'Awaiting customer','quote':'Quote and allocation','production':'Production','fulfilment':'Fulfilment','all':'Closed'}[queue],{'review':'مراجعة التصميم','awaiting':'بانتظار العميل','quote':'العرض والتخصيص','production':'الإنتاج','fulfilment':'التسليم','all':'مكتمل'}[queue]) }}{% endif %}</small>
           </span>
           <span class="pill {{ row.state }}">{{ state_name(row.state) }}</span>
+          <span class="queue-open">{{ tr('Open','افتح') }}</span>
           {{ icon('arrow', 18) }}
         </a>
       </li>
@@ -74,6 +105,22 @@
   </aside>
   {% elif page == 'operator' %}
   <aside class="desk-aside">
+    <section class="panel padded">
+      {% set scenario = products['bookmark'] %}
+      <div class="scenario-card">
+        <p class="eyebrow">{{ tr('SIMULATED EXAMPLE','مثال تجريبي') }}</p>
+        <h2>{{ tr('One bookmark commission','طلب علامة كتاب واحدة') }}</h2>
+        <p class="muted small-text">{{ tr('Demo rate card · no historical sales or real payouts','أسعار تجريبية · لا تمثل مبيعات سابقة أو أجوراً مدفوعة') }}</p>
+        <dl class="scenario-breakdown">
+          <div><dt>{{ tr('Item estimate','تقدير القطعة') }}</dt><dd>{{ aed(scenario.item) }}</dd></div>
+          <div><dt>{{ tr('Maker compensation','مستحق الحرفية') }}</dt><dd>{{ aed(scenario_components.maker_payout) }}</dd></div>
+          <div><dt>{{ tr('Materials','المواد') }}</dt><dd>{{ aed(scenario_components.materials) }}</dd></div>
+          <div><dt>{{ tr('Packaging','التغليف') }}</dt><dd>{{ aed(scenario_components.packaging) }}</dd></div>
+          <div><dt>{{ tr('Studio coordination','تنسيق الاستوديو') }}</dt><dd>{{ aed(scenario_components.coordination_fee) }}</dd></div>
+        </dl>
+        <p class="scenario-workload">{{ tr('Workload illustration','توضيح عبء العمل') }} · {{ scenario.hours }} {{ tr('hour added to a maker’s committed work if accepted, subject to capacity.','ساعة تضاف إلى العمل المحجوز للحرفية عند القبول، حسب السعة.') }}</p>
+      </div>
+    </section>
     <section class="panel padded">
       <h2>{{ tr('Maker allocation','توزيع الطلبات') }}</h2>
       <p class="muted small-text">{{ tr('Committed versus available hours in the demo window.',
