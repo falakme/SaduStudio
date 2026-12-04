@@ -228,6 +228,15 @@ def flow(page: Page, label: str, decline: bool) -> None:
     page.locator(f'a[href="/verify/{token}"]').click()
     page.wait_for_load_state("networkidle")
     assert "PUBLIC PRODUCT RECORD" in page.locator("body").inner_text()
+    record_canvas = page.locator(".record-design .order-preview canvas")
+    record_canvas.wait_for(state="visible")
+    assert record_canvas.evaluate("""
+        canvas => {
+            const image = canvas.getBoundingClientRect();
+            const frame = canvas.parentElement.getBoundingClientRect();
+            return image.top >= frame.top - 1 && image.bottom <= frame.bottom + 1;
+        }
+    """), "Passport preview should show the full textile"
     screenshot(page, f"{label}-public-record")
     page.go_back()
     page.wait_for_load_state("networkidle")

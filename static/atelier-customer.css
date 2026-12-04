@@ -162,7 +162,7 @@ body:has(.record-mast) .shell.narrow { max-width: 1320px; padding: 0 clamp(18px,
 .record-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .record-section-heading h2,.record-details h2,.record-context h2 { margin-top: 4px; font: 400 27px/1.1 Georgia, "Instrument Serif", serif; }
 .record-concept { color: var(--muted); font-size: 10px; white-space: nowrap; }
-.record-design .order-preview { display: grid; place-items: center; height: clamp(510px, 42vw, 560px); min-height: 0; margin: 0; padding: clamp(10px, 2vw, 20px); border: 1px solid var(--atelier-hairline); border-radius: 3px; background: #f9f6ef; }
+.record-design .order-preview { display: block; height: clamp(510px, 42vw, 560px); min-height: 0; margin: 0; padding: clamp(10px, 2vw, 20px); border: 1px solid var(--atelier-hairline); border-radius: 3px; background: #f9f6ef; }
 .record-design .order-preview canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
 .record-palette { display: grid; grid-template-columns: 150px 1fr; gap: 7px 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--atelier-hairline); }
 .record-swatches { display: flex; flex-wrap: wrap; gap: 7px; }

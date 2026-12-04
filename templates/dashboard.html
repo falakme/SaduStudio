@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components.html" import icon, view_form with context %}
+{% from "components.html" import icon, view_form, commission_state with context %}
 {% block title %}{{ {'maker':tr('Weaver desk','مكتب الحرفية'),'operator':tr('Operations','العمليات'),'orders':tr('My commissions','طلباتي')}[page] }} · Sadu Studio{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='atelier-ops.css') }}">
@@ -138,7 +138,7 @@
         <li><a href="{{ url_for('order',order_id=row.id) }}">
           <span class="item-art">{{ icon('logo',23) }}</span>
           <span class="order-title"><strong>{{ tr(row.product.name,row.product.ar) }}</strong><small>{{ row.id[:8]|upper }} <span class="middot">·</span>{{ tr(routes[row.route][0],routes[row.route][1]) }}</small></span>
-          <span class="pill {{ row.state }}">{{ state_name(row.state) }}</span>{{ icon('arrow',18) }}
+          <span class="pill {{ row.state }}">{{ commission_state(row.state, true) }}</span>{{ icon('arrow',18) }}
         </a></li>
         {% endfor %}
       </ul>

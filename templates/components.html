@@ -52,3 +52,22 @@
   <button class="nav-link{{ ' active' if active }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</button>
 </form>
 {%- endmacro %}
+{% macro commission_state(state, customer=false) -%}
+  {% set milestones = {
+    'review':('Request received','تم استلام الطلب'),
+    'changes':('Revision needed','يلزم تعديل التصميم'),
+    'eligible':('Finding a maker','جارٍ البحث عن حرفية'),
+    'offer_open':('Maker reviewing','الحرفية تراجع الطلب'),
+    'waitlisted':('Finding a maker','جارٍ البحث عن حرفية'),
+    'offer_accepted':('Maker confirmed','أكدت الحرفية الطلب'),
+    'quote_issued':('Quote ready','عرض السعر جاهز'),
+    'ready':('Ready to weave','جاهز للنسج'),
+    'weaving':('In production','قيد النسج'),
+    'quality':('Quality check','فحص الجودة'),
+    'dispatch_ready':('Ready for fulfilment','جاهز للتسليم'),
+    'dispatched':('Dispatched / pickup ready','أُرسل / جاهز للاستلام'),
+    'delivered':('Delivered','تم التسليم'),
+    'canceled':('Canceled','ملغى')
+  } -%}
+  {{ tr(*milestones[state]) if customer and state in milestones else state_name(state) }}
+{%- endmacro %}

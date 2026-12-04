@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components.html" import icon %}
+{% from "components.html" import icon, commission_state with context %}
 {% macro open_form(action, class='stack') %}
 <form class="{{ class }}" method="post" action="{{ url_for('command',order_id=row.id,action=action) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
 {% endmacro %}
@@ -21,7 +21,7 @@
         <h1>{{ tr(product.name,product.ar) }}</h1>
       </div>
       <div class="commission-status{% if role == 'buyer' %} buyer-commission__status{% endif %}">
-        <span class="pill {{ row.state }}">{{ state_name(row.state) }}</span>
+        <span class="pill {{ row.state }}">{{ commission_state(row.state, role == 'buyer') }}</span>
         <span class="revision">{{ tr('Design revision','إصدار التصميم') }} <bdi>r{{ row.revision }}</bdi></span>
       </div>
     </div>
@@ -48,8 +48,8 @@
         <div class="commission-section-head"><div><p class="section-kicker">{{ tr('RECORDED UPDATES','التحديثات المسجلة') }}</p><h2>{{ tr('Commission timeline','سير الطلب') }}</h2></div></div>
         <ol class="timeline">
           {% for event in events %}
-          <li><strong>{{ state_name(event.state) }}</strong><time><bdi dir="ltr">{{ date(event.at) }}</bdi></time>
-            {% if event.note and (event.actor != 'allocation' or role == 'operator') %}<p>{{ event.note }}</p>{% endif %}
+          <li><strong>{{ commission_state(event.state, role == 'buyer') }}</strong><time><bdi dir="ltr">{{ date(event.at) }}</bdi></time>
+            {% if event.note and role != 'buyer' and (event.actor != 'allocation' or role == 'operator') %}<p>{{ event.note }}</p>{% endif %}
           </li>
           {% endfor %}
         </ol>
