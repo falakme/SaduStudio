@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "components.html" import icon %}
+{% block title %}{{ tr('Your account','حسابك') }} · Sadu Studio{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='account.css') }}">
+{% endblock %}
+{% block content %}
+<div class="account-page">
+  <header class="account-header">
+    <div><h1>{{ tr('Your account','حسابك') }}</h1><p><bdi>{{ account.email }}</bdi></p></div>
+    <form method="post" action="{{ url_for('sign_out') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="button outlined">{{ tr('Sign out','سجّل الخروج') }}</button>
+    </form>
+  </header>
+  <div class="account-actions">
+    <a class="button primary" href="{{ url_for('studio') }}">{{ tr('Open Studio','افتح الاستوديو') }}{{ icon('arrow',16) }}</a>
+    <a class="button outlined" href="{{ url_for('orders') }}">{{ tr('My commissions','طلباتي') }}{{ icon('arrow',16) }}</a>
+  </div>
+  <div class="account-designs">
+    <section class="account-section" aria-labelledby="drafts-title">
+      <h2 id="drafts-title">{{ tr('Drafts','المسودات') }}</h2>
+      {% if drafts %}
+      <ul>
+        {% for draft in drafts %}
+        <li><a href="{{ url_for('studio', product=draft.product) }}">{{ icon(draft.product,21) }} <strong>{{ tr(products[draft.product].name,products[draft.product].ar) }}</strong><span>{{ tr('Continue','تابع') }}</span>{{ icon('arrow',16) }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p>{{ tr('Your in-progress designs will appear here.','ستظهر تصاميمك قيد العمل هنا.') }}</p>{% endif %}
+    </section>
+    <section class="account-section" aria-labelledby="saved-title">
+      <h2 id="saved-title">{{ tr('Saved designs','التصاميم المحفوظة') }}</h2>
+      {% if saved %}
+      <ul>
+        {% for design in saved %}
+        <li><a href="{{ url_for('studio', design=design.id) }}"><strong>{{ tr(design.product.name,design.product.ar) }}</strong><span>{{ tr('Revision','الإصدار') }} <bdi>r{{ design.version }}</bdi></span>{{ icon('arrow',16) }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p>{{ tr('Save a design in Studio to find it here.','احفظ تصميماً في الاستوديو ليظهر هنا.') }}</p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

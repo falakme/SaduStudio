@@ -132,6 +132,10 @@ def validate(recipe, rules):
         bands.append({"motif": motif, "motif_version": MOTIFS[motif]["version"],
                       "repeat": repeat, "color": color, "mirror": mirror})
 
+    inscription_band = recipe.get("inscription_band")
+    if inscription_band is not None and (type(inscription_band) is not int or not 0 <= inscription_band < len(bands)):
+        raise DesignError("Choose an existing band for the lettering.")
+
     inscription = recipe.get("inscription", "")
     if not isinstance(inscription, str):
         raise DesignError("Enter a short name, initials or date.")
@@ -147,11 +151,41 @@ def validate(recipe, rules):
                 raise DesignError("Use Arabic or Latin letters, digits, spaces and simple date separators.")
         glyphs = [ch for ch in inscription if not unicodedata.combining(ch)]
         width = sum(2 if ch in "WMم" else 1 for ch in glyphs)
-        if len(glyphs) > 24 or len(inscription) > 40 or width > product["text_units"] or not any(ch.isalnum() for ch in glyphs):
+        glyph_limit, input_limit, width_limit = ((24, 40, product["text_units"]) if inscription_band is None
+                                                 else (40, 64, 48))
+        if (len(glyphs) > glyph_limit or len(inscription) > input_limit or width > width_limit
+                or not any(ch.isalnum() for ch in glyphs)):
             raise DesignError("Shorten the inscription to fit the woven band.")
-    return {"product": product_key, "product_version": product["version"], "rules_version": rules["version"],
-            "palette": palette, "bands": bands, "inscription": inscription,
-            "locale": "ar" if recipe.get("locale") == "ar" else "en"}
+    canonical = {"product": product_key, "product_version": product["version"], "rules_version": rules["version"],
+                 "palette": palette, "bands": bands, "inscription": inscription,
+                 "locale": "ar" if recipe.get("locale") == "ar" else "en"}
+    if inscription and inscription_band is not None:
+        canonical["inscription_band"] = inscription_band
+    return canonical
+
+
+def draft_recipe(raw):
+    """Accept unfinished text and an empty layout while keeping the preview data renderable."""
+    if not isinstance(raw, dict):
+        raise DesignError("Choose a textile design.")
+    bands = raw.get("bands")
+    rules_version = raw.get("rules_version")
+    text = raw.get("inscription", "")
+    if type(rules_version) is not int or rules_version < 1 or not isinstance(text, str) or len(text) > 64:
+        raise DesignError("Choose a textile design.")
+    draft_rules = {**BASE_RULES, "max_bands": 8, "max_repeat": 8, "max_colors": len(COLORS)}
+    check = {key: raw.get(key) for key in ("product", "product_version", "palette", "bands")}
+    check.update(rules_version=BASE_RULES["version"])
+    if bands == []:
+        check["bands"] = [{"motif": "stripe", "repeat": 1, "color": 1, "mirror": False}]
+    result = validate(check, draft_rules)
+    result.update(rules_version=rules_version, inscription=text)
+    if bands == []:
+        result["bands"] = []
+    placement = raw.get("inscription_band")
+    if type(placement) is int and 0 <= placement < max(1, len(result["bands"])):
+        result["inscription_band"] = placement
+    return result
 
 
 def worksheet(recipe):
@@ -165,8 +199,11 @@ def worksheet(recipe):
         picks = round(product["body_picks"] * band["repeat"] / total_repeats)
         if index == len(bands) - 1:
             picks = remaining
-        result.append({**band, "start": current_pick, "end": current_pick + picks - 1,
-                       "picks": picks, "yarn": recipe["palette"][band["color"]]})
+        entry = {**band, "start": current_pick, "end": current_pick + picks - 1,
+                 "picks": picks, "yarn": recipe["palette"][band["color"]]}
+        if index == recipe.get("inscription_band") and recipe.get("inscription"):
+            entry["lettering"] = recipe["inscription"]
+        result.append(entry)
         current_pick += picks
         remaining -= picks
     return result

@@ -32,7 +32,7 @@
         </dl>
         <h2>{{ tr('Yarn palette','ألوان الخيوط') }}</h2>
         <p class="sheet-palette">{% for color in recipe.palette %}<span><bdi>{{ loop.index }}.</bdi> {{ tr(colors[color][0],colors[color][1]) }}</span>{% endfor %}</p>
-        {% if recipe.inscription %}<p class="sheet-note"><strong>{{ tr('Personalization to verify','تحققي من الاسم') }}</strong> · <bdi>{{ recipe.inscription }}</bdi></p>{% endif %}
+        {% if recipe.inscription %}<p class="sheet-note"><strong>{{ tr('Lettering to verify','تحققي من الكتابة') }}</strong> · <bdi>{{ recipe.inscription }}</bdi> · {% if recipe.inscription_band is defined %}{{ tr('Full band','شريط كامل') }} <bdi>{{ recipe.inscription_band + 1 }}</bdi>{% else %}{{ tr('Small tag','بطاقة صغيرة') }}{% endif %}</p>{% endif %}
       </section>
       <section class="sheet-specs">
         <h2>{{ tr('Pattern sequence','تسلسل الزخرفة') }}</h2>
@@ -40,7 +40,7 @@
           <table class="worksheet-table">
             <thead><tr><th>{{ tr('Band','الشريط') }}</th><th>{{ tr('Motif','الزخرفة') }}</th><th>{{ tr('Repeats','التكرار') }}</th><th>{{ tr('Yarn','الخيط') }}</th><th>{{ tr('Pick range','نطاق السطور') }}</th></tr></thead>
             <tbody>{% for band in bands %}
-              <tr><td><bdi>{{ loop.index }}</bdi></td><td>{{ tr(motifs[band.motif].name,motifs[band.motif].ar) }} v{{ band.motif_version }}{{ ' · ' ~ tr('mirrored','معكوس') if band.mirror }}</td><td><bdi>{{ band.repeat }}</bdi></td><td>{{ tr(colors[band.yarn][0],colors[band.yarn][1]) }}</td><td><bdi dir="ltr">{{ band.start }}–{{ band.end }}</bdi></td></tr>
+              <tr><td><bdi>{{ loop.index }}</bdi></td><td>{% if band.lettering %}{{ tr('Text','كتابة') }} · <bdi>{{ band.lettering }}</bdi>{% else %}{{ tr(motifs[band.motif].name,motifs[band.motif].ar) }} v{{ band.motif_version }}{{ ' · ' ~ tr('mirrored','معكوس') if band.mirror }}{% endif %}</td><td>{% if band.lettering %}{{ tr('Full band','شريط كامل') }}{% else %}<bdi>{{ band.repeat }}</bdi>{% endif %}</td><td>{{ tr(colors[band.yarn][0],colors[band.yarn][1]) }}</td><td><bdi dir="ltr">{{ band.start }}–{{ band.end }}</bdi></td></tr>
             {% endfor %}</tbody>
           </table>
         </div>

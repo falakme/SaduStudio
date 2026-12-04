@@ -1,0 +1,78 @@
+.auth-card,
+.account-page {
+  width: min(100%, 940px);
+  margin: clamp(26px, 6vw, 76px) auto 34px;
+}
+
+.auth-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 21px;
+  background: var(--paper);
+  box-shadow: 0 18px 45px #49271414;
+}
+
+.auth-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 380px;
+  object-fit: cover;
+  object-position: 57% center;
+}
+
+.auth-panel {
+  min-width: 0;
+  padding: clamp(22px, 4vw, 53px);
+}
+.auth-panel h1, .account-header h1 { font-size: clamp(38px, 5vw, 59px); }
+[lang="ar"] .auth-panel h1, [lang="ar"] .account-header h1 {
+  font-size: clamp(25px, 4vw, 44px);
+  line-height: 1.25;
+}
+.auth-panel > p, .account-header p, .account-section > p {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.auth-form { display: grid; gap: 6px; margin-top: 22px; }
+.auth-form .field-label { margin: 7px 0 0; }
+.auth-form input { min-height: 44px; border-radius: 8px; }
+.auth-form .button { min-height: 44px; margin-top: 12px; border-radius: 8px; }
+.auth-hint { color: var(--muted); font-size: 12px; }
+.auth-panel .warning { margin-block: 13px 0; color: var(--wine-dark); }
+
+.account-header, .account-actions {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.account-header p { overflow-wrap: anywhere; }
+.account-actions { justify-content: start; margin: 24px 0; }
+.account-page .button { border-radius: 8px; }
+.account-designs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
+.account-section {
+  min-width: 0;
+  padding: clamp(15px, 3vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--paper);
+}
+.account-section h2 { font: 400 30px/1.16 var(--serif); }
+[lang="ar"] .account-section h2 { font-size: 24px; }
+.account-section ul { padding: 0; margin: 12px 0 0; list-style: none; }
+.account-section li + li { border-block-start: 1px solid var(--line); }
+.account-section li a { display: flex; align-items: center; gap: 8px; min-height: 43px; padding: 7px 0; }
+.account-section li a:hover { color: var(--wine); }
+.account-section li span { margin-inline-start: auto; color: var(--muted); font-size: 12px; }
+.account-section li a svg { color: var(--wine); }
+[dir="rtl"] .account-section li a svg:last-child { transform: scaleX(-1); }
+
+@media (max-width: 680px) {
+  .auth-card, .account-designs { grid-template-columns: minmax(0, 1fr); }
+  .auth-image { height: 155px; min-height: 0; }
+}

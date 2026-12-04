@@ -12,10 +12,20 @@ from design import BASE_RULES, POLICY, ROUTES, encode, product_for
 
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS accounts (
+    id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL, locale TEXT NOT NULL, created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS design_drafts (
+    workspace TEXT NOT NULL, scope TEXT NOT NULL, product TEXT NOT NULL,
+    base_version INTEGER, recipe TEXT NOT NULL, updated INTEGER NOT NULL,
+    PRIMARY KEY (workspace, scope)
+);
 CREATE TABLE IF NOT EXISTS rules (version INTEGER PRIMARY KEY, rules TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS designs (
     id TEXT PRIMARY KEY, buyer TEXT NOT NULL, resume TEXT NOT NULL UNIQUE
 );
+CREATE INDEX IF NOT EXISTS designs_by_buyer ON designs(buyer);
 CREATE TABLE IF NOT EXISTS revisions (
     design TEXT NOT NULL REFERENCES designs(id), version INTEGER NOT NULL,
     recipe TEXT NOT NULL, PRIMARY KEY (design, version)
@@ -71,7 +81,7 @@ CREATE TABLE IF NOT EXISTS records (
 WINDOW = 28 * 86400
 HOLD = 86400
 QUOTE_WINDOW = 3 * 86400
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def uid():
@@ -147,7 +157,7 @@ def workspace_rules_for(db, workspace):
 
 
 def ensure_workspace(db, workspace):
-    """Create isolated maker settings and rule history for a browser workspace."""
+    """Create isolated maker settings and rule history for a workspace."""
     has_rules = db.execute("SELECT 1 FROM workspace_rules WHERE workspace = ? LIMIT 1",
                            (workspace,)).fetchone()
     legacy = db.execute("SELECT 1 FROM designs WHERE buyer = ? LIMIT 1", (workspace,)).fetchone()

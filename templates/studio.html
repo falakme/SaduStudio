@@ -13,7 +13,6 @@
     <p>{{ tr('YOUR DESIGN · YOUR COMMISSION','تصميمك · طلبك') }}</p>
     <h1>{{ tr('Design your textile','صمّم قطعتك') }}</h1>
   </div>
-  <p class="atelier-intro">{{ tr('Choose a piece, make it yours, then send the exact design for maker review.','اختر القطعة وأضف لمستك، ثم أرسل التصميم نفسه لمراجعة الحرفية.') }}</p>
 </header>
 <div id="studio-alert" class="warning" role="alert" hidden></div>
 <div class="studio-grid">
@@ -50,36 +49,113 @@
         <span class="tool-divider"></span>
         <button type="button" id="reset" class="plain-btn">{{ tr('Reset','إعادة ضبط') }}</button>
       </div>
-      <button type="button" id="save-design" class="button outlined small">{{ icon('save', 16) }}{{ tr('Save design','حفظ التصميم') }}</button>
+      <button type="button" id="save-design" class="button outlined small">{{ icon('save', 16) }}{{ tr('Save design','حفظ التصميم') if account else tr('Sign in to save','سجّل الدخول للحفظ') }}</button>
     </div>
     <div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('Preview uses synthetic motifs. Texture and yarn colors are approximate.',
                 'تستخدم المعاينة زخارف تجريبية. الملمس وألوان الخيوط تقريبية.') }}</span></div>
   </section>
 
   <aside class="controls">
-    <section class="panel customize" id="atelier-editor" aria-labelledby="atelier-editor-title" aria-label="{{ tr('Customize textile','تخصيص القطعة') }}">
-      <div class="panel-head"><h2 id="atelier-editor-title">{{ tr('Materials & pattern','الخيوط والزخارف') }}</h2><button type="button" id="mobile-editor-close" class="mobile-editor-close" aria-label="{{ tr('Close editor','إغلاق المحرر') }}">×</button></div>
-      <details open name="editor">
-        <summary>{{ icon('palette', 19) }}<span>{{ tr('Yarn colors','ألوان الخيوط') }}</span><span class="summary-meta" id="palette-count"></span>{{ icon('chevron', 17) }}</summary>
-        <div class="section-body">
-          <div id="palette-options" class="palette-options"></div>
-          <p class="field-label">{{ tr('Colorways','مجموعات الألوان') }}</p>
-          <div id="colorways" class="colorways" role="group" aria-label="{{ tr('Curated color combinations','توليفات ألوان مختارة') }}" data-refinement="roving-group"></div>
-        </div>
-      </details>
-      <details name="editor">
-        <summary>{{ icon('layers', 19) }}<span>{{ tr('Pattern bands','أشرطة الزخارف') }}</span><span class="summary-meta" id="band-count"></span>{{ icon('chevron', 17) }}</summary>
-        <div class="section-body"><div id="pattern-presets" class="pattern-presets" role="group" aria-label="{{ tr('Starting patterns','أنماط البداية') }}" data-refinement="roving-group"></div><div id="band-selectors" class="band-selectors"></div><div id="band-controls"></div></div>
-      </details>
-      <details name="editor">
-        <summary>{{ icon('text', 19) }}<span>{{ tr('Woven name','اسم منسوج') }}</span><span class="summary-meta">{{ tr('Optional','اختياري') }}</span>{{ icon('chevron', 17) }}</summary>
-        <div class="section-body">
-          <label class="field-label" for="inscription">{{ tr('Name, initials or date','اسم أو أحرف أولى أو تاريخ') }}</label>
-          <input id="inscription" dir="auto" maxlength="40" placeholder="{{ tr('e.g. Amna','مثال: آمنة') }}" aria-describedby="inscription-hint">
-          <p id="inscription-hint" class="muted small-text">{{ tr('Use a short Arabic or Latin name. A weaver reviews the lettering for feasibility.',
-                     'اكتب اسماً قصيراً بالعربية أو اللاتينية. تراجع الحرفية إمكانية نسج الحروف.') }}</p>
-        </div>
-      </details>
+    <section class="panel customize" id="atelier-editor" aria-labelledby="atelier-editor-title">
+      <div class="panel-head">
+        <h2 id="atelier-editor-title">{{ tr('Materials & pattern','الخيوط والزخارف') }}</h2>
+        <button type="button" id="mobile-editor-close" class="mobile-editor-close" aria-label="{{ tr('Close editor','إغلاق المحرر') }}">×</button>
+      </div>
+      <div id="editor-steps" class="editor-steps" role="tablist" aria-label="{{ tr('Design steps','خطوات التصميم') }}" data-refinement="roving-group">
+        {% for step, label in [('materials', tr('Materials','الخيوط')), ('pattern', tr('Pattern','الزخارف')), ('lettering', tr('Lettering','الكتابة'))] %}
+        <button type="button" id="editor-tab-{{ step }}" class="editor-tab" role="tab" aria-controls="editor-{{ step }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}">
+          <span class="editor-tab-number" aria-hidden="true">{{ loop.index }}</span>{{ label }}
+        </button>
+        {% endfor %}
+      </div>
+      <div class="editor-content" id="editor-content">
+        <section id="editor-materials" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-materials">
+          <h3 tabindex="-1">{{ tr('Choose your colors','اختر ألوانك') }}</h3>
+          <div class="editor-field">
+            <p class="editor-label" id="colorways-label">{{ tr('Colorways','مجموعات الألوان') }}</p>
+            <div id="colorways" class="colorways" role="group" aria-labelledby="colorways-label" data-refinement="roving-group"></div>
+          </div>
+          <div class="editor-field">
+            <p class="editor-label" id="yarn-roles-label">{{ tr('Individual yarns','الخيوط الفردية') }}</p>
+            <div id="palette-options" class="palette-options" role="group" aria-labelledby="yarn-roles-label" data-refinement="roving-group"></div>
+            <p id="active-yarn" class="active-yarn" role="status"></p>
+            <div id="yarn-choices" class="yarn-choices" role="group" aria-labelledby="active-yarn" data-refinement="roving-group"></div>
+          </div>
+        </section>
+        <section id="editor-pattern" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-pattern" hidden>
+          <h3 tabindex="-1">{{ tr('Choose a pattern','اختر زخرفة') }}</h3>
+          <div class="editor-field" id="pattern-library">
+            <p class="editor-label" id="pattern-label">{{ tr('Starting patterns','أنماط البداية') }}</p>
+            <div id="pattern-presets" class="pattern-presets" role="group" aria-labelledby="pattern-label" data-refinement="roving-group"></div>
+          </div>
+          <details id="band-editor" class="band-editor">
+            <summary>{{ icon('sliders-horizontal', 18) }}<span>{{ tr('Customize the bands','خصّص الأشرطة') }}</span><span id="band-count" class="band-count"></span>{{ icon('chevron', 15) }}</summary>
+            <div class="band-editor-body">
+              <div class="band-editor-section">
+                <div class="band-editor-heading">
+                  <p class="editor-label" id="band-picker-label">{{ tr('Choose a band','اختر شريطاً') }}</p>
+                  <button class="band-add" type="button" id="band-add">{{ icon('plus', 15) }}{{ tr('Add band','أضف شريطاً') }}</button>
+                </div>
+                <div id="band-selectors" class="band-selectors" role="group" aria-labelledby="band-picker-label" data-refinement="roving-group"></div>
+              </div>
+              <div id="band-controls">
+                <button id="edit-band-lettering" type="button" class="band-lettering-link" hidden>{{ tr('Edit the text on this band','عدّل النص على هذا الشريط') }}{{ icon('arrow', 15) }}</button>
+                <div class="band-editor-section" id="band-shape-field">
+                  <p class="editor-label" id="band-shape-label">{{ tr('Shape','الشكل') }}</p>
+                  <div id="band-shapes" class="band-shapes" role="group" aria-labelledby="band-shape-label" data-refinement="roving-group"></div>
+                </div>
+                <div class="band-editor-section">
+                  <div class="band-editor-heading">
+                    <p class="editor-label" id="band-color-label">{{ tr('Color','اللون') }}</p>
+                    <p id="band-color-name" class="band-color-name" role="status"></p>
+                  </div>
+                  <div id="band-colors" class="yarn-choices band-colors" role="group" aria-labelledby="band-color-label" data-refinement="roving-group"></div>
+                </div>
+                <details id="band-more" class="band-more">
+                  <summary><span>{{ tr('More options','خيارات إضافية') }}</span>{{ icon('chevron', 15) }}</summary>
+                  <div id="band-advanced" class="band-advanced"></div>
+                </details>
+              </div>
+            </div>
+          </details>
+        </section>
+        <section id="editor-lettering" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-lettering" hidden>
+          <h3 tabindex="-1">{{ tr('Add woven text','أضف كتابة منسوجة') }}</h3>
+          {% if boot.rules.allow_text %}
+          <div class="editor-field">
+            <p class="editor-label" id="lettering-placement-label">{{ tr('Placement','مكان الكتابة') }}</p>
+            <div class="lettering-placements" role="group" aria-labelledby="lettering-placement-label" data-refinement="roving-group">
+              <button type="button" id="lettering-tag" class="lettering-placement" aria-pressed="true">
+                <span class="placement-sample placement-tag" aria-hidden="true"><span>{{ tr('Amna','آمنة') }}</span></span>
+                {{ tr('Small tag','بطاقة صغيرة') }}
+              </button>
+              <button type="button" id="lettering-full-band" class="lettering-placement" aria-pressed="false">
+                <span class="placement-sample placement-band" aria-hidden="true"><span>{{ tr('Amna','آمنة') }}</span></span>
+                {{ tr('Full band','شريط كامل') }}
+              </button>
+            </div>
+          </div>
+          <div id="lettering-band-field" class="editor-field" hidden>
+            <p class="editor-label" id="lettering-band-label">{{ tr('Which band?','أي شريط؟') }}</p>
+            <div id="lettering-bands" class="band-selectors" role="group" aria-labelledby="lettering-band-label" data-refinement="roving-group"></div>
+            <p id="lettering-no-bands" class="editor-hint" hidden>{{ tr('Add a band in Pattern to place your text.','أضف شريطاً في الزخارف لوضع النص.') }}</p>
+          </div>
+          {% endif %}
+          <div class="editor-field">
+            <label class="editor-label" for="inscription">{{ tr('Name or short text','اسم أو عبارة قصيرة') }}</label>
+            <input id="inscription" dir="auto" maxlength="40" placeholder="{{ tr('e.g. Amna','مثال: آمنة') }}" aria-describedby="inscription-hint">
+            <p id="inscription-hint" class="editor-hint">
+              {% if boot.rules.allow_text %}{{ tr('Optional. Use Arabic or Latin lettering.',
+                'اختياري. استخدم حروفاً عربية أو لاتينية.') }}
+              {% else %}{{ tr('Lettering is unavailable under the current studio rules.','الكتابة غير متاحة وفق قواعد الاستوديو الحالية.') }}{% endif %}
+            </p>
+          </div>
+        </section>
+      </div>
+      <div class="editor-footer">
+        <button type="button" class="editor-back" id="editor-back" hidden>{{ icon('arrow', 16) }}{{ tr('Back','رجوع') }}</button>
+        <button type="button" class="editor-next" id="editor-next"><span>{{ tr('Continue to pattern','تابع إلى الزخارف') }}</span>{{ icon('arrow', 17) }}</button>
+      </div>
     </section>
 
     <section class="panel price-card">
@@ -113,7 +189,7 @@
       <div><dt>{{ tr('Dimensions','الأبعاد') }}</dt><dd><bdi id="request-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
       <div><dt>{{ tr('Price estimate','السعر التقديري') }}</dt><dd id="request-estimate">{{ aed(product.item) }}</dd></div>
       <div><dt>{{ tr('Making window','مدة النسج') }}</dt><dd id="request-window">{{ product.days|join('–') }} {{ tr('days','يوماً') }}</dd></div>
-      <div><dt>{{ tr('Personalization','التخصيص') }}</dt><dd id="request-personalization" dir="auto">{{ tr('None','لا يوجد') }}</dd></div>
+      <div><dt>{{ tr('Personalization','التخصيص') }}</dt><dd><bdi id="request-personalization">{{ tr('None','لا يوجد') }}</bdi> <small id="request-lettering-placement" class="muted" hidden></small></dd></div>
       <div><dt>{{ tr('Design status','حالة التصميم') }}</dt><dd id="request-status">{{ tr('Starter design','تصميم أولي') }}</dd></div>
     </dl>
   </div>

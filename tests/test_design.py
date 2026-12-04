@@ -18,6 +18,30 @@ class DesignTests(unittest.TestCase):
                     self.assertEqual(bands[0]["start"], product["edge_picks"] + 1)
                     self.assertEqual(bands[-1]["end"], product["edge_picks"] + product["body_picks"])
 
+    def test_full_band_lettering_marks_only_the_selected_worksheet_row(self):
+        text = "Together in the dunes of Liwa"
+        for product in PRODUCTS:
+            with self.subTest(product=product):
+                raw = {**starter(BASE_RULES, product), "inscription": text, "inscription_band": 1}
+                canonical = validate(raw, BASE_RULES)
+                self.assertEqual(canonical["inscription_band"], 1)
+                self.assertEqual(canonical["inscription"], text)
+                entries = worksheet(canonical)
+                self.assertEqual([band.get("lettering") for band in entries],
+                                 [None, text] + [None] * (len(entries) - 2))
+                self.assertEqual(sum(band["picks"] for band in entries), PRODUCTS[product]["body_picks"])
+
+    def test_empty_and_invalid_full_band_placements(self):
+        raw = starter(BASE_RULES)
+        self.assertNotIn("inscription_band", validate({**raw, "inscription_band": 0}, BASE_RULES))
+        for index in (-1, len(raw["bands"]), True, "1"):
+            with self.subTest(index=index), self.assertRaisesRegex(DesignError, "Choose an existing band"):
+                validate({**raw, "inscription": "Amna", "inscription_band": index}, BASE_RULES)
+        with self.assertRaisesRegex(DesignError, "Inscriptions are paused"):
+            validate({**raw, "inscription": "آمنة", "inscription_band": 0}, {**BASE_RULES, "allow_text": False})
+        with self.assertRaisesRegex(DesignError, "Shorten"):
+            validate({**raw, "inscription": "A" * 41, "inscription_band": 0}, BASE_RULES)
+
     def test_invalid_product_bands_palette_and_revision(self):
         raw = starter(BASE_RULES)
         variants = (

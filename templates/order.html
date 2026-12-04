@@ -4,68 +4,89 @@
 <form class="{{ class }}" method="post" action="{{ url_for('command',order_id=row.id,action=action) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
 {% endmacro %}
 {% macro submit(label, class='button primary') %}<button class="{{ class }}">{{ label }}</button>{% endmacro %}
+{% macro maker_terms() %}
+<dl class="offer-terms">
+  <div class="offer-payout">
+    <dt>{{ tr('Demo maker compensation','مستحق الحرفية التجريبي') }}</dt>
+    <dd>{{ aed(offer.payout) }}</dd>
+  </div>
+  <div>
+    <dt>{{ tr('Estimated work','العمل التقديري') }}</dt>
+    <dd><bdi>{{ offer.hours }}</bdi> {{ tr('hour','ساعة') if offer.hours == 1 else tr('hours','ساعات') }}</dd>
+  </div>
+  {% if offer.state == 'open' %}
+  <div>
+    <dt>{{ tr('Respond by','الرد قبل') }}</dt>
+    <dd><bdi dir="ltr">{{ date(offer.expires) }}</bdi></dd>
+  </div>
+  {% endif %}
+</dl>
+<p class="role-disclosure">{{ tr('Work and compensation are simulated.', 'العمل والمقابل تجريبيان.') }}</p>
+{% endmacro %}
 {% block title %}{{ tr('Commission','طلب') }} {{ row.id[:8]|upper }} · Sadu Studio{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static',filename='atelier-ops.css') }}">
-{% if role == 'buyer' %}<link rel="stylesheet" href="{{ url_for('static',filename='atelier-customer.css') }}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='order.css') }}">
 <script id="order-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
 <script src="{{ url_for('static',filename='weave.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-<div class="commission-page commission-page-{{ role }}{% if role == 'buyer' %} buyer-commission{% endif %}">
-  <header class="detail-hero commission-mast{% if role == 'buyer' %} buyer-commission__mast{% endif %}">
-    <a class="back-link no-print" href="{{ url_for({'buyer':'orders','maker':'seller','operator':'operator'}[role]) }}">← {{ tr('Back to commissions','العودة إلى الطلبات') }}</a>
+{% set maker_offer = role == 'maker' and row.state == 'offer_open' %}
+{% set back_url = url_for({'buyer':'orders','maker':'seller','operator':'operator'}[role]) %}
+{% set back_label = {'buyer': tr('My commissions','طلباتي'), 'maker': tr('Weaver desk','مكتب الحرفية'), 'operator': tr('Operations','العمليات')}[role] %}
+<div class="commission-page">
+  <header class="commission-mast">
+    <nav class="commission-breadcrumb" aria-label="{{ tr('Breadcrumb','مسار التنقل') }}">
+      <a href="{{ back_url }}">{{ icon('arrow', 15) }}{{ back_label }}</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ tr('Commission','الطلب') }} <bdi>{{ row.id[:8]|upper }}</bdi></span>
+    </nav>
     <div class="commission-heading">
-      <div>
-        <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('COMMISSION','الطلب') }} <bdi>{{ row.id[:8]|upper }}</bdi></p>
-        <h1>{{ tr(product.name,product.ar) }}</h1>
-      </div>
-      <div class="commission-status{% if role == 'buyer' %} buyer-commission__status{% endif %}">
-        <span class="pill {{ row.state }}">{{ commission_state(row.state, role == 'buyer') }}</span>
-        <span class="revision">{{ tr('Design revision','إصدار التصميم') }} <bdi>r{{ row.revision }}</bdi></span>
-      </div>
+      <h1>{{ tr(product.name, product.ar) }}</h1>
+      <span class="pill {{ row.state }}">{{ commission_state(row.state, role == 'buyer') }}</span>
     </div>
   </header>
 
-  <div class="commission-layout desk-grid">
-    <div class="commission-design-column">
-      <section class="commission-preview buyer-commission__design">
-        <div class="commission-section-head"><div><p class="section-kicker">{{ tr('LOCKED REVISION','إصدار التصميم المعتمد') }}</p><h2>{{ tr('Design preview','معاينة التصميم') }}</h2></div><span class="commission-dimensions"><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></span></div>
-        <div id="order-preview" class="order-preview" data-weave="order-weave" data-label="{{ tr('Saved textile design','التصميم المحفوظ') }}"></div>
-        {% if recipe.inscription %}<p class="preview-note"><strong>{{ tr('Personalization','التخصيص') }}</strong> · <bdi>{{ recipe.inscription }}</bdi></p>{% endif %}
-      </section>
-      {% if record %}
-      <section class="commission-provenance">
-        <img src="{{ url_for('qr',token=record.token) }}" alt="{{ tr('QR code for verification','رمز التحقق') }}" width="82" height="82">
-        <div><p class="section-kicker">{{ tr('PROVENANCE RECORD · DEMO','سجل المصدر · تجريبي') }}</p><h2>{{ tr('Product record','سجل القطعة') }}</h2>
-          <p class="rail-note">{{ tr('Revoked','ملغى') if record.revoked else tr('Scan to view its public product record.','امسح لعرض سجل القطعة العام.') }}</p>
-          <a class="text-link" href="{{ url_for('verify',token=record.token) }}">{{ tr('View public record','عرض السجل العام') }}{{ icon('arrow',16) }}</a>
-          {% if role == 'operator' and not record.revoked %}{{ open_form('revoke') }}{{ submit(tr('Revoke record','إلغاء السجل'),'plain-btn') }}</form>{% endif %}
+  <div class="commission-layout">
+    <section class="commission-card commission-preview" aria-labelledby="commission-design">
+      <header class="commission-preview-header">
+        <h2 id="commission-design">{{ tr('Design preview','معاينة التصميم') }}</h2>
+        <span class="commission-revision">{{ tr('Revision','إصدار') }} <bdi>r{{ row.revision }}</bdi></span>
+      </header>
+      <div id="order-preview" class="order-preview commission-art" data-weave="order-weave" data-weave-fit
+        data-label="{{ tr('Saved textile design','التصميم المحفوظ') }}"
+        data-weave-error="{{ tr('Preview unavailable.','المعاينة غير متاحة.') }}">
+        <p class="commission-preview-status" role="status">{{ tr('Loading the textile preview…','جارٍ تحميل معاينة القطعة…') }}</p>
+      </div>
+      <dl class="commission-preview-meta">
+        <div><dt>{{ tr('Dimensions','الأبعاد') }}</dt><dd><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
+        {% if recipe.inscription %}
+        <div><dt>{{ tr('Woven lettering','الكتابة المنسوجة') }}</dt><dd><bdi>{{ recipe.inscription }}</bdi>{% if recipe.inscription_band is defined %} · {{ tr('Full band','شريط كامل') }} <bdi>{{ recipe.inscription_band + 1 }}</bdi>{% endif %}</dd></div>
+        {% endif %}
+      </dl>
+    </section>
+
+    <aside class="commission-rail" aria-label="{{ tr('Commission details','تفاصيل الطلب') }}">
+      {% if maker_offer %}
+      <section class="commission-card commission-offer" aria-labelledby="commission-offer">
+        <h2 id="commission-offer">{{ tr('Review this offer','راجعي هذا العرض') }}</h2>
+        {{ maker_terms() }}
+        <div class="offer-actions">
+          {{ open_form('accept') }}<input type="hidden" name="offer" value="{{ offer.id }}">{{ submit(tr('Accept offer','اقبلي العرض')) }}</form>
+          {{ open_form('decline') }}<input type="hidden" name="offer" value="{{ offer.id }}">{{ submit(tr('Decline offer','ارفُضي العرض'),'button outlined') }}</form>
+          <details class="change-form">
+            <summary>{{ tr('Ask for a design revision','اطلبي تعديل التصميم') }}{{ icon('chevron', 17) }}</summary>
+            {{ open_form('maker_changes') }}<input type="hidden" name="offer" value="{{ offer.id }}">
+              <label class="field-label">{{ tr('Note for the customer','ملاحظة للعميل') }}<textarea name="note" required maxlength="300"></textarea></label>
+              {{ submit(tr('Request a revision','اطلبي التعديل'),'button outlined') }}
+            </form>
+          </details>
         </div>
       </section>
-      {% endif %}
-      <section class="commission-journey{% if role == 'buyer' %} buyer-commission__journey{% endif %}">
-        <div class="commission-section-head"><div><p class="section-kicker">{{ tr('RECORDED UPDATES','التحديثات المسجلة') }}</p><h2>{{ tr('Commission timeline','سير الطلب') }}</h2></div></div>
-        <ol class="timeline">
-          {% for event in events %}
-          <li><strong>{{ commission_state(event.state, role == 'buyer') }}</strong><time><bdi dir="ltr">{{ date(event.at) }}</bdi></time>
-            {% if event.note and role != 'buyer' and (event.actor != 'allocation' or role == 'operator') %}<p>{{ event.note }}</p>{% endif %}
-          </li>
-          {% endfor %}
-        </ol>
-      </section>
-    </div>
-
-    <aside class="commission-rail">
-      <section class="commission-quote{% if role == 'buyer' %} buyer-commission__quote{% endif %}">
-        <div class="commission-section-head"><div><p class="section-kicker">{{ tr('ESTIMATE & FULFILMENT','التقدير والتسليم') if role != 'maker' else tr('OFFER TERMS','تفاصيل العرض') }}</p><h2>{{ tr('Work terms','تفاصيل العمل') if role == 'maker' else tr('Quote and fulfilment','عرض السعر والتسليم') }}</h2></div></div>
+      {% else %}
+      <section class="commission-card commission-quote" aria-labelledby="commission-terms">
+        <h2 id="commission-terms">{{ tr('Work terms','تفاصيل العمل') if role == 'maker' else tr('Quote and fulfilment','عرض السعر والتسليم') }}</h2>
         {% if role == 'maker' %}
-        <dl class="breakdown maker-offer-facts">
-          <div><dt>{{ tr('Estimated work','العمل التقديري') }}</dt><dd><bdi dir="ltr">{{ offer.hours }} h</bdi></dd></div>
-          <div><dt>{{ tr('Demo maker compensation','مستحق الحرفية التجريبي') }}</dt><dd>{{ aed(offer.payout) }}</dd></div>
-          {% if offer.state == 'open' %}<div><dt>{{ tr('Respond by','الرد قبل') }}</dt><dd><bdi dir="ltr">{{ date(offer.expires) }}</bdi></dd></div>{% endif %}
-        </dl>
-        <p class="role-disclosure">{{ tr('Simulated work and compensation. No funds are transferred.', 'العمل والمقابل تجريبيان. لا يتم تحويل أموال.') }}</p>
+        {{ maker_terms() }}
         {% else %}
         {% set issued = quote and row.state in ['quote_issued','ready','weaving','quality','dispatch_ready','dispatched','delivered'] %}
         <dl class="breakdown">
@@ -91,8 +112,8 @@
         {% endif %}
       </section>
 
-      <section class="commission-next actions{% if role == 'buyer' %} buyer-commission__next{% endif %}">
-        <div class="commission-section-head"><div><p class="section-kicker">{{ tr('NEXT DECISION','الإجراء التالي') }}</p><h2>{{ tr('Next step','الخطوة التالية') }}</h2></div></div>
+      <section class="commission-card commission-next" aria-labelledby="commission-next">
+        <h2 id="commission-next">{{ tr('Next step','الخطوة التالية') }}</h2>
         {% if role == 'buyer' %}
           {% if row.state == 'quote_issued' %}
             <p>{{ tr('Review the exact revision, quote and fulfilment route before approving.', 'راجِع إصدار التصميم والعرض وطريقة الاستلام قبل الموافقة.') }}</p>
@@ -109,17 +130,7 @@
             {{ open_form('cancel') }}{{ submit(tr('Cancel request','ألغِ الطلب'),'button outlined') }}</form>
           {% endif %}
         {% elif role == 'maker' %}
-          {% if row.state == 'offer_open' %}
-            <p>{{ tr('Confirm the design and estimated hours before taking this work.', 'راجعي التصميم والساعات التقديرية قبل قبول العمل.') }}</p>
-            {{ open_form('accept') }}<input type="hidden" name="offer" value="{{ offer.id }}">{{ submit(tr('Accept offer','اقبلي العرض')) }}</form>
-            {{ open_form('decline') }}<input type="hidden" name="offer" value="{{ offer.id }}">{{ submit(tr('Decline offer','ارفُضي العرض'),'button outlined') }}</form>
-            <details class="change-form"><summary>{{ tr('Ask the customer to revise the design','اطلبي من العميل تعديل التصميم') }}{{ icon('chevron',17) }}</summary>
-              {{ open_form('maker_changes') }}<input type="hidden" name="offer" value="{{ offer.id }}">
-                <label class="field-label">{{ tr('Note for the customer','ملاحظة للعميل') }}<textarea name="note" required maxlength="300"></textarea></label>
-                {{ submit(tr('Request a revision','اطلبي التعديل'),'button outlined') }}
-              </form>
-            </details>
-          {% elif row.state == 'ready' %}
+          {% if row.state == 'ready' %}
             <p>{{ tr('The customer approved the exact quote. Begin when your loom is ready.', 'وافق العميل على العرض المحدد. ابدئي عندما يكون النول جاهزاً.') }}</p>
             {{ open_form('start') }}{{ submit(tr('Start weaving','ابدئي النسج')) }}</form>
           {% elif row.state == 'weaving' %}
@@ -157,7 +168,30 @@
           {% if row.accepted_quote %}<a class="button outlined" href="{{ url_for('work_order',order_id=row.id) }}">{{ tr('Open production worksheet','افتح ورقة الإنتاج') }}{{ icon('arrow',16) }}</a>{% endif %}
         {% endif %}
       </section>
+      {% endif %}
     </aside>
+    <div class="commission-history">
+      {% if record %}
+      <section class="commission-card commission-provenance">
+        <img src="{{ url_for('qr',token=record.token) }}" alt="{{ tr('QR code for verification','رمز التحقق') }}" width="82" height="82">
+        <div><h2>{{ tr('Product record','سجل القطعة') }}</h2>
+          <p class="commission-muted">{{ tr('Revoked','ملغى') if record.revoked else tr('Scan to view its public product record.','امسح لعرض سجل القطعة العام.') }}</p>
+          <a class="text-link" href="{{ url_for('verify',token=record.token) }}">{{ tr('View public record','عرض السجل العام') }}{{ icon('arrow',16) }}</a>
+          {% if role == 'operator' and not record.revoked %}{{ open_form('revoke') }}{{ submit(tr('Revoke record','إلغاء السجل'),'plain-btn') }}</form>{% endif %}
+        </div>
+      </section>
+      {% endif %}
+      <section class="commission-card commission-journey" aria-labelledby="commission-timeline">
+        <h2 id="commission-timeline">{{ tr('Commission timeline','سير الطلب') }}</h2>
+        <ol class="commission-timeline">
+          {% for event in events %}
+          <li><div class="commission-event"><strong>{{ commission_state(event.state, role == 'buyer') }}</strong><time><bdi dir="ltr">{{ date(event.at) }}</bdi></time></div>
+            {% if event.note and role != 'buyer' and (event.actor != 'allocation' or role == 'operator') %}<p>{{ event.note }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+    </div>
   </div>
 </div>
 {% endblock %}

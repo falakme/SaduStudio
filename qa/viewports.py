@@ -5,6 +5,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from auth import register
+
 
 SIZES = [(320, 720), (390, 844), (430, 900), (768, 1024),
          (1440, 900), (1920, 1080), (844, 390)]
@@ -17,6 +19,93 @@ def check_workbench(page, evidence, name):
         assert page.evaluate("document.documentElement.scrollWidth") <= width, (name, width)
     page.set_viewport_size({"width": 390, "height": 844})
     page.screenshot(path=evidence / f"{name}-390.png", full_page=True)
+
+
+def check_editor_flow(browser, base_url, evidence):
+    page = browser.new_page(viewport={"width": 1440, "height": 950}, reduced_motion="reduce")
+    page.goto(base_url + "/studio?product=scarf")
+    initial = page.locator("#weave canvas")
+    expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
+    starting_preview = initial.evaluate("canvas => canvas.toDataURL()")
+    page.get_by_role("button", name="Indigo", exact=True).click()
+    expect(page.get_by_role("button", name="Indigo", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
+    assert initial.evaluate("canvas => canvas.toDataURL()") != starting_preview
+
+    page.locator("#edit-yarn-1").click()
+    page.get_by_role("button", name="Madder red", exact=True).click()
+    expect(page.locator("#active-yarn")).to_contain_text("Madder red")
+    expect(page.locator("#yarn-choice-madder")).to_have_attribute("aria-pressed", "true")
+    page.screenshot(path=evidence / "editor-materials.png")
+
+    page.get_by_role("button", name="Continue to pattern").click()
+    expect(page.get_by_role("heading", name="Choose a pattern")).to_be_focused()
+    page.get_by_role("button", name="Stepped rhythm").click()
+    expect(page.get_by_role("button", name="Stepped rhythm")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#pattern-presets canvas")).to_have_count(3)
+    page.get_by_text("Customize the bands", exact=True).click()
+    expect(page.locator("#band-selectors canvas")).to_have_count(3)
+    expect(page.get_by_role("group", name="Shape", exact=True).locator("canvas")).to_have_count(4)
+    expect(page.locator("#repeat")).not_to_be_visible()
+    page.get_by_role("group", name="Shape", exact=True).get_by_role("button", name="Zigzag").click()
+    expect(page.locator("#band-shape-chevron")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("group", name="Color", exact=True).get_by_role("button", name="Date black").click()
+    expect(page.locator("#band-color-name")).to_have_text("Date black")
+    expect(page.get_by_role("button", name="Stepped rhythm")).to_have_attribute("aria-pressed", "false")
+    page.screenshot(path=evidence / "editor-bands.png")
+    page.get_by_text("More options", exact=True).click()
+    page.get_by_role("button", name="Increase repeats").click()
+    expect(page.locator("#repeat")).to_have_text("3")
+    page.get_by_role("button", name="Duplicate band").click()
+    expect(page.locator("#select-band-1")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Move earlier").click()
+    expect(page.locator("#select-band-0")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Remove band").click()
+    expect(page.locator("#band-selectors canvas")).to_have_count(3)
+
+    page.get_by_role("button", name="Continue to lettering").click()
+    page.locator("#inscription").fill("Amna")
+    page.get_by_role("button", name="Back", exact=True).click()
+    expect(page.locator("#repeat")).to_have_text("3")
+    lettering = page.get_by_role("tab", name="Lettering")
+    page.get_by_role("tab", name="Pattern").focus()
+    page.keyboard.press("ArrowRight")
+    expect(lettering).to_be_focused()
+    expect(lettering).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#inscription")).to_have_value("Amna")
+    page.get_by_role("button", name="Review design").click()
+    expect(page.locator("#request-dialog")).to_be_visible()
+    expect(page.locator("#request-personalization")).to_have_text("Amna")
+    page.close()
+
+
+def check_fabric_zoom(browser, base_url, evidence):
+    page = browser.new_page(viewport={"width": 1440, "height": 900},
+                            device_scale_factor=2, reduced_motion="reduce")
+    page.goto(base_url + "/studio?product=scarf")
+    preview = page.locator("#weave")
+    detail = page.get_by_role("button", name="Fabric detail")
+    detail.click()
+    expect(preview).to_have_attribute("aria-busy", "false")
+    original_width = preview.locator("canvas").evaluate("(canvas) => canvas.width")
+    zoom_in = page.get_by_role("button", name="Zoom in")
+    for _ in range(3):
+        zoom_in.click()
+    expect(page.locator("#zoom-level")).to_have_text("160%")
+    expect(preview).to_have_attribute("aria-busy", "false")
+    assert preview.locator("canvas").evaluate("""
+        (canvas, originalWidth) => {
+            const bounds = canvas.getBoundingClientRect();
+            const fit = Math.min(bounds.width / canvas.width, bounds.height / canvas.height);
+            return canvas.width > originalWidth && fit * devicePixelRatio <= 1.01;
+        }
+    """, original_width), "Zoomed fabric should render at the display's pixel density"
+    page.locator(".preview-surface").screenshot(path=evidence / "scarf-detail-160.png")
+    page.get_by_role("button", name="Fit product to view").click()
+    expect(page.locator("#zoom-level")).to_have_text("100%")
+    expect(preview).to_have_attribute("aria-busy", "false")
+    assert preview.locator("canvas").evaluate("(canvas) => canvas.width") == original_width
+    page.close()
 
 
 def check_preview_retry(browser, base_url, evidence):
@@ -55,9 +144,16 @@ def run(base_url, evidence):
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         page.goto(base_url, wait_until="networkidle")
-        expect(page.locator("a[href='/studio'].primary")).to_be_visible()
-        page.screenshot(path=evidence / "home-en.png", full_page=True)
-        page.goto(base_url + "/studio", wait_until="networkidle")
+        expect(page.get_by_role("heading", name="Beyond the dunes")).to_be_visible()
+        page.get_by_role("button", name="Skip intro").click()
+        make = page.get_by_role("link", name="Make your own")
+        expect(make).to_be_visible()
+        page.screenshot(path=evidence / "home-en.png", full_page=True, animations="disabled")
+        page.get_by_role("link", name="Learn about Al Sadu").click()
+        expect(page.get_by_role("region", name="About Al Sadu")).to_be_focused()
+        make.click()
+        page.wait_for_url("**/studio")
+        register(page, base_url, "/studio")
 
         for locale in ("en", "ar"):
             if locale == "ar":
@@ -103,7 +199,7 @@ def run(base_url, evidence):
         editor = page.locator("#mobile-editor-open")
         editor.click()
         expect(editor).to_have_attribute("aria-expanded", "true")
-        page.locator("details").filter(has=page.locator("#inscription")).locator("summary").click()
+        page.get_by_role("tab", name="الكتابة").click()
         page.locator("#inscription").fill("آمنة Ali")
         page.locator("#mobile-editor-close").click()
         expect(editor).to_have_attribute("aria-expanded", "false")
@@ -130,9 +226,11 @@ def run(base_url, evidence):
         page.wait_for_url("**/maker")
         check_workbench(page, evidence, "maker-ar")
         assert not errors, errors
+        check_editor_flow(browser, base_url, evidence)
         check_preview_retry(browser, base_url, evidence)
+        check_fabric_zoom(browser, base_url, evidence)
 
-    print("Four products rendered in English and Arabic at desktop. Both locales passed seven viewport checks. Arabic mobile commission submitted and preview retry recovered.")
+    print("Four products rendered in English and Arabic at desktop. Both locales passed seven viewport checks. The guided editor, Arabic mobile commission, preview retry and high-density zoom passed.")
 
 
 if __name__ == "__main__":

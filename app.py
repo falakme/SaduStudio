@@ -6,17 +6,19 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from time import time_ns
 from urllib.parse import urlsplit
 
 import qrcode
 from qrcode.image.svg import SvgPathImage
-from flask import (Flask, abort, flash, jsonify, redirect, render_template,
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
 from werkzeug.exceptions import HTTPException
+from werkzeug.security import check_password_hash, generate_password_hash
 
 import store as s
 from design import (COLORS, DEFAULT_PRODUCT, MOTIFS, POLICY, PRODUCTS, ROUTES,
-                    DesignError, encode, product_for, starter, studio_products,
+                    DesignError, draft_recipe, encode, product_for, starter, studio_products,
                     validate, worksheet)
 
 app = Flask(__name__)
@@ -28,7 +30,7 @@ if public_origin:
             or parsed_origin.query or parsed_origin.fragment):
         raise RuntimeError("SADU_PUBLIC_ORIGIN must be a bare HTTPS origin, such as https://studio.example")
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                  SESSION_COOKIE_SECURE=bool(public_origin),
+                  SESSION_COOKIE_SECURE=bool(public_origin), SESSION_REFRESH_EACH_REQUEST=False,
                   MAX_CONTENT_LENGTH=32 * 1024)
 data_dir = Path(os.environ.get("SADU_DATA_DIR", Path(__file__).parent / "data"))
 data_dir.mkdir(parents=True, exist_ok=True)
@@ -86,7 +88,8 @@ def template_context():
     return {"tr": tr, "lang": session.get("locale", "en"), "role": session.get("role", "buyer"),
             "csrf": session.get("csrf"), "state_name": state_name, "aed": aed,
             "date": date, "products": PRODUCTS, "colors": COLORS, "motifs": MOTIFS,
-            "routes": ROUTES, "policy": POLICY}
+            "routes": ROUTES, "policy": POLICY, "account": g.get("account"),
+            "sign_in_url": url_for("sign_in", next=request.full_path.rstrip("?"))}
 
 
 def require(*roles):
@@ -94,16 +97,60 @@ def require(*roles):
         abort(403)
 
 
+ACCOUNT_ENDPOINTS = {
+    "account_page", "sign_out", "change_view", "save", "request_quote", "orders", "seller",
+    "capacity", "operator", "update_rules", "order", "command", "work_order",
+}
+
+
+def local_destination(destination, fallback="/"):
+    if destination and destination.startswith("/") and not destination.startswith("//") and "\\" not in destination:
+        if not any(ord(character) < 32 for character in destination):
+            return destination
+    return fallback
+
+
+def start_account_session(account, destination):
+    session.clear()
+    session.update(account=account["id"], buyer=account["id"], csrf=secrets.token_urlsafe(24),
+                   locale=account["locale"], role="buyer")
+    session.permanent = True
+    if urlsplit(destination).path == url_for("seller"):
+        session.update(role="maker", maker="b")
+    elif urlsplit(destination).path == url_for("operator"):
+        session["role"] = "operator"
+
+
 @app.before_request
 def session_and_expiry():
     if request.endpoint in {"static", "health", "verify", "qr"}:
         return
-    session.setdefault("buyer", s.uid())
+    account_id = session.get("account")
+    g.account = db().execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone() if account_id else None
+    if g.account:
+        if session.get("buyer") != g.account["id"]:
+            session["buyer"] = g.account["id"]
+        if session.get("locale") != g.account["locale"]:
+            session["locale"] = g.account["locale"]
+    else:
+        if account_id or session.get("buyer") and db().execute(
+                "SELECT 1 FROM accounts WHERE id = ?", (session["buyer"],)).fetchone():
+            session.clear()
+        session.setdefault("buyer", s.uid())
+        if session.get("role") not in {None, "buyer"}:
+            session.pop("role", None)
     session.setdefault("csrf", secrets.token_urlsafe(24))
     if request.method == "POST":
         token = request.headers.get("X-CSRF-Token") or request.form.get("csrf", "")
         if not hmac.compare_digest(token.encode(), session["csrf"].encode()):
             abort(403)
+    needs_account = request.endpoint in ACCOUNT_ENDPOINTS or (
+        request.endpoint == "studio" and (request.args.get("design") or request.args.get("order")))
+    if needs_account and not g.account:
+        if request.path.startswith("/api/"):
+            abort(401, "Sign in to save designs and manage commissions.")
+        destination = request.full_path.rstrip("?") if request.method == "GET" else url_for("account_page")
+        return redirect(url_for("sign_in", next=destination))
     with s.write(db()):
         s.ensure_workspace(db(), session["buyer"])
     if request.endpoint in {"orders", "seller", "operator", "order", "command", "work_order"}:
@@ -153,6 +200,81 @@ def health():
     return {"status": "ok", "release": os.environ.get("SADU_RELEASE", "unknown")}
 
 
+@app.route("/sign-in", methods=["GET", "POST"])
+def sign_in():
+    destination = local_destination(request.values.get("next"), url_for("account_page"))
+    if g.account:
+        return redirect(url_for("account_page"))
+    if request.method == "GET":
+        return render_template("auth.html", page="auth", destination=destination, email="")
+
+    email = request.form.get("email", "").strip().casefold()
+    password = request.form.get("password", "")
+    connection = db()
+    account = connection.execute("SELECT * FROM accounts WHERE email = ?", (email,)).fetchone()
+    error = tr("That email and password do not match.", "البريد الإلكتروني وكلمة المرور غير متطابقين.")
+    if account is None:
+        if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            error = tr("Enter a valid email address.", "أدخل عنوان بريد إلكتروني صالحاً.")
+        elif not 8 <= len(password) <= 128:
+            error = tr("Use a password between 8 and 128 characters.", "استخدم كلمة مرور من ٨ إلى ١٢٨ حرفاً.")
+        else:
+            password_hash = generate_password_hash(password)
+            locale = session.get("locale", "en")
+            with s.write(connection):
+                # Keep the existing designs and commissions linked to the guest workspace.
+                account_id = session["buyer"]
+                if connection.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone():
+                    account_id = s.uid()
+                created = connection.execute("""INSERT INTO accounts (id, email, password_hash, locale, created)
+                    VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING""",
+                    (account_id, email, password_hash, locale, s.now())).rowcount == 1
+            if created:
+                start_account_session({"id": account_id, "locale": locale}, destination)
+                session["claim_browser_drafts"] = True
+                return redirect(destination)
+            # Another request created this email while the password was being hashed.
+            account = connection.execute("SELECT * FROM accounts WHERE email = ?", (email,)).fetchone()
+
+    if account is not None and 0 < len(password) <= 128 and check_password_hash(account["password_hash"], password):
+        with s.write(connection):
+            # Bring over guest drafts without overwriting account drafts.
+            connection.execute("""INSERT OR IGNORE INTO design_drafts
+                (workspace, scope, product, base_version, recipe, updated)
+                SELECT ?, scope, product, base_version, recipe, updated FROM design_drafts
+                WHERE workspace = ? AND scope = product""", (account["id"], session["buyer"]))
+        start_account_session(account, destination)
+        return redirect(destination)
+    return render_template("auth.html", page="auth", destination=destination, email=email, error=error), 400
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    return redirect(url_for("sign_in", next=request.args.get("next")), code=307 if request.method == "POST" else 302)
+
+
+@app.post("/sign-out")
+def sign_out():
+    locale = session.get("locale", "en")
+    session.clear()
+    session["locale"] = locale
+    return redirect(url_for("sign_in"))
+
+
+@app.get("/account")
+def account_page():
+    workspace = session["buyer"]
+    drafts = db().execute("""SELECT product FROM design_drafts
+        WHERE workspace = ? AND scope = product ORDER BY updated DESC""", (workspace,)).fetchall()
+    saved = db().execute("""SELECT designs.id, revisions.version, revisions.recipe FROM designs
+        JOIN revisions ON designs.id = revisions.design
+        WHERE designs.buyer = ? AND revisions.version = (
+            SELECT MAX(version) FROM revisions WHERE design = designs.id
+        ) ORDER BY designs.rowid DESC""", (workspace,)).fetchall()
+    saved = [{**row, "product": product_for(json.loads(row["recipe"]))} for row in saved]
+    return render_template("account.html", page="account", drafts=drafts, saved=saved)
+
+
 @app.post("/view/<view>")
 def change_view(view):
     if view not in {"buyer", "maker", "operator"}:
@@ -169,8 +291,10 @@ def change_view(view):
 @app.post("/language")
 def language():
     session["locale"] = "ar" if session.get("locale") != "ar" else "en"
-    back = request.form.get("back", "/")
-    return redirect(back if back.startswith("/") and not back.startswith("//") and "\\" not in back else "/")
+    if g.account:
+        with s.write(db()):
+            db().execute("UPDATE accounts SET locale = ? WHERE id = ?", (session["locale"], g.account["id"]))
+    return redirect(local_destination(request.form.get("back")))
 
 
 def scoped_order(order_id):
@@ -196,11 +320,26 @@ def design_view(row, order_id=None, exact=False, route="pickup", product_key=DEF
     recipe.setdefault("product", DEFAULT_PRODUCT)
     recipe["locale"] = session.get("locale", "en")
     owned = row if not copy else None
+    workspace = session["buyer"]
+    if owned:
+        db_drafts = db().execute("""SELECT recipe FROM design_drafts
+            WHERE workspace = ? AND scope = ? AND base_version = ?""",
+            (workspace, draft_scope(recipe["product"], owned["id"], order_id), owned["version"])).fetchone()
+        drafts = {recipe["product"]: json.loads(db_drafts["recipe"])} if db_drafts and not exact else {}
+    elif not copy:
+        rows = db().execute("""SELECT product, recipe FROM design_drafts
+            WHERE workspace = ? AND scope = product ORDER BY updated DESC, rowid DESC""", (workspace,))
+        drafts = {draft["product"]: json.loads(draft["recipe"]) for draft in rows}
+    else:
+        drafts = {}
     return render_template("studio.html", page="studio", product=product_for(recipe), boot={
         "recipe": recipe, "starters": {key: starter(rules, key) for key in PRODUCTS}, "rules": rules, "colors": COLORS,
         "motifs": MOTIFS, "products": studio_products(), "design": owned["id"] if owned else None,
         "version": owned["version"] if owned else None, "resume": owned["resume"] if owned else None,
-        "order": order_id, "loaded": bool(row), "exact": exact, "route": route,
+        "order": order_id, "loaded": bool(row), "exact": exact, "route": route, "drafts": drafts,
+        "authenticated": bool(g.account), "explicitProduct": "product" in request.args,
+        "draftProduct": next(iter(drafts), None), "claimBrowserDrafts": session.get("claim_browser_drafts", False),
+        "accountRequired": url_for("sign_in"), "draftUrl": url_for("save_draft"),
         "locale": recipe["locale"], "csrf": session["csrf"], "studioUrl": url_for("studio"),
     })
 
@@ -246,7 +385,7 @@ def resume(token):
     if not row:
         abort(404)
     session["role"] = "buyer"
-    if source["buyer"] == session["buyer"]:
+    if g.account and source["buyer"] == session["buyer"]:
         return design_view(row, exact=True)
     # Opening a share link loads the saved revision into an independent draft.
     return design_view(row, exact=True, copy=True)
@@ -257,6 +396,63 @@ def catalogue():
     public_products = studio_products()
     return {"product": public_products[DEFAULT_PRODUCT], "products": public_products,
             "motifs": MOTIFS, "colors": COLORS, "rules": s.workspace_rules_for(db(), session["buyer"])}
+
+
+def draft_scope(product, design=None, order=None):
+    if order:
+        return f"order:{order}"
+    return f"design:{design}" if design else product
+
+
+@app.post("/api/drafts")
+def save_draft():
+    require("buyer")
+    payload = body()
+    recipe = draft_recipe(payload.get("recipe"))
+    design, order, version = (payload.get(key) for key in ("design", "order", "version"))
+    if ((design is not None and (not isinstance(design, str) or not re.fullmatch(r"[0-9a-f]{32}", design)))
+            or (order is not None and (not isinstance(order, str) or not re.fullmatch(r"[0-9a-f]{32}", order)))):
+        abort(400)
+    workspace = session["buyer"]
+    with s.write(db()):
+        if design or order:
+            if not g.account:
+                abort(401)
+            if order:
+                commission = scoped_order(order)
+                if commission["design"] != design or commission["state"] != "changes":
+                    abort(409, "The commission is not awaiting this revision.")
+            current = s.revision(db(), design)
+            if not current or current["buyer"] != workspace:
+                abort(404)
+            if type(version) is not int or current["version"] != version:
+                abort(409, "A newer design revision exists. Reopen the saved design to continue.")
+        else:
+            version = None
+        scope = draft_scope(recipe["product"], design, order)
+        now_ms = time_ns() // 1_000_000
+        edited_at = payload.get("edited_at")
+        if type(edited_at) is not int or abs(edited_at - now_ms) > 300_000:
+            edited_at = now_ms
+        saved = db().execute("""INSERT INTO design_drafts VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(workspace, scope) DO UPDATE SET product = excluded.product,
+                base_version = excluded.base_version, recipe = excluded.recipe, updated = excluded.updated
+            WHERE excluded.updated >= design_drafts.updated""",
+                             (workspace, scope, recipe["product"], version, encode(recipe), edited_at))
+        if not saved.rowcount:
+            abort(409, "A more recent draft is already saved.")
+    return "", 204
+
+
+def clear_matching_draft(payload, recipe):
+    scope = draft_scope(recipe["product"], payload.get("design"), payload.get("order"))
+    try:
+        draft = draft_recipe(payload["recipe"])
+    except DesignError:
+        return
+    db().execute("""DELETE FROM design_drafts WHERE workspace = ? AND scope = ?
+        AND base_version IS ? AND recipe = ?""",
+                 (session["buyer"], scope, payload.get("version"), encode(draft)))
 
 
 def save_design(payload):
@@ -270,6 +466,7 @@ def save_design(payload):
         if not row or row["buyer"] != session["buyer"]:
             abort(404)
         if row["recipe"] == raw:
+            clear_matching_draft(payload, recipe)
             return row
         if payload.get("version") != row["version"]:
             abort(409, "A newer design revision exists. Reopen the saved design to continue.")
@@ -280,6 +477,7 @@ def save_design(payload):
         db().execute("INSERT INTO designs VALUES (?, ?, ?)",
                      (design_id, session["buyer"], secrets.token_urlsafe(24)))
     db().execute("INSERT INTO revisions VALUES (?, ?, ?)", (design_id, version, raw))
+    clear_matching_draft(payload, recipe)
     return s.revision(db(), design_id)
 
 
@@ -460,7 +658,7 @@ def order(order_id):
     offer = s.live_offer(db(), order_id)
     quote = s.latest_quote(db(), order_id)
     record = db().execute("SELECT * FROM records WHERE order_id = ?", (order_id,)).fetchone()
-    return render_template("order.html", row=row, events=events, offer=offer, quote=quote,
+    return render_template("order.html", page="commission", row=row, events=events, offer=offer, quote=quote,
                            record=record, recipe=recipe, product=product, item=product["item"],
                            delivery=s.draft_delivery(row))
 
@@ -648,6 +846,7 @@ def public_record(token):
     public = dict(record)
     recipe = json.loads(public["recipe"])
     recipe["inscription"] = ""
+    recipe.pop("inscription_band", None)
     public["recipe"] = encode(recipe)
     return public
 

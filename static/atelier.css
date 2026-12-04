@@ -93,3 +93,20 @@ dialog[open] { animation: atelier-dialog-in 180ms cubic-bezier(.2,.7,.25,1) both
 .atelier-error p { margin-block: 14px 24px; color: var(--muted); max-width: 58ch; }
 .atelier-error a { border-radius: 2px; }
 [dir=rtl] .atelier-error a svg { transform: scaleX(-1); }
+
+.top-account {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #b18c6b85;
+  border-radius: 7px;
+  color: var(--nav-ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.top-account:hover, .top-account[aria-current] { background: #5a4539; }
+@media (max-width: 560px) {
+  .top-tools-account:has(.top-account) .demo { display: none; }
+}

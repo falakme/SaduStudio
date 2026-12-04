@@ -9,6 +9,7 @@ DESIGN_ERRORS = {
     "Enter a short name, initials or date.": "أدخل اسماً أو أحرفاً أولى أو تاريخاً قصيراً.",
     "Inscriptions are paused in the current rules.": "التخصيص بالحروف متوقف وفق القواعد الحالية.",
     "Use Arabic or Latin letters, digits, spaces and simple date separators.": "استخدم الحروف العربية أو اللاتينية والأرقام والمسافات وفواصل التاريخ البسيطة فقط.",
+    "Choose an existing band for the lettering.": "اختر شريطاً موجوداً للكتابة.",
     "Shorten the inscription to fit the woven band.": "اختصر العبارة لتناسب الشريط المنسوج.",
     "Choose a fulfilment route.": "اختر طريقة الاستلام أو التوصيل.",
     "Enter a capacity between 0 and 160 hours.": "أدخل سعة بين 0 و160 ساعة.",
@@ -25,6 +26,8 @@ DESIGN_ERRORS = {
 }
 
 HTTP_ERRORS = {
+    "Sign in to save designs and manage commissions.": "سجّل الدخول لحفظ التصاميم وإدارة الطلبات.",
+    "A more recent draft is already saved.": "حُفظت مسودة أحدث بالفعل.",
     "This commission is not waiting for design changes.": "هذا الطلب لا ينتظر تعديلات على التصميم.",
     "A newer design revision exists. Reopen the saved design to continue.": "توجد نسخة أحدث من التصميم. أعد فتح التصميم المحفوظ للمتابعة.",
     "Use a valid commission submission key.": "استخدم مفتاحاً صالحاً لإرسال طلب التكليف.",

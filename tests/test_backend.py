@@ -12,7 +12,7 @@ os.environ["SADU_DATA_DIR"] = _data.name
 
 import app as web  # noqa: E402
 import store as s  # noqa: E402
-from design import starter  # noqa: E402
+from design import encode, starter  # noqa: E402
 
 
 class BackendTests(unittest.TestCase):
@@ -30,6 +30,82 @@ class BackendTests(unittest.TestCase):
         with client.session_transaction() as session:
             return session["csrf"]
 
+    def register(self, client=None, email=None):
+        client = client or self.client
+        email = email or f"{s.uid()}@example.test"
+        response = client.post("/sign-in", data={
+            "csrf": self.csrf(client), "email": email, "password": "woven-demo-pass",
+        })
+        self.assertEqual(response.status_code, 302)
+        return self.csrf(client)
+
+    def test_sign_in_restores_account_drafts_designs_and_orders(self):
+        email = f"{s.uid()}@example.test"
+        guest_token = self.csrf()
+        draft = {**starter(self.rules(), "pillow"), "bands": [], "inscription": "Still editing!"}
+        response = self.client.post("/api/drafts", json={"recipe": draft}, headers={"X-CSRF-Token": guest_token})
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.client.get("/orders").status_code, 302)
+        self.assertEqual(self.client.post("/api/designs", json={"recipe": draft},
+                                          headers={"X-CSRF-Token": guest_token}).status_code, 401)
+        token = self.register(email=email)
+        self.assertNotEqual(token, guest_token)
+        response = self.client.post("/api/quote-requests", json={"recipe": starter(self.rules()), "route": "pickup"},
+                                    headers={"X-CSRF-Token": token})
+        self.assertEqual(response.status_code, 200)
+        order_url = response.json["url"]
+
+        with web.app.app_context():
+            saved = web.db().execute("SELECT password_hash FROM accounts WHERE email = ?", (email,)).fetchone()
+            self.assertNotEqual(saved["password_hash"], "woven-demo-pass")
+
+        other = web.app.test_client()
+        self.assertEqual(other.get("/register?next=/orders").location, "/sign-in?next=/orders")
+        denied = other.post("/sign-in", data={
+            "csrf": self.csrf(other), "email": email, "password": "the-wrong-password",
+        })
+        self.assertEqual(denied.status_code, 400)
+        self.assertIn(b"That email and password do not match.", denied.data)
+        self.assertEqual(other.get("/account").status_code, 302)
+        signed_in = other.post("/sign-in", data={
+            "csrf": self.csrf(other), "email": email.upper(), "password": "woven-demo-pass", "next": "//example.test",
+        })
+        self.assertEqual(signed_in.location, "/account")
+        self.assertIn(b"Still editing!", other.get("/studio?product=pillow").data)
+        self.assertIn(b"Saved designs", other.get("/account").data)
+        self.assertEqual(other.get(order_url).status_code, 200)
+        other.post("/sign-out", data={"csrf": self.csrf(other)})
+        self.assertEqual(other.get(order_url).status_code, 302)
+        self.assertNotIn(b"Still editing!", other.get("/studio?product=pillow").data)
+
+    def test_registration_keeps_existing_commissions_in_the_browser_workspace(self):
+        self.csrf()
+        with self.client.session_transaction() as session:
+            workspace = session["buyer"]
+        design_id, order_id = s.uid(), s.uid()
+        with web.app.app_context():
+            with s.write(web.db()):
+                web.db().execute("INSERT INTO designs VALUES (?, ?, ?)", (design_id, workspace, s.uid()))
+                web.db().execute("INSERT INTO revisions VALUES (?, 1, ?)", (design_id, encode(starter(s.current_rules(web.db())))))
+                web.db().execute("""INSERT INTO orders (id, buyer, design, revision, route, state, created)
+                    VALUES (?, ?, ?, 1, 'pickup', 'review', ?)""", (order_id, workspace, design_id, s.now()))
+        self.register()
+        self.assertEqual(self.client.get(f"/orders/{order_id}").status_code, 200)
+
+    def test_draft_autosave_cannot_replace_a_new_design_revision(self):
+        token = self.register()
+        headers = {"X-CSRF-Token": token}
+        first = self.client.post("/api/designs", json={"recipe": starter(self.rules())}, headers=headers).json
+        edit = {**starter(self.rules()), "inscription": "Amna"}
+        payload = {"recipe": edit, "design": first["design"], "version": 1}
+        self.assertEqual(self.client.post("/api/drafts", json=payload, headers=headers).status_code, 204)
+        self.assertEqual(self.client.post("/api/designs", json=payload, headers=headers).json["version"], 2)
+        self.assertEqual(self.client.post("/api/drafts", json=payload, headers=headers).status_code, 409)
+        with web.app.app_context():
+            count = web.db().execute("SELECT COUNT(*) FROM design_drafts WHERE scope = ?",
+                                     (f"design:{first['design']}",)).fetchone()[0]
+        self.assertEqual(count, 0)
+
     def test_mutations_require_csrf(self):
         response = self.client.post("/api/designs", json={"recipe": {}})
         self.assertEqual(response.status_code, 403)
@@ -40,14 +116,14 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(response.json, {"status": "ok", "release": "rc-test"})
 
     def test_buyer_order_isolation(self):
-        token = self.csrf()
+        token = self.register()
         recipe = starter(self.rules())
         created = self.client.post("/api/quote-requests", json={"recipe": recipe, "route": "pickup"},
                                    headers={"X-CSRF-Token": token})
         self.assertEqual(created.status_code, 200)
         order_url = created.json["url"]
         other = web.app.test_client()
-        self.csrf(other)
+        self.register(other)
         response = other.get(order_url)
         self.assertEqual(response.status_code, 404)
         with other.session_transaction() as session:
@@ -55,7 +131,7 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(other.get(order_url).status_code, 404)
 
     def test_submission_key_reuses_first_unsaved_commission(self):
-        token = self.csrf()
+        token = self.register()
         recipe = starter(self.rules())
         payload = {"recipe": recipe, "route": "pickup", "submission_key": "attempt_0123456789abcd"}
         headers = {"X-CSRF-Token": token}
@@ -70,7 +146,7 @@ class BackendTests(unittest.TestCase):
         self.assertNotEqual(first.json["url"], third.json["url"])
 
     def test_quote_snapshots_compensation_components(self):
-        token = self.csrf()
+        token = self.register()
         recipe = starter(self.rules())
         created = self.client.post("/api/quote-requests", json={
             "recipe": recipe, "route": "pickup", "submission_key": "quote_test_0123456789",
@@ -98,7 +174,7 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(quote["maker_payout"], offer["payout"])
 
     def test_revision_requires_current_version(self):
-        token = self.csrf()
+        token = self.register()
         recipe = starter(self.rules())
         first = self.client.post("/api/designs", json={"recipe": recipe},
                                  headers={"X-CSRF-Token": token})

@@ -1,40 +1,70 @@
 {% extends "base.html" %}
 {% from "components.html" import icon %}
-{% block title %}{{ tr('Design a textile · Sadu Studio','صمّم قطعة منسوجة · استوديو السدو') }}{% endblock %}
+{% block title %}{{ tr('Al Sadu · Sadu Studio','السدو · استوديو السدو') }}{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='atelier-customer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='story.css') }}">
 <script src="{{ url_for('static', filename='story.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-<section class="welcome" aria-labelledby="welcome-title">
-  <div class="welcome-copy">
-    <p class="welcome-kicker">{{ tr('A contemporary textile atelier · Liwa, Al Dhafra','مرسم نسيج معاصر · ليوا، الظفرة') }}</p>
-    <h1 id="welcome-title"><span>{{ tr('Make a textile','صمّم قطعةً') }}</span><span>{{ tr('your own.','على ذوقك.') }}</span></h1>
-    <p class="welcome-deck">{{ tr('Choose a piece, shape its colours, then send the design for review.','اختر قطعة، ونسّق ألوانها، ثم أرسل التصميم للمراجعة.') }}</p>
-    <div class="welcome-actions">
-      <a class="button primary" href="{{ url_for('studio') }}">{{ tr('Design your textile','صمّم قطعتك') }}{{ icon('arrow', 18) }}</a>
-      <a class="text-action" href="#craft-notes">{{ tr('Learn about Al Sadu','تعرّف على السدو') }}{{ icon('arrow', 15) }}</a>
-    </div>
-    <p class="welcome-note">{{ tr('Explore freely · each request is reviewed before a maker accepts it · no payment in this demo','جرّب التصميم بحرية · يراجع كل طلب قبل قبوله من الحرفية · لا يوجد دفع في هذا العرض') }}</p>
-    {% if role == 'buyer' %}
-    <a class="welcome-return" href="{{ url_for('orders') }}">{{ tr('Already started a design? Track a commission','هل بدأت تصميماً؟ تابع طلبك') }}{{ icon('arrow', 15) }}</a>
-    {% endif %}
+<section class="opening" data-scene="choices" aria-labelledby="opening-title">
+  <div class="opening-backdrops" aria-hidden="true">
+    <img class="opening-dunes" src="{{ url_for('static', filename='liwa-dunes.webp') }}" width="1672" height="941" alt="" fetchpriority="high">
+    <img class="opening-loom" src="{{ url_for('static', filename='sadu-loom.webp') }}" width="1536" height="1024" alt="">
   </div>
-  <figure class="welcome-image">
-    <img src="{{ url_for('static', filename='sadu-loom.webp') }}" width="1536" height="1024"
-      alt="{{ tr('Studio illustration of weaving hands and a geometric textile on a ground loom.','رسم توضيحي من الاستوديو ليدين تنسجان قطعة هندسية على نول أرضي.') }}" fetchpriority="high">
-    <figcaption>{{ tr('Studio illustration · ground loom','رسم توضيحي · نول أرضي') }}</figcaption>
-  </figure>
+  <h1 id="opening-title" class="opening-sr-only">{{ tr('Al Sadu','السدو') }}</h1>
+
+  <div class="opening-stage">
+    <div class="opening-frame" data-opening-frame="desert" hidden>
+      <p class="opening-kicker">{{ tr('Liwa, Al Dhafra','ليوا، الظفرة') }}</p>
+      <h2>{{ tr('Beyond the dunes','ما وراء الكثبان') }}</h2>
+      <p class="opening-description">{{ tr('In the deserts of the UAE, Bedouin families wove what they needed for daily life, from rugs to tents.','في صحراء الإمارات، نسج أهل البادية ما احتاجوه في حياتهم اليومية، من البُسُط إلى بيوت الشَّعر.') }}</p>
+    </div>
+
+    <div class="opening-frame" data-opening-frame="loom" hidden>
+      <p class="opening-kicker">{{ tr('At the ground loom','على النول الأرضي') }}</p>
+      <h2>{{ tr('Thread by thread','خيطاً بعد خيط') }}</h2>
+      <p class="opening-description">{{ tr('Bedouin women spin natural fibres into yarn and weave them into geometric bands, passing the skill down through generations.','تغزل نساء البادية الألياف الطبيعية وينسجن منها أشرطةً بزخارف هندسية، ويتناقلن هذه المهارة جيلاً بعد جيل.') }}</p>
+    </div>
+
+    <div class="opening-frame opening-choices" data-opening-frame="choices">
+      <h2 id="opening-choice-title" tabindex="-1">{{ tr('Al Sadu','السدو') }}</h2>
+      <p class="opening-description">{{ tr('A Bedouin weaving tradition, still practised today.','حرفة نسج بدوية لا تزال تُمارَس حتى اليوم.') }}</p>
+      <div class="opening-actions">
+        <a class="button primary opening-make" href="{{ url_for('studio') }}">{{ tr('Make your own','صمّم قطعتك') }}{{ icon('arrow', 18) }}</a>
+        <a class="button opening-learn" href="#craft-notes">{{ tr('Learn about Al Sadu','تعرّف على السدو') }}{{ icon('arrow', 18) }}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="opening-hud">
+    <div class="opening-credit">
+      <span data-opening-credit="desert" hidden>{{ tr('Liwa dunes · Digital illustration','كثبان ليوا · رسم رقمي') }}</span>
+      <span data-opening-credit="loom">{{ tr('Ground loom · Studio illustration','نول أرضي · رسم من الاستوديو') }}</span>
+    </div>
+    <div class="opening-progress" aria-hidden="true" hidden>
+      <span><i></i></span><span><i></i></span><span><i></i></span>
+    </div>
+    <div class="opening-controls" hidden>
+      <button class="opening-control opening-pause" type="button" data-opening-pause
+        data-pause-label="{{ tr('Pause intro','أوقف المقدمة مؤقتاً') }}"
+        data-play-label="{{ tr('Resume intro','تابع المقدمة') }}"
+        aria-label="{{ tr('Pause intro','أوقف المقدمة مؤقتاً') }}">
+        <span class="opening-pause-icon" aria-hidden="true"></span>
+      </button>
+      <button class="opening-control" type="button" data-opening-skip>{{ tr('Skip intro','تخطّ المقدمة') }} {{ icon('arrow', 14) }}</button>
+      <button class="opening-control" type="button" data-opening-replay hidden>{{ tr('Replay intro','أعد تشغيل المقدمة') }} <span aria-hidden="true">↻</span></button>
+    </div>
+  </div>
 </section>
 
-<section id="craft-notes" class="craft-notes" aria-labelledby="craft-title">
+<section id="craft-notes" class="craft-notes" aria-labelledby="craft-title" tabindex="-1">
   <div class="craft-heading">
-    <p class="welcome-kicker">{{ tr('A living craft','حرفة حيّة') }}</p>
+    <p class="opening-kicker">{{ tr('A living craft','حرفة حيّة') }}</p>
     <h2 id="craft-title">{{ tr('About Al Sadu','عن السدو') }}</h2>
   </div>
   <div class="craft-copy">
-    <p>{{ tr('Al Sadu is a traditional Bedouin weaving practice in the UAE, recognized by UNESCO as intangible cultural heritage. Its woven bands are made by hand on a ground loom.','السدو ممارسة نسج بدوية تقليدية في الإمارات، أدرجتها اليونسكو ضمن التراث الثقافي غير المادي. تُنسج أشرطته يدوياً على نول أرضي.') }}</p>
-    <p>{{ tr('This studio is a digital design exploration. Its previews and sample patterns are contemporary visualizations; a real maker would review materials, lettering and production feasibility before accepting a commission.','هذا الاستوديو مساحة رقمية لاستكشاف التصميم. المعاينات والزخارف نماذج بصرية معاصرة؛ وتراجع الحرفية المواد والحروف وإمكانية التنفيذ قبل قبول أي طلب فعلي.') }}</p>
+    <p>{{ tr('Al Sadu is a traditional Bedouin weaving practice in the UAE, recognized by UNESCO as intangible cultural heritage. Weavers work on ground looms with fibres such as sheep’s wool, goat hair and camel hair.','السدو ممارسة نسج بدوية تقليدية في الإمارات، أدرجتها اليونسكو ضمن التراث الثقافي غير المادي. وتنسج الحرفيات على أنوال أرضية بألياف مثل صوف الأغنام وشعر الماعز ووبر الإبل.') }}</p>
+    <p>{{ tr('In Sadu Studio, you can try contemporary colours and patterns inspired by the craft. A real maker would review the materials, lettering and feasibility before accepting a commission.','في استوديو السدو، يمكنك تجربة ألوان وزخارف معاصرة مستوحاة من الحرفة. وتراجع الحرفية المواد والحروف وإمكانية التنفيذ قبل قبول أي طلب فعلي.') }}</p>
     <a href="https://ich.unesco.org/en/RL/al-sadu-traditional-weaving-skills-in-the-united-arab-emirates-02223" target="_blank" rel="noopener noreferrer">{{ tr('Read UNESCO’s UAE Al Sadu record','اقرأ سجل اليونسكو عن السدو في الإمارات') }}{{ icon('arrow', 15) }}</a>
     <a href="https://abudhabiculture.ae/en/Heritage-Carousel/Al-Sadu" target="_blank" rel="noopener noreferrer">{{ tr('Read Abu Dhabi Culture’s Al Sadu overview','اقرأ نبذة عن السدو من ثقافة أبوظبي') }}{{ icon('arrow', 15) }}</a>
   </div>

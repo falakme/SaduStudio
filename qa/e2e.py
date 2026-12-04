@@ -6,7 +6,9 @@ import argparse
 import os
 from pathlib import Path
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, expect, sync_playwright
+
+from auth import PASSWORD, register
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument(
@@ -78,7 +80,35 @@ def assert_mobile_and_localized(browser) -> None:
     context.close()
 
 
+def check_account_persistence(browser) -> None:
+    page = browser.new_page()
+    page.goto(f"{BASE}/orders")
+    page.wait_for_url(lambda url: "/sign-in?next=" in url)
+    email = register(page, BASE, "/studio?product=pillow")
+    page.get_by_role("tab", name="Lettering").click()
+    page.locator("#inscription").fill("Liwa Draft")
+    expect(page.locator("#save-status")).to_contain_text("Draft saved")
+    page.get_by_role("link", name="Account").click()
+    expect(page.get_by_role("region", name="Drafts").get_by_text("Pillow")).to_be_visible()
+    page.get_by_role("button", name="Sign out").click()
+    page.wait_for_url("**/sign-in")
+    page.close()
+
+    new_browser = browser.new_page()
+    new_browser.goto(f"{BASE}/sign-in")
+    new_browser.locator("#account-email").fill(email)
+    new_browser.locator("#account-password").fill(PASSWORD)
+    new_browser.locator(".auth-form button").click()
+    new_browser.wait_for_url("**/account")
+    new_browser.get_by_role("region", name="Drafts").get_by_role("link", name="Pillow Continue").click()
+    expect(new_browser.locator("#inscription")).to_have_value("Liwa Draft")
+    new_browser.get_by_role("button", name="Save design").click()
+    expect(new_browser.locator("#save-dialog")).to_be_visible()
+    new_browser.close()
+
+
 def flow(page: Page, label: str, decline: bool) -> None:
+    register(page, BASE)
     page.goto(f"{BASE}/studio?product=bookmark")
     page.wait_for_load_state("networkidle")
     for product in ("bookmark", "scarf", "dress", "pillow"):
@@ -86,7 +116,10 @@ def flow(page: Page, label: str, decline: bool) -> None:
         page.wait_for_timeout(200)
         screenshot(page, f"{label}-{product}")
     page.locator('#product-picker button[data-product="bookmark"]').click()
-    page.get_by_text("Woven name", exact=True).last.click()
+    page.get_by_role("tab", name="Lettering").click()
+    if decline:
+        page.get_by_role("button", name="Full band").click()
+        page.get_by_role("button", name="Band 2", exact=True).click()
     page.locator("#inscription").fill("Amna")
     screenshot(page, f"{label}-studio-desktop")
 
@@ -101,7 +134,7 @@ def flow(page: Page, label: str, decline: bool) -> None:
     page.wait_for_url("**/orders/**")
     page.wait_for_load_state("networkidle")
     assert "Bookmark" in page.locator("h1").inner_text()
-    assert "35 × 165 mm" in page.locator(".commission-dimensions").inner_text()
+    assert page.locator(".commission-preview-meta").get_by_text("35 × 165 mm", exact=True).is_visible()
     order_id = page.url.rsplit("/", 1)[-1]
     print(label, "commission", order_id)
     screenshot(page, f"{label}-order-review")
@@ -115,6 +148,21 @@ def flow(page: Page, label: str, decline: bool) -> None:
     switch_role(page, "maker")
     page.wait_for_url("**/maker")
     maker_id = find_offer(page, order_id)
+    offer = page.get_by_role("region", name="Review this offer")
+    offer.wait_for(state="visible")
+    page.locator("#order-preview canvas").wait_for(state="visible")
+    assert offer.get_by_text("Demo maker compensation").is_visible()
+    assert offer.get_by_text("Respond by").is_visible()
+    if not decline:
+        screenshot(page, "maker-offer-desktop")
+        page.set_viewport_size({"width": 360, "height": 800})
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        assert offer.evaluate(
+            """card => card.getBoundingClientRect().top
+                < document.querySelector('.commission-journey').getBoundingClientRect().top"""
+        ), "Offer decisions should appear before the timeline on mobile"
+        screenshot(page, "maker-offer-mobile")
+        page.set_viewport_size({"width": 1440, "height": 1000})
     if decline:
         page.locator(f'form[action="/orders/{order_id}/decline"] button').click()
         page.wait_for_load_state("networkidle")
@@ -191,6 +239,11 @@ def flow(page: Page, label: str, decline: bool) -> None:
     assert "Bookmark" in page.locator("h1").inner_text()
     assert "Design revision r1" in page.locator(".sheet-head-meta").inner_text()
     assert "35 × 165 mm" in page.locator(".sheet-meta").inner_text()
+    if decline:
+        band = page.locator(".worksheet-table tbody tr").nth(1).inner_text()
+        assert "Amna" in band and "Full band" in band
+    else:
+        assert "Small tag" in page.locator(".sheet-visual .sheet-note").inner_text()
     screenshot(page, f"{label}-worksheet")
     page.pdf(path=str(OUT / f"{label}-worksheet.pdf"), format="A4", print_background=True)
     page.go_back()
@@ -228,6 +281,8 @@ def flow(page: Page, label: str, decline: bool) -> None:
     page.locator(f'a[href="/verify/{token}"]').click()
     page.wait_for_load_state("networkidle")
     assert "PUBLIC PRODUCT RECORD" in page.locator("body").inner_text()
+    public_recipe = page.locator("#record-weave").evaluate("node => JSON.parse(node.textContent).recipe")
+    assert public_recipe["inscription"] == "" and "inscription_band" not in public_recipe
     record_canvas = page.locator(".record-design .order-preview canvas")
     record_canvas.wait_for(state="visible")
     assert record_canvas.evaluate("""
@@ -260,6 +315,7 @@ with sync_playwright() as playwright:
         launch["executable_path"] = os.environ["CHROMIUM_PATH"]
     browser = playwright.chromium.launch(**launch)
     assert_mobile_and_localized(browser)
+    check_account_persistence(browser)
     for label, decline in (("ordinary", False), ("decline-rework", True)):
         context = browser.new_context(viewport={"width": 1440, "height": 1000})
         page = context.new_page()
