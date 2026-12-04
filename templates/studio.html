@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "components.html" import icon %}
+{% block title %}{{ tr('Design a textile · Sadu Studio','صمّم قطعة منسوجة · استوديو السدو') }}{% endblock %}
+{% block head %}
+<script id="studio-data" type="application/json">{{ boot|tojson }}</script>
+<script src="{{ url_for('static', filename='weave.js') }}" defer></script>
+<script src="{{ url_for('static', filename='studio.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<header class="atelier-mast">
+  <div class="atelier-title">
+    <p>{{ tr('Liwa, Al Dhafra','ليوا، الظفرة') }}</p>
+    <h1>{{ tr('The weaving room','مرسم النسيج') }}</h1>
+  </div>
+  <div class="atelier-photo" aria-hidden="true"></div>
+</header>
+<div id="studio-alert" class="warning" role="alert" hidden></div>
+<div class="studio-grid">
+  <section class="panel preview-panel" aria-labelledby="preview-title">
+    <div id="product-picker" class="product-picker" role="group" aria-label="{{ tr('Choose what to design','اختر ما تريد تصميمه') }}">
+  {% for key, option in products.items() %}
+  <button type="button" data-product="{{ key }}" aria-pressed="{{ 'true' if boot.recipe.product == key else 'false' }}">
+    {{ icon(key, 22) }}<span>{{ tr(option.name, option.ar) }}</span>
+  </button>
+  {% endfor %}
+</div>
+    <div class="panel-head">
+      <div><h2 id="preview-title"><span id="product-name">{{ tr(product.name, product.ar) }}</span></h2><p> <bdi id="product-size">{{ product.width }} × {{ product.length }} mm</bdi></p></div>
+      <div class="segmented" role="group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
+        <button id="flat-mode" aria-pressed="true">{{ icon('image', 15) }}<span>{{ tr('Product view','عرض القطعة') }}</span></button>
+        <button id="mock-mode" aria-pressed="false">{{ icon('grid', 15) }}<span>{{ tr('Fabric detail','تفاصيل النسيج') }}</span></button>
+      </div>
+    </div>
+    <div class="preview-surface">
+      <div id="weave" class="weave"></div>
+    </div>
+    <div class="preview-tools">
+      <span id="save-status" class="save-status" role="status">{{ icon('check', 16) }} <span>{{ tr('Starter design','تصميم أولي') }}</span></span>
+      <div class="history">
+        <button type="button" id="undo" class="icon-btn" title="{{ tr('Undo','تراجع') }}" aria-label="{{ tr('Undo','تراجع') }}" disabled>{{ icon('undo', 17) }}</button>
+        <button type="button" id="redo" class="icon-btn" title="{{ tr('Redo','إعادة') }}" aria-label="{{ tr('Redo','إعادة') }}" disabled>{{ icon('redo', 17) }}</button>
+        <span class="tool-divider"></span>
+        <button type="button" id="reset" class="plain-btn">{{ tr('Reset','إعادة ضبط') }}</button>
+      </div>
+      <button type="button" id="save-design" class="button outlined small">{{ icon('save', 16) }}{{ tr('Save design','حفظ التصميم') }}</button>
+    </div>
+    <div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('Preview uses synthetic motifs. Texture and yarn colors are approximate.',
+                'تستخدم المعاينة زخارف تجريبية. الملمس وألوان الخيوط تقريبية.') }}</span></div>
+  </section>
+
+  <aside class="controls">
+    <section class="panel customize">
+      <div class="panel-head"><h2>{{ tr('Materials & pattern','الخيوط والزخارف') }}</h2></div>
+      <details open name="editor">
+        <summary>{{ icon('palette', 19) }}<span>{{ tr('Yarn colors','ألوان الخيوط') }}</span><span class="summary-meta" id="palette-count"></span>{{ icon('chevron', 17) }}</summary>
+        <div class="section-body">
+          <div id="palette-options" class="palette-options"></div>
+          <p class="field-label">{{ tr('Colorways','مجموعات الألوان') }}</p>
+          <div id="colorways" class="colorways"></div>
+        </div>
+      </details>
+      <details name="editor">
+        <summary>{{ icon('layers', 19) }}<span>{{ tr('Pattern bands','أشرطة الزخارف') }}</span><span class="summary-meta" id="band-count"></span>{{ icon('chevron', 17) }}</summary>
+        <div class="section-body"><div id="band-selectors" class="band-selectors"></div><div id="band-controls"></div></div>
+      </details>
+      <details name="editor">
+        <summary>{{ icon('text', 19) }}<span>{{ tr('Woven name','اسم منسوج') }}</span><span class="summary-meta">{{ tr('Optional','اختياري') }}</span>{{ icon('chevron', 17) }}</summary>
+        <div class="section-body">
+          <label class="field-label" for="inscription">{{ tr('Name, initials or date','اسم أو أحرف أولى أو تاريخ') }}</label>
+          <input id="inscription" dir="auto" maxlength="40" placeholder="{{ tr('e.g. Amna','مثال: آمنة') }}" aria-describedby="inscription-hint">
+          <p id="inscription-hint" class="muted small-text">{{ tr('Use a short Arabic or Latin name. A weaver reviews the lettering for feasibility.',
+                     'اكتب اسماً قصيراً بالعربية أو اللاتينية. تراجع الحرفية إمكانية نسج الحروف.') }}</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel price-card">
+      <div class="price-row">
+        <div><span class="muted small-text">{{ tr('Estimated item price','السعر التقديري للقطعة') }}</span><p class="price" id="product-price">{{ aed(product.item) }}</p></div>
+        <span class="time">{{ icon('clock', 15) }}<span id="product-days">{{ product.days|join('–') }} {{ tr('days to make','يوماً للنسج') }}</span></span>
+      </div>
+      <button type="button" id="show-request" class="button primary wide">{{ tr('Request a quote','اطلب عرض سعر') }}{{ icon('arrow', 18) }}</button>
+      <p class="muted small-text">{{ tr('Maker review required. No payment in this demo.','تخضع للمراجعة. لا يوجد دفع في هذا العرض.') }}</p>
+    </section>
+  </aside>
+</div>
+
+<dialog id="save-dialog">
+  <div class="dialog-head"><h2>{{ tr('Design saved','تم حفظ التصميم') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
+  <p>{{ tr('Keep this private link to reopen this exact revision. Anyone with it can view a copy.',
+            'احتفظ بهذا الرابط الخاص لفتح هذا الإصدار. يمكن لمن لديه الرابط الاطلاع على نسخة.') }}</p>
+  <label class="field-label" for="resume-link">{{ tr('Resume link','رابط المتابعة') }}</label>
+  <input id="resume-link" readonly dir="ltr">
+  <button id="copy-link" type="button" class="button primary wide">{{ icon('link', 17) }}{{ tr('Copy link','نسخ الرابط') }}</button>
+</dialog>
+
+<dialog id="request-dialog">
+  <div class="dialog-head"><h2>{{ tr('Request a quote','اطلب عرض سعر') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
+  <p>{{ tr('A reviewer will check your design and find an available demo weaver.','سيراجع المسؤول التصميم ويبحث عن حرفية متاحة للعرض.') }}</p>
+  <form id="request-form">
+    <label class="field-label" for="route">{{ tr('Fulfilment route','طريقة الاستلام') }}</label>
+    <select id="route" name="route">{% for key, item in routes.items() %}<option value="{{ key }}" {% if boot.route == key %}selected{% endif %}>{{ tr(item[0], item[1]) }}</option>{% endfor %}</select>
+    <p class="small-text muted">{{ tr('Domestic delivery is estimated at AED 25. International shipping requires a separate quote.',
+                  'التوصيل المحلي التقديري ٢٥ د.إ. يتطلب الشحن الدولي عرضاً منفصلاً.') }}</p>
+    <p id="request-error" class="warning" role="alert" hidden></p>
+    <button class="button primary wide">{{ tr('Submit for review','أرسل للمراجعة') }}{{ icon('arrow', 18) }}</button>
+  </form>
+</dialog>
+{% endblock %}

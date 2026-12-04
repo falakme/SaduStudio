@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!app.py
+!design.py
+!store.py
+!templates/
+!templates/**
+!static/
+!static/**

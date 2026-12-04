@@ -1,0 +1,66 @@
+{% from "components.html" import icon, view_form with context %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ar' else 'ltr' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8f3">
+  <title>{% block title %}Sadu Studio{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='studio.css') }}">
+  <script src="{{ url_for('static', filename='ui.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip" href="#main">{{ tr('Skip to content','تخطّ إلى المحتوى') }}</a>
+  <header class="top">
+    <div class="top-inner">
+      {% if role == 'buyer' or public %}
+        <a href="{{ url_for('story') }}" class="brand">{{ icon('logo', 30) }} <span>{{ tr('Sadu Studio','استوديو السدو') }}</span></a>
+      {% else %}
+        <form method="post" action="{{ url_for('change_view', view='buyer') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="brand">{{ icon('logo', 30) }} <span>{{ tr('Sadu Studio','استوديو السدو') }}</span></button>
+        </form>
+      {% endif %}
+      {% if not public %}
+      <nav aria-label="{{ tr('Main navigation','القائمة الرئيسية') }}">
+        {% if role == 'buyer' %}
+          <a class="nav-link{{ ' active' if page == 'studio' }}" href="{{ url_for('studio') }}" {% if page == 'studio' %}aria-current="page"{% endif %}>{{ tr('Studio','الاستوديو') }}</a>
+          <a class="nav-link{{ ' active' if page == 'orders' }}" href="{{ url_for('orders') }}" {% if page == 'orders' %}aria-current="page"{% endif %}>{{ tr('My commissions','طلباتي') }}</a>
+        {% else %}
+          {{ view_form('buyer', tr('Studio','الاستوديو')) }}
+        {% endif %}
+        {% if role == 'maker' %}
+          <a class="nav-link active" href="{{ url_for('seller') }}" aria-current="page">{{ tr('Weaver desk','مكتب الحرفية') }}</a>
+        {% else %}
+          {{ view_form('maker', tr('Weaver desk','مكتب الحرفية')) }}
+        {% endif %}
+        {% if role == 'operator' %}
+          <a class="nav-link active" href="{{ url_for('operator') }}" aria-current="page">{{ tr('Operations','العمليات') }}</a>
+        {% else %}
+          {{ view_form('operator', tr('Operations','العمليات')) }}
+        {% endif %}
+      </nav>
+      {% endif %}
+      <div class="top-tools">
+        <span class="demo"><span></span>{{ tr('Demo mode','وضع العرض') }}</span>
+        {% if not public %}
+        <form method="post" action="{{ url_for('language') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+          <button class="lang-btn" aria-label="{{ tr('Switch to Arabic','التبديل إلى الإنجليزية') }}">{{ icon('globe', 17) }}{{ tr('العربية','English') }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+  <main id="main" class="{{ 'shell' if not public else 'shell narrow' }}">
+    {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="foot">
+    <span>{{ icon('logo', 15) }} Sadu Studio</span>
+    <span>{{ tr('Liwa, Al Dhafra · Tatweer Hackathon','ليوا، الظفرة · هاكاثون تطوير') }}</span>
+  </footer>
+</body>
+</html>

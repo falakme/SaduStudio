@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, view_form with context %}
+{% block title %}{{ {'maker':tr('Weaver desk','مكتب الحرفية'),'operator':tr('Operations','العمليات'),'orders':tr('My commissions','طلباتي')}[page] }} · Sadu Studio{% endblock %}
+{% block content %}
+<section class="hero">
+  {% if page == 'maker' %}
+  <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('WEAVER DESK','مكتب الحرفية') }}</p>
+  <h1>{{ tr('Welcome, ' ~ maker.name ~ '.','مرحباً، ' ~ maker.name) }}</h1>
+  <p>{{ tr('Review incoming offers, set your availability, and update your work.',
+            'راجعي العروض الواردة وحددي أوقات التوفر وحدّثي حالة العمل.') }}</p>
+  {% elif page == 'operator' %}
+  <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('DEMO OPERATIONS','عمليات العرض') }}</p>
+  <h1>{{ tr('Commission queue','قائمة الطلبات') }}</h1>
+  <p>{{ tr('Review designs, issue quotes, and track each textile through fulfilment.',
+            'راجع التصاميم وأصدر عروض الأسعار وتابع كل قطعة منسوجة حتى التسليم.') }}</p>
+  {% else %}
+  <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('BUYER','المشتري') }}</p>
+  <h1>{{ tr('My commissions','طلباتي') }}</h1>
+  <p>{{ tr('Check your design review, quotes, and delivery updates.','تابع مراجعة التصميم وعرض السعر وتحديثات التسليم.') }}</p>
+  {% endif %}
+</section>
+<div class="{{ 'desk-grid' if page != 'orders' else 'narrow' }}">
+  <section class="panel">
+    <div class="panel-head"><h2>{{ tr('Offers and work','العروض والعمل') if page == 'maker' else tr('Commissions','الطلبات') }}</h2></div>
+    {% if rows %}
+    <ul class="order-list">
+      {% for row in rows %}
+      <li>
+        <a href="{{ url_for('order', order_id=row.id) }}">
+          <span class="item-art">{{ icon('logo', 23) }}</span>
+          <span class="order-title"><strong>{{ tr(row.product.name, row.product.ar) }}</strong>
+            <small>{{ row.id[:8]|upper }} <span class="middot">·</span> {{ tr(routes[row.route][0],routes[row.route][1]) if page != 'maker' else aed(row.payout) }}</small>
+          </span>
+          <span class="pill {{ row.state }}">{{ state_name(row.state) }}</span>
+          {{ icon('arrow', 18) }}
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty">
+      <div class="empty-art">{{ icon('box', 25) }}</div>
+      <h3>{{ tr('No offers yet','لا توجد عروض بعد') if page == 'maker' else tr('No commissions yet','لا توجد طلبات بعد') }}</h3>
+      <p>{% if page == 'maker' %}{{ tr('New offers appear here after a design is reviewed and matched to you.','تظهر العروض بعد مراجعة التصميم وتخصيصه لكِ.') }}
+        {% elif page == 'operator' %}{{ tr('A commission will appear here when a buyer requests a quote.','يظهر الطلب هنا عندما يطلب المشتري عرض السعر.') }}
+        {% else %}{{ tr('Design a textile and request a quote to start a commission.','صمّم قطعة منسوجة واطلب عرض سعر لبدء طلب جديد.') }}{% endif %}</p>
+      {% if page == 'orders' %}<a href="{{ url_for('studio') }}" class="button primary">{{ tr('Open studio','افتح الاستوديو') }}{{ icon('arrow', 18) }}</a>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if page == 'maker' %}
+  <aside class="desk-aside">
+    <section class="panel padded">
+      <h2>{{ tr('Demo weaver','الحرفية التجريبية') }}</h2>
+      <div class="profile-tabs">
+        {% for person in makers %}{{ view_form('maker', person.name, person.id, person.id == maker.id) }}{% endfor %}
+      </div>
+      <p class="muted small-text">{{ tr('These three profiles are synthetic.','هذه الملفات الثلاثة تجريبية.') }}</p>
+    </section>
+    <section class="panel padded">
+      <h2>{{ tr('Availability','التوفر') }}</h2>
+      <p class="usage">{{ used }} <span>/ {{ maker.capacity }} {{ tr('hours','ساعة') }}</span></p>
+      <meter min="0" max="{{ [maker.capacity, 1]|max }}" value="{{ used }}">{{ used }}</meter>
+      <p class="muted small-text">{{ tr('Committed hours in the current 28-day window, including active holds.',
+                  'الساعات المحجوزة خلال ٢٨ يوماً، بما فيها العروض القائمة.') }}</p>
+      <form method="post" action="{{ url_for('capacity') }}" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field-label">{{ tr('Available hours per 28 days','الساعات المتاحة لكل ٢٨ يوماً') }}<input name="capacity" type="number" min="0" max="160" value="{{ maker.capacity }}" required></label>
+        <label class="checkbox"><input name="paused" type="checkbox" {% if maker.paused %}checked{% endif %}> {{ tr('Pause new offers','إيقاف العروض الجديدة مؤقتاً') }}</label>
+        <button class="button outlined">{{ tr('Save availability','احفظ التوفر') }}</button>
+      </form>
+    </section>
+  </aside>
+  {% elif page == 'operator' %}
+  <aside class="desk-aside">
+    <section class="panel padded">
+      <h2>{{ tr('Maker allocation','توزيع الطلبات') }}</h2>
+      <p class="muted small-text">{{ tr('Committed versus available hours in the demo window.',
+                    'الساعات المحجوزة مقارنة بالساعات المتاحة.') }}</p>
+      <ul class="loads">{% for person, used in loads %}
+        <li><span>{{ person.name }}</span><strong>{{ used }} / {{ person.capacity }} h{{ ' · ' ~ tr('Paused','متوقفة') if person.paused }}</strong></li>
+      {% endfor %}</ul>
+    </section>
+    <section class="panel padded">
+      <h2>{{ tr('Studio rules','قواعد الاستوديو') }} <span class="pill">v{{ rules.version }}</span></h2>
+      <form method="post" action="{{ url_for('update_rules') }}" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="numeric-fields">
+          <label class="field-label">{{ tr('Bands','الأشرطة') }}<input type="number" min="1" max="8" name="max_bands" value="{{ rules.max_bands }}" required></label>
+          <label class="field-label">{{ tr('Repeats','التكرار') }}<input type="number" min="1" max="8" name="max_repeat" value="{{ rules.max_repeat }}" required></label>
+          <label class="field-label">{{ tr('Yarns','الخيوط') }}<input type="number" min="2" max="4" name="max_colors" value="{{ rules.max_colors }}" required></label>
+        </div>
+        <fieldset><legend class="field-label">{{ tr('Available demo motifs','الزخارف التجريبية المتاحة') }}</legend>
+          {% for key, motif in motifs.items() %}
+          <label class="checkbox"><input type="checkbox" name="motif" value="{{ key }}" {% if key in rules.motifs %}checked{% endif %}>{{ tr(motif.name, motif.ar) }}</label>
+          {% endfor %}
+        </fieldset>
+        <label class="checkbox"><input type="checkbox" name="allow_text" {% if rules.allow_text %}checked{% endif %}>{{ tr('Allow woven inscriptions','السماح بالأسماء المنسوجة') }}</label>
+        <button class="button outlined">{{ tr('Publish new version','انشر إصداراً جديداً') }}</button>
+      </form>
+    </section>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

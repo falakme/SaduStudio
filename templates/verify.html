@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Demo provenance · Sadu Studio{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow"><span class="tiny-diamond"></span>DEMO PROVENANCE</p>
+  <h1>{{ 'Record revoked' if record.revoked else tr(product.name, product.ar) }}</h1>
+  <p>{{ 'The studio has withdrawn this demonstration record.' if record.revoked else 'This record represents a simulated commission and inspection.' }}</p>
+</section>
+{% if not record.revoked %}
+<section class="panel padded">
+  <h2>Verification</h2>
+  <dl class="breakdown">
+    <div><dt>Status</dt><dd>Valid demo record</dd></div>
+    <div><dt>Product</dt><dd>{{ tr(product.name, product.ar) }}</dd></div>
+    <div><dt>Design revision</dt><dd>{{ record.revision }}</dd></div>
+    <div><dt>Issued</dt><dd>{{ date(record.issued) }}</dd></div>
+    {% if record.attribution %}<div><dt>Synthetic maker</dt><dd>{{ record.name }}</dd></div>{% endif %}
+  </dl>
+</section>
+{% endif %}
+{% endblock %}

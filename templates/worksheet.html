@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "components.html" import icon %}
+{% block title %}Work sheet · Sadu Studio{% endblock %}
+{% block head %}
+<script id="sheet-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
+<script src="{{ url_for('static', filename='weave.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<section class="hero detail-hero">
+  <a class="back-link" href="{{ url_for('order',order_id=row.id) }}">← {{ tr('Back to commission','العودة إلى الطلب') }}</a>
+  <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('DEMO WORK SHEET','ورقة العمل التجريبية') }}</p>
+  <h1>{{ tr(product.name, product.ar) }}</h1>
+  <p>{{ row.id[:8]|upper }} · {{ tr('Design revision','إصدار التصميم') }} {{ row.revision }} · {{ tr('Rules','القواعد') }} v{{ recipe.rules_version }}</p>
+</section>
+<section class="panel padded">
+  <button type="button" class="button outlined no-print" data-print>{{ tr('Print work sheet','اطبع ورقة العمل') }}</button>
+  <div id="sheet-preview" class="order-preview" data-weave="sheet-weave" data-label="{{ tr('Locked textile design','التصميم المعتمد') }}"></div>
+  <p>{{ tr('Demo dimensions','المقاسات التجريبية') }} {{ product.width }} × {{ product.length }} mm · {{ product.ends }} ends · {{ product.body_picks }} body picks + {{ product.edge_picks }} picks at each edge</p>
+  <p>{{ tr('Yarn legend','دليل الخيوط') }} · {% for color in recipe.palette %}{{ loop.index }}. {{ tr(colors[color][0],colors[color][1]) }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+  {% if recipe.inscription %}<p>{{ tr('Reviewed woven name','الاسم المنسوج المعتمد') }} · <bdi>{{ recipe.inscription }}</bdi></p>{% endif %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>{{ tr('Band','الشريط') }}</th><th>{{ tr('Motif','الزخرفة') }}</th><th>{{ tr('Repeats','التكرار') }}</th><th>{{ tr('Yarn','الخيط') }}</th><th>{{ tr('Pick range','نطاق السطور') }}</th></tr></thead>
+      <tbody>{% for band in bands %}
+        <tr><td>{{ loop.index }}</td><td>{{ tr(motifs[band.motif].name,motifs[band.motif].ar) }} v{{ band.motif_version }}{{ ' · ' ~ tr('mirrored','معكوس') if band.mirror }}</td><td>{{ band.repeat }}</td><td>{{ tr(colors[band.yarn][0],colors[band.yarn][1]) }}</td><td>{{ band.start }}–{{ band.end }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="muted">{{ tr('Synthetic grid and yarn references. Production technique and tolerances need practitioner confirmation.',
+              'الشبكة والخيوط تجريبية. يلزم تأكيد التقنية والقياسات من الحرفية.') }}</p>
+</section>
+{% endblock %}

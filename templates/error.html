@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero"><h1>{{ title }}</h1><p>{{ message }}</p></section>
+<a class="button outlined" href="{{ url_for({'buyer':'studio','maker':'seller','operator':'operator'}[role]) }}">{{ tr('Return to dashboard','العودة إلى الواجهة') }}</a>
+{% endblock %}

@@ -1,0 +1,363 @@
+(() => {
+  const data = JSON.parse(document.getElementById("studio-data").textContent);
+  const {rules, colors, motifs, products} = data;
+  const $ = id => document.getElementById(id);
+  const t = (en, ar) => data.locale === "ar" ? ar : en;
+  const clone = value => structuredClone(value);
+  const draftKey = () => `sadu-draft:${design || "starter"}:${data.order || ""}`;
+  let recipe = clone(data.recipe);
+  let version = data.version;
+  let design = data.design;
+  let selected = 0;
+  let back = [];
+  let forward = [];
+  let detail = false;
+  let busy = false;
+  let status = data.loaded ? t("Saved revision", "إصدار محفوظ") : t("Starter design", "تصميم أولي");
+
+  function readDraft() {
+    try {
+      if (data.loaded && !data.design || data.exact) return;
+      const local = JSON.parse(localStorage.getItem(draftKey()));
+      if (local && local.version === (data.version || null)) {
+        recipe = {product:"bookmark", ...local.recipe};
+        status = t("Draft on this device", "مسودة على هذا الجهاز");
+      }
+    } catch {
+      // The saved server revision remains available when local storage is blocked.
+    }
+  }
+
+  function storeDraft() {
+    try {
+      localStorage.setItem(draftKey(), JSON.stringify({recipe, version: version || null}));
+      status = t("Draft on this device", "مسودة على هذا الجهاز");
+    } catch {
+      status = t("Unsaved changes", "تعديلات غير محفوظة");
+    }
+  }
+
+  const colorways = [
+    ["Liwa", "ليوا", ["madder","sand","ink","ivory"]],
+    ["Indigo", "نيلي", ["indigo","ivory","ink","sand"]],
+    ["Olive", "زيتوني", ["olive","sand","ink","ivory"]],
+  ];
+  const yarnLabels = [
+    ["Base", "الأساس"], ["Accent", "لمسة لونية"], ["Ground", "الخلفية"], ["Detail", "إبراز"],
+  ];
+  function el(tag, props = {}, children = []) {
+    const element = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === "class") element.className = value;
+      else if (key === "text") element.textContent = value;
+      else element.setAttribute(key, value);
+    }
+    element.append(...children);
+    return element;
+  }
+
+  function button(text, handler, classes = "button outlined small", props = {}) {
+    const result = el("button", {type:"button", class:classes, text, ...props});
+    result.addEventListener("click", handler);
+    return result;
+  }
+
+  function change(next, redraw = true) {
+    if (JSON.stringify(recipe) === JSON.stringify(next)) return;
+    back.push(clone(recipe));
+    if (back.length > 80) back.shift();
+    forward = [];
+    recipe = next;
+    storeDraft();
+    if (redraw) draw();
+    else updatePreview();
+  }
+
+  function patch(update) {
+    const next = clone(recipe);
+    update(next);
+    change(next);
+  }
+
+  function swapHistory(source, destination) {
+    if (source.length === 0) return;
+    destination.push(recipe);
+    recipe = source.pop();
+    storeDraft();
+    draw();
+  }
+
+  function selector(id, values, value, handler) {
+    const input = el("select", {id});
+    for (const [val, label] of values) input.append(el("option",{value:val,text:label}));
+    input.value = value;
+    input.addEventListener("change", () => handler(input.value));
+    return input;
+  }
+
+  function palette() {
+    const options = $("palette-options");
+    options.replaceChildren();
+    for (const [index, yarn] of recipe.palette.entries()) {
+      const [label, arabic] = yarnLabels[index];
+      const control = selector(`yarn-${index}`,Object.entries(colors).map(([key, names]) =>
+        [key,t(names[0], names[1])]), yarn, value => patch(next => {
+        const previous = next.palette.indexOf(value);
+        if (previous !== -1) next.palette[previous] = yarn;
+        next.palette[index] = value;
+      }));
+      control.setAttribute("aria-label", t(label, arabic));
+      options.append(el("label",{class:"yarn",for:control.id},[
+        el("span",{class:`swatch yarn-${yarn}`,"aria-hidden":"true"}),
+        el("span",{class:"yarn-name",text:t(label,arabic)}),
+        control,
+      ]));
+    }
+    $("palette-count").textContent = t(`${recipe.palette.length} yarns`,`${recipe.palette.length} ألوان`);
+    $("colorways").replaceChildren(...colorways.map(([en, ar, yarns], index) => {
+      const values = yarns.slice(0, rules.max_colors);
+      const option = button("", () => patch(next => {
+        next.palette = values;
+        next.bands.forEach(band => { band.color = Math.min(band.color, values.length - 1); });
+      }), "colorway", {id:`colorway-${index}`,"aria-pressed": String(values.join() === recipe.palette.join())});
+      option.append(el("span",{class:"colorway-dots","aria-hidden":"true"},
+        values.map(yarn => el("span",{class:`yarn-${yarn}`}))),el("span",{text:t(en,ar)}));
+      return option;
+    }));
+  }
+
+  function bands() {
+    selected = Math.max(0, Math.min(selected, recipe.bands.length - 1));
+    $("band-count").textContent = t(`${recipe.bands.length} bands`,`${recipe.bands.length} أشرطة`);
+    const row = $("band-selectors");
+    row.replaceChildren(...recipe.bands.map((band, index) => button(
+      String(index+1), () => { selected = index; bands(); $(`select-band-${index}`).focus(); }, "band-select",
+      {id:`select-band-${index}`,"aria-label":t(`Edit band ${index+1}`,`تعديل الشريط ${index+1}`),
+       "aria-pressed":String(index === selected)})));
+    const band = recipe.bands[selected];
+    const controls = $("band-controls");
+    controls.replaceChildren();
+    if (!band) {
+      controls.append(button(t("Add band","أضف شريطاً"), () => patch(next => {
+        next.bands.push({motif:rules.motifs[0],repeat:1,color:1,mirror:false});
+      })));
+      return;
+    }
+    const motifValues = [...new Set([...rules.motifs,band.motif])];
+    const motifInput = selector("motif",motifValues.map(key => [key,t(motifs[key].name,motifs[key].ar)]),
+      band.motif, value => patch(next => {
+        next.bands[selected] = {...band,motif:value,mirror:false};
+      }));
+    const repeats = Array.from({length:Math.max(rules.max_repeat,band.repeat)},(_,i) => [i+1,i+1]);
+    const repeatInput = selector("repeat",repeats,band.repeat,value => patch(next => {
+      next.bands[selected].repeat = Number(value);
+    }));
+    const colorInput = selector("band-yarn",recipe.palette.slice(1).map((key, i) =>
+      [i+1,t(colors[key][0],colors[key][1])]),band.color,value => patch(next => {
+        next.bands[selected].color = Number(value);
+      }));
+    controls.append(el("div",{class:"band-fields"},[
+      el("label",{class:"field-label",for:"motif",text:t("Motif","الزخرفة")},[motifInput]),
+      el("label",{class:"field-label",for:"repeat",text:t("Repeats","التكرار")},[repeatInput]),
+      el("label",{class:"field-label",for:"band-yarn",text:t("Band yarn","خيط الشريط")},[colorInput]),
+    ]));
+    if (motifs[band.motif].mirror) {
+      const flip = el("input",{type:"checkbox",id:"mirror"});
+      flip.checked = band.mirror;
+      flip.addEventListener("change",() => patch(next => { next.bands[selected].mirror = flip.checked; }));
+      controls.append(el("label",{class:"checkbox",for:"mirror"},[flip,t("Mirror motif","اعكس الزخرفة")]));
+    }
+    function move(offset) {
+      const from = selected;
+      selected += offset;
+      patch(next => {
+        [next.bands[from], next.bands[selected]] = [next.bands[selected], next.bands[from]];
+      });
+    }
+    function insert(duplicate) {
+      const newBand = duplicate ? clone(band) : {motif:rules.motifs[0],repeat:1,color:1,mirror:false};
+      selected++;
+      patch(next => next.bands.splice(selected,0,newBand));
+    }
+    const controlsList = [
+      ["band-earlier","←", "←", () => move(-1), selected === 0, t("Move band earlier","انقل الشريط للأمام")],
+      ["band-later","→", "→", () => move(1), selected === recipe.bands.length - 1, t("Move band later","انقل الشريط للخلف")],
+      ["band-add","Add","أضف",() => insert(false),recipe.bands.length >= rules.max_bands],
+      ["band-copy","Duplicate","كرّر",() => insert(true),recipe.bands.length >= rules.max_bands],
+      ["band-remove","Remove","احذف",() => patch(next => next.bands.splice(selected,1)),recipe.bands.length === 1],
+    ];
+    controls.append(el("div",{class:"band-actions"},controlsList.map(([id,en,ar,fn,disabled,label]) => {
+      const control = button(t(en,ar),fn,"button outlined small",{id,"aria-label":label || t(en,ar)});
+      control.disabled = disabled;
+      return control;
+    })));
+    controls.append(button(t("Clear bands","امسح الأشرطة"),
+      () => patch(next => { next.bands = []; }),"plain-btn"));
+  }
+
+  function updatePreview() {
+    const product = products[recipe.product];
+    const name = t(product.name,product.ar);
+    window.SaduWeave.paint($("weave"), recipe, colors, {detail,label:t(`Live ${name.toLowerCase()} design`,`معاينة تصميم ${name}`)});
+    $("product-name").textContent = name;
+    $("product-size").textContent = `${product.width} × ${product.length} mm`;
+    $("product-price").textContent = t(`AED ${product.item/100}`,`${product.item/100} د.إ`);
+    $("product-days").textContent = `${product.days.join("–")} ${t("days to make","يوماً للنسج")}`;
+    document.querySelectorAll("[data-product]").forEach(button => {
+      button.setAttribute("aria-pressed",String(button.dataset.product === recipe.product));
+    });
+    $("save-status").lastElementChild.textContent = status;
+    $("undo").disabled = back.length === 0;
+    $("redo").disabled = forward.length === 0;
+    $("flat-mode").setAttribute("aria-pressed", String(!detail));
+    $("mock-mode").setAttribute("aria-pressed", String(detail));
+  }
+
+  function draw() {
+    const focus = document.activeElement?.id;
+    palette();
+    bands();
+    $("inscription").value = recipe.inscription;
+    $("inscription").disabled = !rules.allow_text;
+    updatePreview();
+    if (focus && document.activeElement === document.body) $(focus)?.focus();
+    if (recipe.rules_version !== rules.version) showStale();
+    else if ($("studio-alert").dataset.stale) clearAlert();
+  }
+
+  function showStale() {
+    const alert = $("studio-alert");
+    alert.dataset.stale = "true";
+    alert.hidden = false;
+    alert.replaceChildren(t("The studio rules have changed. Review your design using the current rules.",
+      "تغيّرت قواعد الاستوديو. راجع التصميم وفق القواعد الحالية."),
+    button(t("Apply current rules", "طبّق القواعد الحالية"), () => patch(next => {
+      next.rules_version = rules.version;
+      next.palette = next.palette.slice(0,rules.max_colors);
+      next.bands = next.bands.slice(0,rules.max_bands).map(band => ({
+        ...band,
+        motif: rules.motifs.includes(band.motif) ? band.motif : rules.motifs[0],
+        repeat: Math.min(band.repeat,rules.max_repeat),
+        color: Math.min(band.color,next.palette.length-1),
+        mirror: rules.motifs.includes(band.motif) && band.mirror,
+      }));
+      if (!rules.allow_text) next.inscription = "";
+    })));
+  }
+
+  function clearAlert() {
+    const alert = $("studio-alert");
+    alert.hidden = true;
+    delete alert.dataset.stale;
+  }
+
+  async function send(url, extra = {}) {
+    const result = await fetch(url, {method:"POST", headers:{
+      "Content-Type":"application/json","X-CSRF-Token":data.csrf,
+    }, body:JSON.stringify({recipe:{...recipe,locale:data.locale},design,version,...extra})});
+    const payload = await result.json();
+    if (!result.ok) throw new Error(payload.error);
+    return payload;
+  }
+
+  async function save(openLink) {
+    const key = draftKey();
+    const savedRecipe = recipe;
+    const result = await send("/api/designs");
+    design = result.design;
+    version = result.version;
+    status = t(`Saved revision ${version}`,`تم حفظ الإصدار ${version}`);
+    try { localStorage.removeItem(key); } catch { /* storage can be unavailable */ }
+    if (recipe !== savedRecipe) storeDraft();
+    const url = new URL(window.location.href);
+    if (!data.order) {
+      url.pathname = data.studioUrl;
+      url.search = new URLSearchParams({design}).toString();
+      window.history.replaceState(null,"",url);
+    }
+    updatePreview();
+    if (openLink) {
+      $("resume-link").value = new URL(result.resume, window.location.origin).href;
+      $("copy-link").textContent = t("Copy link","نسخ الرابط");
+      $("save-dialog").showModal();
+    }
+  }
+
+  function report(error, id) {
+    const target = $(id);
+    target.textContent = error.message || t("Try again.","حاول مرة أخرى.");
+    target.hidden = false;
+  }
+
+  $("undo").onclick = () => swapHistory(back,forward);
+  $("redo").onclick = () => swapHistory(forward,back);
+  $("flat-mode").onclick = () => { detail = false; updatePreview(); };
+  $("mock-mode").onclick = () => { detail = true; updatePreview(); };
+  const productDrafts = new Map();
+  $("reset").onclick = () => change(clone(data.starters[recipe.product]));
+  $("product-picker").addEventListener("click", event => {
+    const button = event.target.closest("[data-product]");
+    if (!button) return;
+    detail = false;
+    const product = button.dataset.product;
+    if (product === recipe.product) {
+      updatePreview();
+      return;
+    }
+    productDrafts.set(recipe.product,clone(recipe));
+    change(clone(productDrafts.get(product) || data.starters[product]));
+  });
+  $("inscription").addEventListener("input",event => {
+    change({...recipe,inscription:event.target.value},false);
+  });
+
+  $("save-design").onclick = async () => {
+    if (busy) return;
+    busy = true;
+    $("save-design").disabled = true;
+    try {
+      await save(true);
+      clearAlert();
+    } catch (error) {
+      if (recipe.rules_version !== rules.version) showStale();
+      else report(error,"studio-alert");
+    } finally {
+      busy = false;
+      $("save-design").disabled = false;
+    }
+  };
+  $("copy-link").onclick = async () => {
+    $("resume-link").select();
+    try {
+      await navigator.clipboard.writeText($("resume-link").value);
+      $("copy-link").textContent = t("Copied","تم النسخ");
+    } catch {
+      $("copy-link").textContent = t("Link selected","تم تحديد الرابط");
+    }
+  };
+  $("show-request").onclick = () => {
+    $("request-error").hidden = true;
+    $("request-dialog").showModal();
+  };
+  $("request-form").onsubmit = async event => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    const submit = event.currentTarget.querySelector("button");
+    submit.disabled = true;
+    $("request-error").hidden = true;
+    try {
+      await save(false);
+      const response = await send("/api/quote-requests", {route:$("route").value,order:data.order});
+      window.location.assign(response.url);
+    } catch (error) {
+      report(error,"request-error");
+    } finally {
+      busy = false;
+      submit.disabled = false;
+    }
+  };
+
+  readDraft();
+  draw();
+})();

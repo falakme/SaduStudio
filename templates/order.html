@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% from "components.html" import icon %}
+{% macro open_form(action, class='stack') %}
+<form class="{{ class }}" method="post" action="{{ url_for('command',order_id=row.id,action=action) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+{% endmacro %}
+{% macro submit(label, class='button primary') %}<button class="{{ class }}">{{ label }}</button>{% endmacro %}
+{% block title %}{{ tr('Commission','طلب') }} {{ row.id[:8]|upper }} · Sadu Studio{% endblock %}
+{% block head %}
+<script id="order-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
+<script src="{{ url_for('static', filename='weave.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<section class="hero detail-hero">
+  <a class="back-link" href="{{ url_for({'buyer':'orders','maker':'seller','operator':'operator'}[role]) }}">← {{ tr('Back to commissions','العودة إلى الطلبات') }}</a>
+  <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('COMMISSION','الطلب') }} {{ row.id[:8]|upper }}</p>
+  <h1>{{ tr(product.name, product.ar) }}</h1>
+  <p><span class="pill {{ row.state }}">{{ state_name(row.state) }}</span> <span class="revision">{{ tr('Design revision','إصدار التصميم') }} {{ row.revision }}</span></p>
+</section>
+<div class="desk-grid">
+  <div class="desk-aside">
+    <section class="panel">
+      <div class="panel-head"><h2>{{ tr('Design preview','معاينة التصميم') }}</h2><span class="muted small-text"><bdi>{{ product.width }} × {{ product.length }} mm</bdi></span></div>
+      <div id="order-preview" class="order-preview" data-weave="order-weave" data-label="{{ tr('Saved textile design','التصميم المحفوظ') }}"></div>
+      {% if recipe.inscription %}
+      <div class="preview-note"><strong>{{ tr('Woven name','الاسم المنسوج') }}</strong> <bdi>{{ recipe.inscription }}</bdi></div>
+      {% endif %}
+    </section>
+    {% if record %}
+    <section class="panel padded qr-card">
+      <img src="{{ url_for('qr',token=record.token) }}" alt="{{ tr('QR code for verification','رمز التحقق') }}" width="110" height="110">
+      <div><h2>{{ tr('Demo provenance','سجل المصدر التجريبي') }}</h2>
+        <p>{{ tr('Revoked','ملغى') if record.revoked else tr('Scan the code to open the public record.','امسح الرمز لعرض السجل العام.') }}</p>
+        <a class="button outlined small" href="{{ url_for('verify',token=record.token) }}">{{ tr('View public record','عرض السجل العام') }}{{ icon('arrow', 16) }}</a>
+        {% if role == 'operator' and not record.revoked %}{{ open_form('revoke') }}{{ submit(tr('Revoke record','إلغاء السجل'),'plain-btn') }}</form>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+    <section class="panel padded">
+      <h2>{{ tr('Timeline','التسلسل الزمني') }}</h2>
+      <ol class="timeline">
+        {% for event in events %}
+        <li><strong>{{ state_name(event.state) }}</strong><time>{{ date(event.at) }}</time>
+          {% if event.note and (event.actor != 'allocation' or role == 'operator') %}<p>{{ event.note }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+
+  <aside class="desk-aside">
+    <section class="panel padded">
+      <h2>{% if role == 'maker' %}{{ tr('Work details','تفاصيل العمل') }}{% else %}{{ tr('Quote and fulfilment','عرض السعر والتسليم') }}{% endif %}</h2>
+      {% if role == 'maker' %}
+      <dl class="breakdown">
+        <div><dt>{{ tr('Estimated work','العمل التقديري') }}</dt><dd>{{ offer.hours }} h</dd></div>
+        <div><dt>{{ tr('Demo net payout','صافي الأجر التجريبي') }}</dt><dd>{{ aed(offer.payout) }}</dd></div>
+        {% if offer.state == 'open' %}<div><dt>{{ tr('Respond by','موعد الرد') }}</dt><dd>{{ date(offer.expires) }}</dd></div>{% endif %}
+      </dl>
+      <p class="muted small-text">{{ tr('Simulated work and payout. No funds are transferred.','عمل وأجر تجريبيان دون تحويل أموال.') }}</p>
+      {% else %}
+      {% set issued = quote and row.state in ['quote_issued','ready','weaving','quality','dispatch_ready','dispatched','delivered'] %}
+      <dl class="breakdown">
+        <div><dt>{{ tr('Route','طريقة الاستلام') }}</dt><dd>{{ tr(routes[row.route][0],routes[row.route][1]) }}</dd></div>
+        <div><dt>{{ tr('Item','القطعة') if issued else tr('Estimated item','السعر التقديري') }}</dt><dd>{{ aed(quote.item if issued else item) }}</dd></div>
+        <div><dt>{{ tr('Estimated making time','مدة النسج التقديرية') }}</dt><dd>{{ product.days|join('–') }} {{ tr('days','يوماً') }}</dd></div>
+        <div><dt>{{ tr('Delivery','الشحن') }}</dt><dd>{{ aed(quote.delivery if issued else delivery) }}</dd></div>
+        {% if issued %}
+        <div class="total"><dt>{{ tr('Quote total','إجمالي العرض') }}</dt><dd>{{ aed(quote.item + quote.delivery) }}</dd></div>
+        {% if row.state == 'quote_issued' %}<div><dt>{{ tr('Valid until','صالح حتى') }}</dt><dd>{{ date(quote.expires) }}</dd></div>{% endif %}
+        <div><dt>{{ tr('Design / Quote / Terms','التصميم / العرض / الشروط') }}</dt><dd>r{{ quote.revision }} / v{{ quote.version }} / {{ quote.policy }}</dd></div>
+        {% endif %}
+      </dl>
+      {% if issued and quote.note %}<p>{{ quote.note }}</p>{% endif %}
+      <p class="muted small-text">{{ tr('Delivery timing and any international duties require confirmation. No charge applies.',
+                'يلزم تأكيد مدة الشحن وأي رسوم دولية. لا توجد رسوم فعلية.') }}</p>
+      {% endif %}
+    </section>
+
+    <section class="panel padded actions">
+      <h2>{{ tr('Next step','الخطوة التالية') }}</h2>
+      {% if role == 'buyer' %}
+        {% if row.state == 'quote_issued' %}
+          {{ open_form('assent') }}
+            <input type="hidden" name="quote" value="{{ quote.id }}">
+            <label class="checkbox"><input type="checkbox" name="assent" value="yes" required>
+              {{ tr('I approve this exact design and quote. This demo creates no charge or production obligation.',
+                    'أوافق على هذا التصميم والعرض. لا ينتج عن العرض التجريبي أي رسوم أو التزام بالإنتاج.') }}</label>
+            {{ submit(tr('Approve demo quote','وافق على العرض التجريبي')) }}
+          </form>
+        {% elif row.state == 'changes' %}
+          <p>{{ row.review_note }}</p>
+          <a class="button primary" href="{{ url_for('studio',order=row.id) }}">{{ tr('Edit design','عدّل التصميم') }}{{ icon('arrow', 17) }}</a>
+        {% elif row.state in ['review','offer_open','offer_accepted','waitlisted'] %}
+          <p class="muted">{{ tr('Check back here for the review outcome and final quote.','عد إلى هنا للاطلاع على نتيجة المراجعة وعرض السعر.') }}</p>
+        {% else %}
+          <p class="muted">{{ tr('Follow progress in the timeline.','تابع تقدم العمل في التسلسل الزمني.') }}</p>
+        {% endif %}
+        {% if row.state in ['review','changes','offer_open','offer_accepted','waitlisted','quote_issued','ready'] %}
+          {{ open_form('cancel') }}{{ submit(tr('Cancel request','ألغِ الطلب'),'button outlined') }}</form>
+        {% endif %}
+      {% elif role == 'maker' %}
+        {% if row.state == 'offer_open' %}
+          <p>{{ tr('Confirm the design and hours before taking this work.','راجعي التصميم والساعات قبل قبول العمل.') }}</p>
+          {{ open_form('accept') }}<input type="hidden" name="offer" value="{{ offer.id }}">{{ submit(tr('Accept offer','اقبلي العرض')) }}</form>
+          {{ open_form('decline') }}<input type="hidden" name="offer" value="{{ offer.id }}">{{ submit(tr('Decline offer','ارفُضي العرض'),'button outlined') }}</form>
+          <details class="change-form"><summary>{{ tr('Request design changes','اطلبي تعديلاً على التصميم') }}{{ icon('chevron', 17) }}</summary>
+            {{ open_form('maker_changes') }}
+              <input type="hidden" name="offer" value="{{ offer.id }}">
+              <label class="field-label">{{ tr('Reason for the buyer','السبب للمشتري') }}<textarea name="note" required maxlength="300"></textarea></label>
+              {{ submit(tr('Send back for changes','أعيدي الطلب للتعديل'),'button outlined') }}
+            </form>
+          </details>
+        {% elif row.state == 'ready' %}
+          {{ open_form('start') }}{{ submit(tr('Start weaving','ابدئي النسج')) }}</form>
+        {% elif row.state == 'weaving' %}
+          {{ open_form('finish') }}
+            <label class="checkbox"><input type="checkbox" name="attribution" value="yes">{{ tr('Show this demo maker name on the public record','أظهري اسم الحرفية التجريبي في سجل المصدر') }}</label>
+            {{ submit(tr('Submit for quality review','أرسلي لمراجعة الجودة')) }}
+          </form>
+        {% else %}
+          <p class="muted">{{ tr('Follow updates in the timeline.','تابعي التحديثات في التسلسل الزمني.') }}</p>
+        {% endif %}
+        {% if row.accepted_quote %}
+        <a class="button outlined" href="{{ url_for('work_order',order_id=row.id) }}">{{ tr('Open work sheet','افتحي ورقة العمل') }}</a>
+        {% endif %}
+      {% else %}
+        {% if row.state == 'review' %}
+          {{ open_form('review') }}
+            {% if recipe.inscription %}
+            <label class="checkbox"><input type="checkbox" name="proof" value="yes" required>{{ tr('I reviewed the woven lettering and its spelling.','راجعت شكل الحروف المنسوجة وتهجئتها.') }}</label>
+            {% endif %}
+            {{ submit(tr('Approve design and allocate','اعتمد التصميم ووزّع الطلب')) }}
+          </form>
+        {% elif row.state == 'waitlisted' %}
+          {{ open_form('retry') }}{{ submit(tr('Start new offer cycle','ابدأ دورة عروض جديدة')) }}</form>
+        {% elif row.state in ['offer_accepted','quote_issued'] %}
+          {{ open_form('quote') }}
+            <div class="numeric-fields"><label class="field-label">{{ tr('Item (AED)','القطعة (د.إ)') }}<input required type="number" name="item" min="0" max="100000" value="{{ (quote.item if row.state == 'quote_issued' else item) // 100 }}"></label>
+            <label class="field-label">{{ tr('Delivery (AED)','التوصيل (د.إ)') }}<input required type="number" name="delivery" min="0" max="100000" value="{{ quote.delivery // 100 if row.state == 'quote_issued' else (delivery // 100 if delivery is not none else '') }}"></label></div>
+            <label class="field-label">{{ tr('Delivery window and terms','موعد التسليم والشروط') }}<textarea name="note" maxlength="300" {% if row.route == 'international' %}required{% endif %}>{{ quote.note if row.state == 'quote_issued' else '' }}</textarea></label>
+            {{ submit(tr('Issue revised quote','أصدر عرضاً معدلاً') if row.state == 'quote_issued' else tr('Issue quote','أصدر عرض السعر')) }}
+          </form>
+        {% elif row.state == 'quality' %}
+          {{ open_form('quality_pass') }}
+            <label class="checkbox"><input type="checkbox" name="inspection" value="yes" required>{{ tr('Confirm the dimensions, colors, inscription and finish for this simulated inspection.','أكّد المقاسات والألوان والنص والتشطيب في الفحص التجريبي.') }}</label>
+            {{ submit(tr('Pass and issue demo QR','اعتمد وأصدر رمز التحقق') ) }}
+          </form>
+          {{ open_form('rework') }}
+            <label class="field-label">{{ tr('Rework reason','سبب إعادة العمل') }}<textarea name="note" required maxlength="300"></textarea></label>
+            {{ submit(tr('Request rework','اطلب إعادة العمل'),'button outlined') }}
+          </form>
+        {% elif row.state == 'dispatch_ready' %}
+          {{ open_form('dispatch') }}{{ submit(tr('Mark dispatched / ready for pickup','سجّل الإرسال أو الجاهزية للاستلام')) }}</form>
+        {% elif row.state == 'dispatched' %}
+          {{ open_form('deliver') }}{{ submit(tr('Mark delivered','سجّل التسليم')) }}</form>
+        {% endif %}
+        {% if row.state in ['review','waitlisted','offer_open','offer_accepted','quote_issued'] %}
+          <details class="change-form"><summary>{{ tr('Request design changes','اطلب تعديلاً على التصميم') }}{{ icon('chevron', 17) }}</summary>
+            {{ open_form('changes') }}
+              <label class="field-label">{{ tr('Reason for the buyer','السبب للمشتري') }}<textarea name="note" required maxlength="300"></textarea></label>
+              {{ submit(tr('Send back for changes','أعد الطلب للتعديل'),'button outlined') }}
+            </form>
+          </details>
+        {% endif %}
+        {% if offer %}<p class="muted small-text">{{ tr('Assigned demo maker','الحرفية التجريبية') }} · {{ offer.name }} · {{ offer.hours }} h · {{ aed(offer.payout) }}</p>{% endif %}
+        {% if row.accepted_quote %}
+          <a class="button outlined" href="{{ url_for('work_order',order_id=row.id) }}">{{ tr('Open work sheet','افتح ورقة العمل') }}</a>
+        {% endif %}
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
