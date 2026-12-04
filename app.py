@@ -47,6 +47,14 @@ db_path = data_dir / "sadu.sqlite"
 s.initialize(db_path)
 app.teardown_appcontext(s.close_db)
 
+# Provision the Operations account on a new deployment when configured.
+bootstrap_password = os.environ.get("SADU_OPERATIONS_PASSWORD")
+if bootstrap_password:
+    with app.app_context(), s.write(s.database(db_path)):
+        s.database(db_path).execute("""INSERT INTO accounts (id, email, password_hash, locale, created, role)
+            VALUES (?, ?, ?, 'en', ?, 'operator') ON CONFLICT(email) DO NOTHING""",
+            (s.uid(), s.OPERATIONS_EMAIL, generate_password_hash(bootstrap_password), s.now()))
+
 STATES = {
     "review": ("In review", "قيد المراجعة"), "changes": ("Changes requested", "تعديلات مطلوبة"),
     "eligible": ("Ready for allocation", "جاهز للتوزيع"), "offer_open": ("Maker offer open", "العرض لدى الحرفية"),
