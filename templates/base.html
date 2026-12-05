@@ -16,7 +16,9 @@
   <script src="{{ url_for('static', filename='product-media.js') }}" defer></script>
   <script src="{{ url_for('static', filename='ui.js') }}" defer></script>
   <script src="{{ url_for('static', filename='refinement.js') }}" defer></script>
+  {% if account and not public and ((role != 'operator' and account_role != 'operator') or (role == 'operator' and account_role == 'operator')) %}<script src="{{ url_for('static', filename='nav-unread.js') }}" defer></script>{% endif %}
   {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
 </head>
 <body class="page-{{ page|default('public') }} role-{{ role|default('public') }}">
   <a class="skip" href="#main">{{ tr('Skip to content','تخطّ إلى المحتوى') }}</a>
@@ -35,28 +37,27 @@
         {% if role == 'buyer' %}
           <a class="nav-link" href="{{ url_for('story') }}">{{ tr('Shop','تسوّق') }}</a>
           {% if account %}
-          <a class="nav-link" href="{{ url_for('account_page') }}#saved-title">{{ tr('My designs','تصاميمي') }}</a>
           <a class="nav-link" href="{{ url_for('orders') }}">{{ tr('My orders','طلباتي') }}</a>
           {% endif %}
         {% elif role == 'maker' %}
           <a class="nav-link" href="{{ url_for('seller') }}">{{ tr('My work','أعمالي') }}</a>
         {% else %}
           <a class="nav-link" href="{{ url_for('operator') }}">{{ tr('Marketplace management','إدارة السوق') }}</a>
-          <a class="nav-link" href="{{ url_for('market.support_queue') }}">{{ tr('Support requests','طلبات الدعم') }}</a>
+          <a class="nav-link nav-messages" href="{{ url_for('market.support_queue') }}" data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}">{{ tr('Support requests','طلبات الدعم') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread support activity','تحديثات دعم غير مقروءة') }}</span></a>
         {% endif %}
         {% if account and role != 'operator' %}
-          <a class="nav-link" href="{{ url_for('market.inbox') }}">{{ tr('Messages','الرسائل') }}</a>
+          <a class="nav-link nav-messages" href="{{ url_for('market.inbox') }}" data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}">{{ tr('Messages','الرسائل') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread messages','رسائل غير مقروءة') }}</span></a>
           <a class="nav-link" href="{{ url_for('market.notifications') }}">{{ tr('Updates','التنبيهات') }}</a>
         {% endif %}
       </nav>
       {% endif %}
       <div class="top-tools{{ ' top-tools-account' if not public }}">
-        <span class="demo"><span></span>{{ tr('Demo mode','وضع العرض') }}</span>
         {% if not public %}
         {% if account %}
         <a class="top-account" href="{{ url_for('account_page') }}"{% if page == 'account' %} aria-current="page"{% endif %}>{{ tr('Account','الحساب') }}</a>
-        {% elif page != 'auth' %}
-        <a class="top-account" href="{{ sign_in_url }}">{{ tr('Sign in','دخول') }}</a>
+        {% else %}
+        <a class="top-account top-sign-in" href="{{ url_for('sign_in', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign in','دخول') }}</a>
+        <a class="top-account top-sign-up" href="{{ url_for('register', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign up','إنشاء حساب') }}</a>
         {% endif %}
         <form method="post" action="{{ url_for('language') }}">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
@@ -72,7 +73,7 @@
   </main>
   <footer class="foot">
     <span>{{ icon('logo', 15) }} Sadu Studio</span>
-    <span>{{ tr('Liwa, Al Dhafra · Tatweer Hackathon','ليوا، الظفرة · هاكاثون تطوير') }}</span>
+    <span><a href="https://falak.me">Falak.me</a> · {{ tr('Tatweer Hackathon','هاكاثون تطوير') }}</span>
   </footer>
 </body>
 </html>

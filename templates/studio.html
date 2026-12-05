@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='studio-art.css') }}">
 <script id="studio-data" type="application/json">{{ boot|tojson }}</script>
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
+<script src="{{ url_for('static', filename='select-menu.js') }}" defer></script>
+<script src="{{ url_for('static', filename='shipping.js') }}" defer></script>
 <script src="{{ url_for('static', filename='studio.js') }}" defer></script>
 {% endblock %}
 {% block content %}
@@ -53,7 +55,7 @@
       <button type="button" id="save-design" class="button outlined small">{{ icon('save', 16) }}{{ tr('Save design','حفظ التصميم') if account else tr('Sign in to save','سجّل الدخول للحفظ') }}</button>
     </div>
     <div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('Preview uses synthetic motifs. Texture and yarn colors are approximate.',
-                'تستخدم المعاينة زخارف تجريبية. الملمس وألوان الخيوط تقريبية.') }}</span></div>
+                'تستخدم المعاينة زخارف تمثيلية. الملمس وألوان الخيوط تقريبية.') }}</span></div>
   </section>
 
   <aside class="controls">
@@ -165,7 +167,7 @@
         <span class="time">{{ icon('clock', 15) }}<span id="product-days">{{ product.days|join('–') }} {{ tr('days to make','يوماً للنسج') }}</span></span>
       </div>
       <button type="button" id="show-request" class="button primary wide">{{ tr('Ask a weaver to make this','اطلب من حرفية تنفيذها') }}{{ icon('arrow', 18) }}</button>
-      <p class="muted small-text">{{ tr('No address or payment now. A weaver will confirm first.','لا حاجة لعنوان أو دفع الآن. ستؤكد الحرفية أولاً.') }}</p>
+      <p class="muted small-text">{{ tr('Choose delivery before sending your request. No payment is taken now.','اختر طريقة الاستلام قبل إرسال الطلب. لا يتم الدفع الآن.') }}</p>
     </section>
   </aside>
 </div>
@@ -194,11 +196,18 @@
       <div><dt>{{ tr('Design status','حالة التصميم') }}</dt><dd id="request-status">{{ tr('Starter design','تصميم أولي') }}</dd></div>
     </dl>
   </div>
-  <p>{{ tr('This is a request, not a purchase. A weaver will check the design and let you know if they can make it. You choose delivery and pay only after they accept.','هذا طلب وليس عملية شراء. ستراجع الحرفية التصميم وتخبرك إن كان بإمكانها تنفيذه. تختار التوصيل وتدفع بعد قبولها فقط.') }}</p>
+  <p>{{ tr('Choose how you would like to receive your piece. A weaver will review your design before you confirm the order.','اختر طريقة استلام قطعتك. ستراجع الحرفية التصميم قبل تأكيد الطلب.') }}</p>
   <form id="request-form">
-    <p class="request-next-step">{{ tr('1. Send your design · 2. Hear from a weaver · 3. Choose delivery and checkout','١. أرسل التصميم · ٢. انتظر رد الحرفية · ٣. اختر التوصيل وأكمل الطلب') }}</p>
+    <div class="delivery-choice"><label class="field-label" for="request-route">{{ tr('How would you like to receive it?','كيف تود استلام القطعة؟') }}</label>
+      <select id="request-route" name="route" data-custom-select><option value="pickup" {% if boot.route == 'pickup' %}selected{% endif %}>{{ tr('Local pickup · Liwa','استلام محلي · ليوا') }}</option><option value="uae" {% if boot.route == 'uae' %}selected{% endif %}>{{ tr('UAE delivery','توصيل داخل الإمارات') }}</option><option value="international" {% if boot.route == 'international' %}selected{% endif %}>{{ tr('International delivery','شحن دولي') }}</option></select>
+      <div class="shipping-region" hidden><label class="field-label" for="request-region">{{ tr('Destination region','منطقة الوجهة') }}</label><select id="request-region" name="shipping_region" data-custom-select><option value="world">{{ tr('Rest of the world','بقية دول العالم') }}</option><option value="gulf">{{ tr('Gulf countries','دول الخليج') }}</option></select><p class="delivery-note">{{ tr('Gulf: Bahrain, Kuwait, Oman, Qatar and Saudi Arabia.','الخليج: البحرين والكويت وعُمان وقطر والسعودية.') }}</p></div>
+      <p class="delivery-note"><span>{{ tr('Estimated shipping','الشحن التقديري') }}: </span><strong id="request-shipping" data-gulf="{{ shipping_base.gulf }}" data-world="{{ shipping_base.world }}" data-uae="{{ routes.uae[2] }}"></strong></p>
+      <p class="delivery-note shipping-disclosure" hidden>{{ tr('Estimated base: AED 25 for the Gulf or AED 45 elsewhere, plus 5% of the item price, rounded up to AED 5. Customs duties and taxes are not included. Include the destination country in your address.','السعر التقديري يبدأ من ٢٥ د.إ للخليج أو ٤٥ د.إ لبقية العالم، بالإضافة إلى ٥٪ من سعر القطعة، ويُقرّب لأعلى إلى ٥ د.إ. لا يشمل الرسوم الجمركية والضرائب. أضف بلد الوجهة إلى العنوان.') }}</p>
+      <label class="field-label request-address" for="request-address" hidden>{{ tr('Delivery address','عنوان التوصيل') }}<textarea id="request-address" name="address" rows="3" maxlength="500" placeholder="{{ tr('Country, city, street and building','البلد والمدينة والشارع والمبنى') }}"></textarea></label>
+    </div>
+    <p class="request-next-step">{{ tr('Send your design · Hear from a weaver · Confirm your order','أرسل التصميم · انتظر رد الحرفية · أكّد طلبك') }}</p>
     <p id="request-error" class="warning" role="alert" hidden></p>
-    <button class="button primary wide">{{ tr('Send design request','أرسل طلب التصميم') }}{{ icon('arrow', 18) }}</button>
+    <button type="submit" class="button primary wide">{{ tr('Send design request','أرسل طلب التصميم') }}{{ icon('arrow', 18) }}</button>
   </form>
 </dialog>
 {% endblock %}

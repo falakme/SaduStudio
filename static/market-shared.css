@@ -107,8 +107,50 @@
 .market-activity-list li > p { width: 100%; padding: 0 0 12px; color: #655b53; font-size: 12px; }
 .market-activity-list li > form { padding-bottom: 12px; }
 .market-activity-list li > form button { min-height: 36px; padding: 6px 12px; border: 1px solid #c9b7ac; color: #702d37; background: #fbf8f1; font-size: 12px; font-weight: 700; }
+
+/* Notifications are separate, comfortably spaced updates. */
+.page-notifications .market-activity-list { display: grid; gap: 10px; margin: 24px 0 0; border: 0; }
+.page-notifications .market-activity-list li { border: 0; }
+.page-notifications .market-activity-list li > form { padding: 0; }
+.page-notifications .market-activity-list li > form button {
+  min-height: 68px; padding: 15px 18px; gap: 8px 18px; border: 1px solid #dfd2c5;
+  border-radius: 10px; background: #fbf7f0; color: #251e21; font-size: 14px;
+}
+.page-notifications .market-activity-list button strong { flex: 1 1 220px; }
+.page-notifications .market-activity-list button bdi { color: #756b64; font-size: 12px; font-weight: 500; }
+.page-notifications .market-activity-list button span { padding: 4px 9px; border-radius: 999px; background: #f0e2dc; color: #702d37; font-size: 11px; }
+.page-notifications .market-activity-list button:hover { background: #f3eae2; border-color: #bea89b; }
+.support-cases { display: grid; gap: 10px; margin-top: 24px; border: 0; }
+.support-cases li { padding: 16px 18px; border: 1px solid #dfd2c5; border-radius: 10px; background: #fbf7f0; }
+.support-cases li strong { display: block; color: #702d37; font-size: 14px; }
+.support-cases li > p { margin-top: 8px; padding: 0; color: #655b53; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.support-cases li > .support-case-link, .support-queue li > .support-conversation-link { display: inline-flex; width: auto; min-height: 36px; align-items: center; gap: 7px; margin-top: 10px; padding: 4px 0; color: #702d37; font-size: 13px; font-weight: 700; }
+.support-queue { display: grid; gap: 12px; margin-top: 24px; border: 0; }
+.support-queue > li { padding: 20px; border: 1px solid #dfd2c5; border-radius: 12px; background: #fbf7f0; }
+.support-queue-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.support-case-status { display: inline-flex; padding: 5px 10px; border-radius: 999px; background: #f1e4dc; color: #702d37; font-size: 12px; font-weight: 700; }
+.support-case-status.is-resolved { background: #e7eee3; color: #476248; }
+.support-queue .support-queue-header a { display: inline-flex; width: auto; min-height: 36px; padding: 4px 0; gap: 7px; color: #702d37; font-weight: 700; }
+.support-queue li > .support-case-description { margin: 16px 0; padding: 0; color: #342a2c; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.support-queue li > form { padding: 0; margin-top: 10px; }
+.support-queue li > form button { display: inline-flex; width: auto; min-height: 42px; padding: 10px 16px; border-color: #702d37; border-radius: 8px; background: #702d37; color: #fffaf2; }
+.support-queue li > form button:hover { background: #54202a; color: #fffaf2; }
 @media(max-width:600px) {
   .market-reading { margin: 22px auto 42px; }
   .market-thread li { width: 94%; padding: 12px; }
   .market-message-form { padding: 13px; }
 }
+
+.photo-form { gap: 18px; margin-top: 24px; padding: clamp(20px, 4vw, 32px); border-radius: 16px; }
+.photo-picker { display: grid; justify-items: center; gap: 8px; padding: clamp(24px, 5vw, 44px) 20px; border: 1px dashed #c9b5a9; border-radius: 12px; background: #fffdf9; text-align: center; }
+.photo-picker-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: #f2e8de; color: #702d37; }
+.photo-picker strong { font-size: 15px; }
+.photo-picker p, .photo-filename { color: #756a61; font-size: 12px; overflow-wrap: anywhere; }
+.photo-choose { display: inline-flex; justify-content: center; align-items: center; min-height: 42px; margin-top: 8px; padding: 9px 16px; border: 1px solid #bba99c; border-radius: 8px; background: #fffdf9; color: #702d37 !important; font-size: 13px !important; cursor: pointer; }
+.photo-choose:hover { background: #f5ebe4; }
+.photo-picker:has(.photo-input:focus-visible) .photo-choose { outline: 2px solid #702d37; outline-offset: 3px; }
+.photo-input { position: absolute; width: 1px !important; height: 1px; padding: 0 !important; opacity: 0; }
+.photo-preview { display: grid; place-items: center; overflow: hidden; max-height: 360px; border-radius: 10px; background: #eee5d9; }
+.photo-preview img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; }
+.photo-error { margin: 0; padding: 12px 14px; border-radius: 8px; background: #f7e5e1; color: #8b2e32; font-size: 13px; }
+.photo-form > .button { min-height: 48px; padding-inline: 20px; border-radius: 9px; }

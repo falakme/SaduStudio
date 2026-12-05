@@ -149,6 +149,16 @@
         <a href="{{ url_for('studio') }}" class="button primary">{{ tr('Open studio','افتح الاستوديو') }}{{ icon('arrow',18) }}</a>
       </div>
       {% endif %}
+      <div class="buyer-designs">
+        <section aria-labelledby="drafts-title">
+          <h2 id="drafts-title">{{ tr('Drafts','المسودات') }}</h2>
+          {% for draft in drafts %}<a href="{{ url_for('studio', product=draft.product) }}"><strong>{{ tr(products[draft.product].name,products[draft.product].ar) }}</strong><span>{{ tr('Continue','تابع') }}</span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Your drafts will appear here.','ستظهر مسوداتك هنا.') }}</p>{% endfor %}
+        </section>
+        <section aria-labelledby="saved-title">
+          <h2 id="saved-title">{{ tr('Saved designs','التصاميم المحفوظة') }}</h2>
+          {% for design in saved %}<a href="{{ url_for('studio',design=design.id) }}"><strong>{{ tr(design.product.name,design.product.ar) }}</strong><span>{{ tr('Revision','الإصدار') }} r{{ design.version }}</span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Your saved designs will appear here.','ستظهر تصاميمك المحفوظة هنا.') }}</p>{% endfor %}
+        </section>
+      </div>
       {% endif %}
     </main>
 
@@ -156,12 +166,12 @@
     <aside class="role-rail maker-rail">
       {% if makers %}
       <section class="maker-profile">
-        <p class="section-kicker">{{ tr('DEMO PROFILE','ملف تجريبي') }}</p>
+        <p class="section-kicker">{{ tr('WEAVER PROFILE','ملف الحرفية') }}</p>
         <h2>{{ maker.name }}</h2>
         <div class="profile-tabs">
           {% for person in makers %}{{ view_form('maker',person.name,person.id,person.id == maker.id) }}{% endfor %}
         </div>
-        <p class="rail-note">{{ tr('These are synthetic maker profiles.','هذه ملفات حرفيات تجريبية.') }}</p>
+        <p class="rail-note">{{ tr('These are synthetic maker profiles.','هذه ملفات حرفيات افتراضية.') }}</p>
       </section>
       {% endif %}
       <section class="availability-block">
@@ -185,9 +195,9 @@
         <p class="rail-note">{{ tr('Open an order to see its history and current choices. Contact the customer or weaver before changing an order. Routine review, pricing and handover should be handled in the order flow.', 'افتح الطلب لمراجعة تاريخه وخياراته الحالية. تواصل مع العميلة أو الحرفية قبل تعديل الطلب. تُدار المراجعة والتسعير والتسليم المعتادة ضمن مسار الطلب.') }}</p>
       </section>
       <section class="scenario-sheet">
-        <p class="section-kicker">{{ tr('SIMULATED EXAMPLE','مثال تجريبي') }}</p>
+        <p class="section-kicker">{{ tr('EXAMPLE','مثال') }}</p>
         <h2>{{ tr('Illustrative bookmark rates','أسعار توضيحية لعلامة كتاب') }}</h2>
-        <p class="rail-note">{{ tr('A demo rate card only; it is not a sale, quote or confirmed payment.', 'بطاقة أسعار تجريبية فقط؛ وليست عملية بيع أو عرض سعر أو دفعة مؤكدة.') }}</p>
+        <p class="rail-note">{{ tr('These are indicative rates, without a confirmed payment.', 'بطاقة أسعار تجريبية فقط؛ وليست عملية بيع أو عرض سعر أو دفعة مؤكدة.') }}</p>
         <dl class="scenario-breakdown">
           <div><dt>{{ tr('Item estimate','تقدير القطعة') }}</dt><dd>{{ aed(scenario.item) }}</dd></div>
           <div><dt>{{ tr('Maker compensation','مستحق الحرفية') }}</dt><dd>{{ aed(scenario_components.maker_payout) }}</dd></div>
@@ -198,13 +208,13 @@
         <p class="scenario-workload"><strong>{{ scenario.hours }} {{ tr('work hour','ساعة عمل') }}</strong> {{ tr('added to a maker’s committed work if accepted, subject to capacity.', 'تضاف إلى العمل المحجوز للحرفية عند القبول، حسب السعة.') }}</p>
       </section>
       <section class="load-sheet">
-        <p class="section-kicker">{{ tr('CURRENT DEMO WINDOW','فترة العرض الحالية') }}</p><h2>{{ tr('Maker capacity','سعة الحرفيات') }}</h2>
+        <p class="section-kicker">{{ tr('CURRENT WINDOW','الفترة الحالية') }}</p><h2>{{ tr('Maker capacity','سعة الحرفيات') }}</h2>
         {% if loads %}
         <ul class="loads">{% for person, used in loads %}<li><span>{{ person.name }}</span><strong><bdi dir="ltr">{{ used }} / {{ person.capacity }} h</bdi>{% if person.paused %}<em>{{ tr('Paused','متوقفة') }}</em>{% endif %}</strong></li>{% endfor %}</ul>
         {% else %}<p class="rail-note">{{ tr('Weavers appear here when they create an account.','تظهر الحرفيات هنا بعد إنشاء حساباتهن.') }}</p>{% endif %}
       </section>
       <details class="rules-sheet">
-        <summary><span><small>{{ tr('CONFIGURATION','الإعدادات') }}</small>{{ tr('Demo studio rules','قواعد الاستوديو التجريبية') }} · v{{ rules.version }}</span>{{ icon('chevron',17) }}</summary>
+        <summary><span><small>{{ tr('CONFIGURATION','الإعدادات') }}</small>{{ tr('Studio rules','قواعد الاستوديو') }} · v{{ rules.version }}</span>{{ icon('chevron',17) }}</summary>
         <form method="post" action="{{ url_for('update_rules') }}" class="stack">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <div class="numeric-fields">
@@ -212,7 +222,7 @@
             <label class="field-label">{{ tr('Repeats','التكرار') }}<input type="number" min="1" max="8" name="max_repeat" value="{{ rules.max_repeat }}" required></label>
             <label class="field-label">{{ tr('Yarns','الخيوط') }}<input type="number" min="2" max="4" name="max_colors" value="{{ rules.max_colors }}" required></label>
           </div>
-          <fieldset><legend class="field-label">{{ tr('Available demo motifs','الزخارف التجريبية المتاحة') }}</legend>
+          <fieldset><legend class="field-label">{{ tr('Available motifs','الزخارف المتاحة') }}</legend>
             {% for key,motif in motifs.items() %}<label class="checkbox"><input type="checkbox" name="motif" value="{{ key }}" {% if key in rules.motifs %}checked{% endif %}>{{ tr(motif.name,motif.ar) }}</label>{% endfor %}
           </fieldset>
           <label class="checkbox"><input type="checkbox" name="allow_text" {% if rules.allow_text %}checked{% endif %}>{{ tr('Allow woven inscriptions','السماح بالأسماء المنسوجة') }}</label>

@@ -1,5 +1,7 @@
 {% extends 'base.html' %}
+{% from 'components.html' import icon %}
 {% block title %}{{ tr('Messages','الرسائل') if page != 'notifications' else tr('Notifications','التنبيهات') }} · Sadu Studio{% endblock %}
+{% block head %}{% if page == 'photo' %}<script src="{{ url_for('static', filename='photo-upload.js') }}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 <section class="market-reading">
 {% if page == "thread" %}
@@ -44,13 +46,13 @@
 {% elif page == "photo" %}
   <a href="{{ url_for('order', order_id=row.id) }}">{{ tr('Back to your work','العودة إلى العمل') }}</a>
   <h1>{{ tr('Photo of the finished piece','صورة القطعة المكتملة') }}</h1>
-  {% if saved_photo %}<img src="{{ url_for('market.photo',order_id=row.id) }}" width="340" alt="{{ tr('Saved photograph of the finished textile','الصورة المحفوظة للقطعة المكتملة') }}">{% endif %}
-  <p>{{ tr('Choose a clear JPEG, PNG or WebP image up to 4 MB. You can use a photo already on your device.','اختاري صورة واضحة بصيغة JPEG أو PNG أو WebP لا تتجاوز ٤ ميغابايت. يمكنك اختيار صورة من جهازك.') }}</p>
-  <form method="post" enctype="multipart/form-data" action="{{ url_for('market.photo',order_id=row.id) }}" class="market-message-form">
+  <p>{{ tr('Show the finished textile in a clear, well-lit photo.','أضيفي صورة واضحة ومضاءة للقطعة المكتملة.') }}</p>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('market.photo',order_id=row.id) }}" class="market-message-form photo-form" id="photo-form" data-empty="{{ tr('Choose a photo before saving.','اختاري صورة قبل الحفظ.') }}" data-failed="{{ tr('Could not save the photo. Please try again.','تعذر حفظ الصورة. حاولي مجدداً.') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label for="photo">{{ tr('Choose a photo','اختاري صورة') }}</label>
-    <input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
-    <button class="button primary">{{ tr('Save photograph','احفظي الصورة') }}</button>
+    <div class="photo-preview" id="photo-preview" {% if not saved_photo %}hidden{% endif %}><img id="photo-preview-image" {% if saved_photo %}src="{{ url_for('market.photo',order_id=row.id) }}"{% endif %} alt="{{ tr('Selected photo of the finished textile','الصورة المختارة للقطعة المكتملة') }}"></div>
+    <div class="photo-picker"><span class="photo-picker-icon" aria-hidden="true">{{ icon('image', 24) }}</span><strong>{{ tr('Add a photo of your work','أضيفي صورة لعملك') }}</strong><p>{{ tr('JPEG, PNG or WebP · Up to 4 MB','JPEG أو PNG أو WebP · حتى ٤ ميغابايت') }}</p><label for="photo" class="photo-choose">{{ tr('Choose photo','اختاري صورة') }}</label><input class="photo-input" id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-error" required><span class="photo-filename" id="photo-filename"></span></div>
+    <p class="photo-error" id="photo-error" role="alert" {% if not photo_error %}hidden{% endif %}>{{ photo_error or '' }}</p>
+    <button class="button primary" type="submit">{{ tr('Save photograph','احفظي الصورة') }} {{ icon('arrow', 16) }}</button>
   </form>
 {% elif page == "support" %}
   <a href="{{ url_for('order', order_id=row.id) }}">{{ tr('Back to order','العودة إلى الطلب') }}</a>
@@ -61,24 +63,26 @@
     <textarea id="description" name="description" maxlength="1000" rows="4" dir="auto" required></textarea>
     <button class="button primary">{{ tr('Send to support','أرسل إلى الدعم') }}</button>
   </form>
-  <ul class="market-activity-list">
+  {% if cases %}<ul class="market-activity-list support-cases">
     {% for case in cases %}
-    <li><strong>{{ tr('Resolved','تم الحل') if case.resolved else tr('Awaiting support','بانتظار الدعم') }}</strong><p dir="auto">{{ case.description }}</p></li>
+    <li><strong>{{ tr('Ticket','التذكرة') }} #{{ '%06d'|format(case.id) }} · {{ tr('Resolved','تم الحل') if case.resolved else tr('Awaiting support','بانتظار الدعم') }}</strong><p dir="auto">{{ case.description }}</p><a class="support-case-link" href="{{ url_for('market.support_thread',case_id=case.id) }}">{{ tr('Open conversation','فتح المحادثة') }} {{ icon('arrow',15) }}</a></li>
     {% endfor %}
-  </ul>
+  </ul>{% endif %}
 {% elif page == "support-queue" %}
   <h1>{{ tr('Support requests','طلبات الدعم') }}</h1>
-  <ul class="market-activity-list">
+  <p>{{ tr('Review the requests that need your attention.','راجع الطلبات التي تحتاج إلى متابعتك.') }}</p>
+  <ul class="market-activity-list support-queue">
     {% for case in cases %}
     <li>
-      <a href="{{ url_for('order', order_id=case.order_id) }}">{{ tr('Open order','افتح الطلب') }} <bdi>{{ case.order_id[:8]|upper }}</bdi></a>
-      <p dir="auto">{{ case.description }}</p>
+      <div class="support-queue-header"><span class="support-case-status{{ ' is-resolved' if case.resolved }}">{{ tr('Ticket','التذكرة') }} #{{ '%06d'|format(case.id) }} · {{ tr('Resolved','تم الحل') if case.resolved else tr('Awaiting support','بانتظار الدعم') }}</span><a href="{{ url_for('order', order_id=case.order_id) }}">{{ tr('Order','الطلب') }} <bdi>{{ case.order_id[:8]|upper }}</bdi> {{ icon('arrow',15) }}</a></div>
+      <p class="support-case-description" dir="auto">{{ case.description }}</p>
+      <a class="support-conversation-link" href="{{ url_for('market.support_thread',case_id=case.id) }}">{{ tr('Open conversation','فتح المحادثة') }} {{ icon('arrow',15) }}</a>
       {% if not case.resolved %}
       <form method="post" action="{{ url_for('market.resolve_case', case_id=case.id) }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button>{{ tr('Mark resolved','سجّل الحل') }}</button>
       </form>
-      {% else %}{{ tr('Resolved','تم الحل') }}{% endif %}
+      {% endif %}
     </li>
     {% else %}
     <li>{{ tr('No support requests yet.','لا توجد طلبات دعم الآن.') }}</li>

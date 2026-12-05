@@ -7,7 +7,7 @@
 {% macro maker_terms() %}
 <dl class="offer-terms">
   <div class="offer-payout">
-    <dt>{{ tr('Demo maker compensation','مستحق الحرفية التجريبي') }}</dt>
+    <dt>{{ tr('Maker compensation','مستحق الحرفية') }}</dt>
     <dd>{{ aed(offer.payout) }}</dd>
   </div>
   <div>
@@ -21,12 +21,12 @@
   </div>
   {% endif %}
 </dl>
-<p class="role-disclosure">{{ tr('Work and compensation are simulated.', 'العمل والمقابل تجريبيان.') }}</p>
+<p class="role-disclosure">{{ tr('Work and compensation are simulated.', 'العمل والالمقابلان.') }}</p>
 {% endmacro %}
 {% block title %}{{ tr('Commission','طلب') }} {{ row.id[:8]|upper }} · Sadu Studio{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='order.css') }}">
-{% if role == 'buyer' %}<link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}"><script src="{{ url_for('static', filename='customer-market.js') }}" defer></script>{% endif %}
+{% if role == 'buyer' %}<link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}"><script src="{{ url_for('static', filename='select-menu.js') }}" defer></script><script src="{{ url_for('static', filename='shipping.js') }}" defer></script><script src="{{ url_for('static', filename='customer-market.js') }}" defer></script>{% endif %}
 <script id="order-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
 <script src="{{ url_for('static',filename='weave.js') }}" defer></script>
 {% endblock %}
@@ -66,7 +66,7 @@
       </dl>
       {% if photo_available and row.state in ['ready_handover','ready_pickup','dispatched','delivered'] %}
       <figure class="finished-photo">
-        <img src="{{ url_for('market.photo',order_id=row.id) }}" alt="{{ tr('Finished textile photograph shared by the weaver','صورة القطعة المكتملة من الحرفية') }}">
+        <div class="finished-photo-frame"><img src="{{ url_for('market.photo',order_id=row.id) }}" alt="{{ tr('Finished textile photograph shared by the weaver','صورة القطعة المكتملة من الحرفية') }}"></div>
         <figcaption>{{ tr('Finished piece · Photo from your weaver','القطعة المكتملة · صورة من الحرفية') }}</figcaption>
       </figure>
       {% endif %}
@@ -105,7 +105,7 @@
           <div class="total"><dt>{{ tr('Total','الإجمالي') }}</dt><dd id="checkout-grand-total">{{ aed(quote.item + quote.delivery) }}</dd></div>
           {% if quote.maker_payout is not none and quote.materials is not none and quote.packaging is not none and quote.coordination_fee is not none %}
           {% if role != 'buyer' %}
-          <div class="quote-components-heading"><dt>{{ tr('Demo item estimate composition','تفاصيل السعر التجريبي') }}</dt><dd>{{ tr('Simulated','تقديري') }}</dd></div>
+          <div class="quote-components-heading"><dt>{{ tr('Item estimate composition','تفاصيل السعر') }}</dt><dd>{{ tr('Simulated','تقديري') }}</dd></div>
           <div><dt>{{ tr('Maker compensation','مستحق الحرفية') }}</dt><dd>{{ aed(quote.maker_payout) }}</dd></div>
           <div><dt>{{ tr('Materials','المواد') }}</dt><dd>{{ aed(quote.materials) }}</dd></div>
           <div><dt>{{ tr('Packaging','التغليف') }}</dt><dd>{{ aed(quote.packaging) }}</dd></div>
@@ -117,7 +117,7 @@
           {% endif %}
         </dl>
         {% if issued and quote.note %}<p class="quote-note">{{ quote.note }}</p>{% endif %}
-        <p class="role-disclosure">{{ tr('Demo estimate. Delivery timing and any international duties require confirmation; no charge applies.', 'تقدير تجريبي. يجب تأكيد مدة الشحن والرسوم الدولية؛ لا توجد رسوم فعلية.') }}</p>
+        <p class="role-disclosure">{{ tr('Delivery timing and any international duties require confirmation; no charge applies.', 'يجب تأكيد مدة الشحن والرسوم الدولية؛ لا توجد رسوم فعلية.') }}</p>
         {% endif %}
       </section>
 
@@ -125,30 +125,33 @@
         <h2 id="commission-next">{{ tr('Next step','الخطوة التالية') }}</h2>
         {% if role == 'buyer' %}
           {% if row.state in ['checkout_ready','payment_failed'] %}
-            <p>{{ tr('Your weaver has accepted. Choose how to receive your piece, review the final total, then confirm this demo purchase. No real card details are collected.','وافقت الحرفية على طلبك. اختر طريقة الاستلام وراجع المبلغ الإجمالي ثم أكّد الشراء التجريبي. لا تُجمع بيانات بطاقات حقيقية.') }}</p>
-            <form class="customer-checkout" method="post" action="{{ url_for('checkout',order_id=row.id) }}" data-item-fils="{{ quote.item if quote else item }}" data-delivery-fils="{{ routes['uae'][2] }}" data-locale="{{ lang }}">
+            <p>{{ tr('Your weaver has accepted. Review your delivery details and total before confirming. No payment will be taken.','وافقت الحرفية على طلبك. راجع تفاصيل الاستلام والمبلغ قبل التأكيد. لن يتم تحصيل أي مبلغ.') }}</p>
+            <form class="customer-checkout" method="post" action="{{ url_for('checkout',order_id=row.id) }}" data-item-fils="{{ quote.item if quote else item }}" data-uae="{{ routes.uae[2] }}" data-gulf="{{ shipping_base.gulf }}" data-world="{{ shipping_base.world }}" data-locale="{{ lang }}">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="quote" value="{{ quote.id }}">
               <input type="hidden" name="approved_total" value="{{ quote.item + quote.delivery }}">
               <label class="field-label" for="checkout-route">{{ tr('How would you like to receive it?','كيف تود استلام القطعة؟') }}</label>
-              <select id="checkout-route" name="route" required>
+              <select id="checkout-route" name="route" data-custom-select required>
                 <option value="pickup" {% if row.route == 'pickup' %}selected{% endif %}>{{ tr('Local pickup · Liwa','استلام محلي · ليوا') }}</option>
                 <option value="uae" {% if row.route == 'uae' %}selected{% endif %}>{{ tr('UAE delivery','توصيل داخل الإمارات') }}</option>
+                <option value="international" {% if row.route == 'international' %}selected{% endif %}>{{ tr('International delivery','شحن دولي') }}</option>
               </select>
-              <label class="field-label checkout-address" for="checkout-address" {% if row.route != 'uae' %}hidden{% endif %}>{{ tr('Delivery address','عنوان التوصيل') }}<textarea id="checkout-address" name="address" rows="3" maxlength="500" placeholder="{{ tr('Emirate, area, street and building','الإمارة، المنطقة، الشارع والمبنى') }}" {% if row.route == 'uae' %}required{% endif %}>{{ row.delivery_address or '' }}</textarea></label>
-              <p class="checkout-rate-note">{{ tr('Pickup has no delivery fee. UAE delivery is estimated at AED 25. International shipping is handled by enquiry.','لا رسوم للاستلام المحلي. التوصيل داخل الإمارات تقديري بقيمة ٢٥ د.إ. ويتطلب الشحن الدولي استفساراً منفصلاً.') }} <a href="{{ url_for('market.support',order_id=row.id) }}">{{ tr('Ask about international delivery','استفسر عن التوصيل الدولي') }}</a></p>
-              <div class="checkout-payment"><strong>{{ tr('Payment method','طريقة الدفع') }}</strong><span>{{ tr('Simulated demo payment','دفع تجريبي محاكى') }}</span><small>{{ tr('No card details needed. Use the buttons to preview a successful or failed demo transaction.','لا حاجة لبيانات بطاقة. استخدم الأزرار لمحاكاة نجاح أو فشل الدفع.') }}</small></div>
-              {% if row.state == 'payment_failed' %}<p class="checkout-failed" role="alert">{{ tr('The last demo payment did not complete. Review your details and try again.','لم تكتمل عملية الدفع التجريبية السابقة. راجع بياناتك وحاول مجدداً.') }}</p>{% endif %}
-              <div class="checkout-actions"><button class="button primary" name="payment_result" value="success">{{ tr('Confirm demo purchase','أكّد الشراء التجريبي') }}{{ icon('arrow',17) }}</button><button class="button outlined" name="payment_result" value="failed">{{ tr('Simulate payment failure','محاكاة فشل الدفع') }}</button><button class="button text-button" name="payment_result" value="cancelled">{{ tr('Cancel demo payment','إلغاء الدفع التجريبي') }}</button></div>
+              <div class="shipping-region" {% if row.route != 'international' %}hidden{% endif %}><label class="field-label" for="checkout-region">{{ tr('Destination region','منطقة الوجهة') }}</label><select id="checkout-region" name="shipping_region" data-custom-select><option value="world" {% if row.shipping_region != 'gulf' %}selected{% endif %}>{{ tr('Rest of the world','بقية دول العالم') }}</option><option value="gulf" {% if row.shipping_region == 'gulf' %}selected{% endif %}>{{ tr('Gulf countries','دول الخليج') }}</option></select><p class="delivery-note">{{ tr('Gulf: Bahrain, Kuwait, Oman, Qatar and Saudi Arabia.','الخليج: البحرين والكويت وعُمان وقطر والسعودية.') }}</p></div>
+              <label class="field-label checkout-address" for="checkout-address" {% if row.route == 'pickup' %}hidden{% endif %}>{{ tr('Delivery address','عنوان التوصيل') }}<textarea id="checkout-address" name="address" rows="3" maxlength="500" placeholder="{{ tr('Country, city, street and building','البلد والمدينة والشارع والمبنى') }}" {% if row.route != 'pickup' %}required{% endif %}>{{ row.delivery_address or '' }}</textarea></label>
+              <p class="checkout-rate-note">{{ tr('International shipping is estimated at AED 25 for the Gulf or AED 45 elsewhere, plus 5% of the item price, rounded up to AED 5. Customs duties and taxes are not included; include your destination country in the address.','الشحن الدولي تقديري: ٢٥ د.إ للخليج أو ٤٥ د.إ لبقية العالم، بالإضافة إلى ٥٪ من سعر القطعة، ويُقرّب لأعلى إلى ٥ د.إ. لا يشمل الرسوم الجمركية والضرائب؛ أضف بلد الوجهة إلى العنوان.') }}</p>
+              <div class="checkout-payment"><span class="payment-icon" aria-hidden="true">▤</span><div><strong>{{ tr('Test payment','دفع تجريبي') }}</strong><span>{{ tr('Simulated card ···· 4242','بطاقة تجريبية ···· ٤٢٤٢') }}</span><small>{{ tr('No real payment is taken and no card details are needed.','لن يتم تحصيل مبلغ حقيقي ولا حاجة لبيانات البطاقة.') }}</small></div></div>
+              {% if row.state == 'payment_failed' %}<p class="checkout-failed" role="alert">{{ tr('The last payment attempt did not complete. Review your details and try again.','لم تكتمل عملية الدفع السابقة. راجع بياناتك وحاول مجدداً.') }}</p>{% endif %}
+              <div class="checkout-actions"><button class="button primary" name="payment_result" value="success">{{ tr('Confirm test payment','تأكيد الدفع التجريبي') }}{{ icon('arrow',17) }}</button><details class="checkout-testing"><summary>{{ tr('Test other outcomes','اختبار نتائج أخرى') }}</summary><div><button class="button outlined" name="payment_result" value="failed">{{ tr('Simulate a failed payment','محاكاة فشل الدفع') }}</button><button class="button outlined" name="payment_result" value="cancelled">{{ tr('Simulate a cancelled payment','محاكاة إلغاء الدفع') }}</button></div></details></div>
             </form>
           {% elif row.state == 'paid' %}
-            <p>{{ tr('Purchase confirmed. Your weaver can now begin making your textile. Follow its progress here.','تم تأكيد الشراء. يمكن للحرفية الآن بدء نسج قطعتك. تابع تقدمها هنا.') }}{% if row.payment_reference %} <span class="payment-reference">{{ tr('Demo reference','مرجع تجريبي') }} <bdi dir="ltr">{{ row.payment_reference }}</bdi></span>{% endif %}</p>
+            <div class="payment-confirmation"><span class="payment-confirmation-icon" aria-hidden="true">{{ icon('check', 18) }}</span><div><strong>{{ tr('Order confirmed','تم تأكيد الطلب') }}</strong><p>{{ tr('Your weaver can now begin making your textile.','يمكن للحرفية الآن البدء في نسج قطعتك.') }}</p>{% if row.payment_reference %}<span class="payment-reference">{{ tr('Test payment reference','مرجع الدفع التجريبي') }} <bdi dir="ltr">{{ row.payment_reference.removeprefix('DEMO-') }}</bdi></span>{% endif %}</div></div>
           {% endif %}
-          {% if row.state == 'quote_issued' %}
+          {% if row.state == 'paid' %}
+          {% elif row.state == 'quote_issued' %}
             <p>{{ tr('Review the exact revision, quote and fulfilment route before approving.', 'راجِع إصدار التصميم والعرض وطريقة الاستلام قبل الموافقة.') }}</p>
             {{ open_form('assent') }}<input type="hidden" name="quote" value="{{ quote.id }}">
-              <label class="checkbox"><input type="checkbox" name="assent" value="yes" required>{{ tr('I approve this exact design and quote. This demo creates no charge or production obligation.', 'أوافق على هذا التصميم والعرض المحدد. لا يترتب على هذا العرض التجريبي رسوم أو التزام بالإنتاج.') }}</label>
-              {{ submit(tr('Approve demo quote','وافق على العرض التجريبي')) }}
+              <label class="checkbox"><input type="checkbox" name="assent" value="yes" required>{{ tr('I approve this exact design and quote. No charge or production obligation is created.', 'أوافق على هذا التصميم والعرض المحدد. لا تترتب رسوم أو التزام بالإنتاج.') }}</label>
+              {{ submit(tr('Approve quote','وافق على العرض')) }}
             </form>
           {% elif row.state == 'changes' %}
             <p>{{ row.review_note }}</p><a class="button primary" href="{{ url_for('studio',order=row.id) }}">{{ tr('Revise this design','عدّل هذا التصميم') }}{{ icon('arrow',17) }}</a>
@@ -158,9 +161,9 @@
           {% elif row.state in ['review','offer_open','offer_accepted','waitlisted'] %}
             <p>{{ tr('Your design is with the weavers. We’ll update you when someone can make it.','وصل تصميمك إلى الحرفيات. سنخبرك عندما تقبل إحداهن تنفيذه.') }}</p>
           {% elif row.state == 'weaving' %}<p>{{ tr('Being handmade. Your weaver is working on your textile.','قيد النسج يدوياً. تعمل الحرفية على قطعتك.') }}</p>
-          {% elif row.state == 'ready_pickup' %}<p>{{ tr('Your textile is finished and ready for collection. This demo handover is simulated.','اكتملت قطعتك وأصبحت جاهزة للاستلام. عملية التسليم في هذا العرض تجريبية.') }}{% if row.pickup_code %}<br>{{ tr('Pickup code','رمز الاستلام') }}: <bdi dir="ltr">{{ row.pickup_code }}</bdi>{% endif %}</p>
+          {% elif row.state == 'ready_pickup' %}<p>{{ tr('Your textile is finished and ready for collection. The handover is simulated.','اكتملت قطعتك وأصبحت جاهزة للاستلام. عملية التسليم محاكاة.') }}{% if row.pickup_code %}<br>{{ tr('Pickup code','رمز الاستلام') }}: <bdi dir="ltr">{{ row.pickup_code }}</bdi>{% endif %}</p>
             {{ open_form('confirm_pickup') }}{{ submit(tr('Confirm pickup','أكّد الاستلام'),'button primary') }}</form>
-          {% elif row.state == 'dispatched' %}<p>{{ tr('Your textile is on its way. Confirm once you have received it. This is simulated delivery tracking.','قطعتك في طريقها إليك. أكّد بعد استلامها. التتبع في هذا العرض تجريبي.') }}{% if row.shipment_reference %}<br>{{ tr('Demo shipment reference','مرجع شحنة تجريبي') }}: <bdi dir="ltr">{{ row.shipment_reference }}</bdi>{% endif %}</p>
+          {% elif row.state == 'dispatched' %}<p>{{ tr('Your textile is on its way. Confirm once you have received it. This is simulated delivery tracking.','قطعتك في طريقها إليك. أكّد بعد استلامها. التتبع محاكى.') }}{% if row.shipment_reference %}<br>{{ tr('Shipment reference','مرجع الشحنة') }}: <bdi dir="ltr">{{ row.shipment_reference.removeprefix('DEMO-') }}</bdi>{% endif %}</p>
             {{ open_form('confirm_delivery') }}{{ submit(tr('Confirm I received it','أكّد استلامي'),'button primary') }}</form>
           {% elif row.state == 'delivered' %}<p>{{ tr('Your textile journey is complete. Thank you for supporting the craft.','اكتملت رحلة قطعتك. شكراً لدعمك هذه الحرفة.') }}</p>
             <a class="button outlined" href="{{ url_for('studio',design=row.design) }}">{{ tr('Create another','صمّم قطعة أخرى') }}{{ icon('arrow',16) }}</a>
@@ -169,12 +172,13 @@
           {% if row.state in ['review','changes','offer_open','offer_accepted','waitlisted','quote_issued','checkout_ready','payment_failed','ready'] %}
             {{ open_form('cancel') }}{{ submit(tr('Cancel request','ألغِ الطلب'),'button outlined') }}</form>
           {% endif %}
-          {% if offer %}<a class="text-link order-message-link" href="{{ url_for('market.thread',order_id=row.id) }}">{{ tr('Message your weaver','راسل الحرفية') }} {{ icon('arrow',15) }}</a>{% endif %}
+          {% if offer and offer.state in ['accepted', 'complete'] %}<a class="text-link order-message-link" href="{{ url_for('market.thread',order_id=row.id) }}">{{ tr('Message your weaver','راسل الحرفية') }} {{ icon('arrow',15) }}</a>{% endif %}
+          {% if row.marketplace and row.state != 'delivered' %}<a class="text-link order-message-link" href="{{ url_for('market.support',order_id=row.id) }}">{{ tr('Get help with this order','احصل على مساعدة بخصوص الطلب') }} {{ icon('arrow',15) }}</a>{% endif %}
           {% if row.state == 'delivered' %}
           <form class="customer-review" method="post" action="{{ url_for('market.review',order_id=row.id) }}">
             <input type="hidden" name="csrf" value="{{ csrf }}"><h3>{{ tr('How was your experience?','كيف كانت تجربتك؟') }}</h3>
-            <label class="field-label" for="review-rating">{{ tr('Your rating','تقييمك') }}</label><select id="review-rating" name="rating" required><option value="">{{ tr('Choose a rating','اختر تقييماً') }}</option>{% for value in range(5,0,-1) %}<option value="{{ value }}">{{ value }} / 5</option>{% endfor %}</select>
-            <label class="field-label" for="review-comment">{{ tr('Optional note','ملاحظة اختيارية') }}</label><textarea id="review-comment" name="comment" rows="3" maxlength="1000"></textarea>
+            <fieldset class="review-rating"><legend>{{ tr('Your rating','تقييمك') }}</legend><div class="review-stars">{% for value in range(1,6) %}<label class="review-star"><input type="radio" name="rating" value="{{ value }}" aria-label="{{ value }} {{ tr('out of 5 stars','من ٥ نجوم') }}" required><span aria-hidden="true">★</span></label>{% endfor %}</div></fieldset>
+            <label class="field-label" for="review-comment">{{ tr('Optional note','ملاحظة اختيارية') }}</label><textarea id="review-comment" name="comment" rows="3" maxlength="1000" placeholder="{{ tr('Tell us about your experience…','أخبرنا عن تجربتك…') }}"></textarea>
             <button class="button primary">{{ tr('Send review','أرسل التقييم') }}</button>
           </form>
           {% endif %}
@@ -183,8 +187,8 @@
             <p>{{ tr('The customer approved the exact quote. Begin when your loom is ready.', 'وافق العميل على العرض المحدد. ابدئي عندما يكون النول جاهزاً.') }}</p>
             {{ open_form('start') }}{{ submit(tr('Start weaving','ابدئي النسج')) }}</form>
           {% elif row.state == 'weaving' %}
-            <p>{{ tr('When the piece is complete, send it to the simulated quality review.', 'عند اكتمال القطعة، أرسليها إلى فحص الجودة التجريبي.') }}</p>
-            {{ open_form('finish') }}<label class="checkbox"><input type="checkbox" name="attribution" value="yes">{{ tr('Show my demo maker name on the public record','أظهري اسم الحرفية التجريبي في السجل العام') }}</label>{{ submit(tr('Submit for quality review','أرسلي لمراجعة الجودة')) }}</form>
+            <p>{{ tr('When the piece is complete, send it to the simulated quality review.', 'عند اكتمال القطعة، أرسليها إلى فحص الجودة.') }}</p>
+            {{ open_form('finish') }}<label class="checkbox"><input type="checkbox" name="attribution" value="yes">{{ tr('Show my maker name on the public record','أظهري اسم الحرفية في السجل العام') }}</label>{{ submit(tr('Submit for quality review','أرسلي لمراجعة الجودة')) }}</form>
           {% else %}<p>{{ tr('Follow updates in the timeline.','تابعي التحديثات في سجل الطلب.') }}</p>{% endif %}
           {% if row.accepted_quote %}<a class="button outlined" href="{{ url_for('work_order',order_id=row.id) }}">{{ tr('Open production worksheet','افتحي ورقة الإنتاج') }}{{ icon('arrow',16) }}</a>{% endif %}
         {% else %}
@@ -203,7 +207,7 @@
               {{ submit(tr('Issue revised quote','أصدر عرضاً معدلاً') if row.state == 'quote_issued' else tr('Issue quote','أصدر عرض السعر')) }}
             </form>
           {% elif row.state == 'quality' %}
-            {{ open_form('quality_pass') }}<label class="checkbox"><input type="checkbox" name="inspection" value="yes" required>{{ tr('Confirm dimensions, colors, personalization and finish for this simulated inspection.', 'أكّد المقاسات والألوان والاسم والتشطيب في الفحص التجريبي.') }}</label>{{ submit(tr('Pass inspection and issue demo record','اجتز الفحص وأصدر السجل التجريبي')) }}</form>
+            {{ open_form('quality_pass') }}<label class="checkbox"><input type="checkbox" name="inspection" value="yes" required>{{ tr('Confirm dimensions, colors, personalization and finish for this simulated inspection.', 'أكّد المقاسات والألوان والاسم والتشطيب في الفحص.') }}</label>{{ submit(tr('Pass inspection and issue demo record','اجتز الفحص وأصدر السجل التمثيلي')) }}</form>
             {{ open_form('rework') }}<label class="field-label">{{ tr('Correction requested','التصحيح المطلوب') }}<textarea name="note" required maxlength="300"></textarea></label>{{ submit(tr('Return for correction','أعده للتصحيح'),'button outlined') }}</form>
           {% elif row.state == 'dispatch_ready' %}{{ open_form('dispatch') }}{{ submit(tr('Mark dispatched or ready for pickup','سجّل الإرسال أو الجاهزية للاستلام')) }}</form>
           {% elif row.state == 'dispatched' %}{{ open_form('deliver') }}{{ submit(tr('Mark delivered','سجّل التسليم')) }}</form>
@@ -213,7 +217,7 @@
               {{ open_form('changes') }}<label class="field-label">{{ tr('Reason for the customer','السبب للعميل') }}<textarea name="note" required maxlength="300"></textarea></label>{{ submit(tr('Send revision request','أرسل طلب التعديل'),'button outlined') }}</form>
             </details>
           {% endif %}
-          {% if offer %}<p class="assigned-offer">{{ tr('Assigned demo maker','الحرفية التجريبية') }} · {{ offer.name }} · {{ offer.hours }} h · {{ aed(offer.payout) }}</p>{% endif %}
+          {% if offer %}<p class="assigned-offer">{{ tr('Assigned maker','الحرفية') }} · {{ offer.name }} · {{ offer.hours }} h · {{ aed(offer.payout) }}</p>{% endif %}
           {% if row.accepted_quote %}<a class="button outlined" href="{{ url_for('work_order',order_id=row.id) }}">{{ tr('Open production worksheet','افتح ورقة الإنتاج') }}{{ icon('arrow',16) }}</a>{% endif %}
         {% endif %}
       </section>

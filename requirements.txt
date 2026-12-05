@@ -6,6 +6,7 @@ itsdangerous==2.2.0
 Jinja2==3.1.6
 MarkupSafe==3.0.4
 gunicorn==27.0.1
+gevent==25.9.1
 packaging==26.4
 qrcode==8.2
 Pillow==13.0.0

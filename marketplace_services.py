@@ -1,9 +1,11 @@
 """Private marketplace conversations, activity, and finished-textile photos."""
 
 from io import BytesIO
+import time
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, session, url_for
+from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, send_file, session, stream_with_context, url_for
 from PIL import Image, ImageOps, UnidentifiedImageError
+from werkzeug.exceptions import HTTPException
 
 import store
 
@@ -39,6 +41,14 @@ CREATE TABLE IF NOT EXISTS market_cases (
     created INTEGER NOT NULL,
     resolved INTEGER
 );
+CREATE TABLE IF NOT EXISTS market_case_messages (
+    id INTEGER PRIMARY KEY,
+    case_id INTEGER NOT NULL REFERENCES market_cases(id),
+    sender TEXT NOT NULL REFERENCES accounts(id),
+    body TEXT NOT NULL,
+    created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS market_case_messages_thread ON market_case_messages(case_id, id);
 CREATE TABLE IF NOT EXISTS market_reviews (
     order_id TEXT PRIMARY KEY REFERENCES orders(id),
     rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
@@ -96,10 +106,12 @@ def register(app, db, scoped_order):
                 abort(403)
             return redirect(url_for("sign_in", next=request.path))
 
-    def active_participants(order_id):
+    def active_participants(order_id, maker_id=None):
         row = scoped_order(order_id)
-        offer = store.live_offer(db(), order_id)
-        if not offer or not db().execute("SELECT 1 FROM accounts WHERE id = ?", (offer["maker"],)).fetchone():
+        if session.get("role") == "maker":
+            maker_id = session.get("maker")
+        offer = store.live_offer(db(), order_id, maker_id)
+        if not offer or offer["state"] not in ("accepted", "complete") or not db().execute("SELECT 1 FROM accounts WHERE id = ?", (offer["maker"],)).fetchone():
             abort(404)
         return row, offer
 
@@ -107,43 +119,164 @@ def register(app, db, scoped_order):
         role = session.get("role", "buyer")
         key = g.account["id"]
         if role == "maker":
-            return db().execute("""SELECT o.id, o.state, o.created FROM orders o JOIN offers f ON f.order_id=o.id
+            return db().execute("""SELECT o.id, o.state, o.created, o.buyer FROM orders o JOIN offers f ON f.order_id=o.id
                 WHERE f.maker=? AND f.state IN ('open','accepted','complete') ORDER BY o.created DESC""", (key,)).fetchall()
-        return db().execute("SELECT id, state, created FROM orders WHERE buyer=? ORDER BY created DESC", (key,)).fetchall()
+        return db().execute("SELECT id, state, created, buyer FROM orders WHERE buyer=? ORDER BY created DESC", (key,)).fetchall()
 
-    @market.get("/messages")
-    def inbox():
+    def conversation_name(row, offer):
+        other_id = row["buyer"] if session.get("role") == "maker" else offer["maker"]
+        other = db().execute("SELECT name FROM accounts WHERE id = ?", (other_id,)).fetchone()
+        fallback = ("Customer", "العميل") if session.get("role") == "maker" else ("Weaver", "الحرفية")
+        return (other["name"] if other and other["name"] else (fallback[1] if session.get("locale") == "ar" else fallback[0]))
+
+    def message_threads():
         rows = visible_orders()
         threads = []
         for row in rows:
-            offer = store.live_offer(db(), row["id"])
-            if not offer or not db().execute("SELECT 1 FROM accounts WHERE id=?", (offer["maker"],)).fetchone():
-                continue
-            latest = db().execute("""SELECT m.*, r.item IS NULL AND m.sender != ? AS unread FROM market_messages m
-                LEFT JOIN market_activity_read r ON r.account=? AND r.kind='message' AND r.item=m.id
-                WHERE m.order_id=? AND m.maker=? ORDER BY m.id DESC LIMIT 1""",
-                (g.account["id"], g.account["id"], row["id"], offer["maker"])).fetchone()
-            threads.append((row, latest))
-        return render_template("market_activity.html", page="messages", threads=threads)
+            makers = db().execute("""SELECT offers.maker FROM offers JOIN accounts ON accounts.id = offers.maker
+                WHERE offers.order_id = ? AND offers.state IN ('accepted','complete')
+                  AND (? != 'maker' OR offers.maker = ?) ORDER BY offers.issued, offers.rowid""",
+                (row["id"], session.get("role", "buyer"), g.account["id"])).fetchall()
+            for maker in makers:
+                offer = store.live_offer(db(), row["id"], maker["maker"])
+                latest = db().execute("""SELECT m.*, r.item IS NULL AND m.sender != ? AS unread FROM market_messages m
+                    LEFT JOIN market_activity_read r ON r.account=? AND r.kind='message' AND r.item=m.id
+                    WHERE m.order_id=? AND m.maker=? ORDER BY m.id DESC LIMIT 1""",
+                    (g.account["id"], g.account["id"], row["id"], offer["maker"])).fetchone()
+                threads.append((row, latest, conversation_name(row, offer), offer["maker"]))
+        return threads
+
+    def support_cases():
+        account_id = g.account["id"]
+        return db().execute("""SELECT c.*, EXISTS(
+            SELECT 1 FROM market_case_messages m LEFT JOIN market_activity_read r
+            ON r.account=? AND r.kind='support-message' AND r.item=m.id
+            WHERE m.case_id=c.id AND m.sender!=? AND r.item IS NULL
+        ) AS unread FROM market_cases c WHERE c.reporter=? ORDER BY c.id DESC""",
+                            (account_id, account_id, account_id)).fetchall()
+
+    @market.get("/messages")
+    def inbox():
+        return render_template("messages.html", page="messages", threads=message_threads(), support_cases=support_cases())
+
+    def has_unread_messages():
+        account_id = g.account["id"]
+        role = session.get("role", "buyer")
+        if role == "operator" and g.account_role == "operator":
+            return bool(db().execute("""SELECT EXISTS(
+                SELECT 1 FROM market_cases c LEFT JOIN market_activity_read r
+                    ON r.account=? AND r.kind='support-case' AND r.item=c.id
+                WHERE r.item IS NULL UNION ALL
+                SELECT 1 FROM market_case_messages m LEFT JOIN market_activity_read r
+                    ON r.account=? AND r.kind='support-message' AND r.item=m.id
+                WHERE m.sender != ? AND r.item IS NULL
+            )""", (account_id, account_id, account_id)).fetchone()[0])
+        if role not in {"buyer", "maker"}:
+            return False
+        weaver_unread = bool(db().execute("""SELECT EXISTS(
+            SELECT 1 FROM market_messages m
+            JOIN orders o ON o.id=m.order_id
+            JOIN offers f ON f.order_id=m.order_id AND f.maker=m.maker
+            LEFT JOIN market_activity_read r ON r.account=? AND r.kind='message' AND r.item=m.id
+            WHERE m.sender != ? AND r.item IS NULL AND f.state IN ('accepted','complete')
+              AND ((?='buyer' AND o.buyer=?) OR (?='maker' AND f.maker=?))
+        )""", (account_id, account_id, role, account_id, role, account_id)).fetchone()[0])
+        support_unread = bool(db().execute("""SELECT EXISTS(
+            SELECT 1 FROM market_case_messages m JOIN market_cases c ON c.id=m.case_id
+            LEFT JOIN market_activity_read r ON r.account=? AND r.kind='support-message' AND r.item=m.id
+            WHERE c.reporter=? AND m.sender != ? AND r.item IS NULL
+        )""", (account_id, account_id, account_id)).fetchone()[0])
+        return weaver_unread or support_unread
+
+    @market.get("/messages/unread")
+    def unread_messages():
+        return {"unread": has_unread_messages()}
+
+    @market.get("/messages/unread/events")
+    def unread_events():
+        account_id = g.account["id"]
+        account_role = g.account_role
+
+        @stream_with_context
+        def events():
+            last = None
+            yield "retry: 1000\n\n"
+            for tick in range(50):
+                account = db().execute("SELECT email, role FROM accounts WHERE id=?", (account_id,)).fetchone()
+                if not account or account["email"] == f"deleted-{account_id}@invalid.local" or account["role"] != account_role:
+                    yield "event: closed\ndata: access changed\n\n"
+                    return
+                unread = has_unread_messages()
+                if unread != last:
+                    last = unread
+                    yield f"event: unread\ndata: {int(unread)}\n\n"
+                elif tick % 10 == 0:
+                    yield ": heartbeat\n\n"
+                time.sleep(.5)
+
+        return Response(events(), mimetype="text/event-stream", headers={
+            "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
+
+    @market.get("/orders/<order_id>/messages/events")
+    def message_events(order_id):
+        _, offer = active_participants(order_id, request.args.get("maker"))
+        maker_id = offer["maker"]
+        account_id = g.account["id"]
+        account_role = g.account_role
+        cursor = request.args.get("after", "0")
+        if not cursor.isdecimal() or len(cursor) > 18:
+            abort(400)
+        last_id = int(cursor)
+
+        @stream_with_context
+        def events():
+            nonlocal last_id
+            yield "retry: 1000\n\n"
+            for tick in range(50):
+                account = db().execute("SELECT email, role FROM accounts WHERE id=?", (account_id,)).fetchone()
+                if not account or account["email"] == f"deleted-{account_id}@invalid.local" or account["role"] != account_role:
+                    yield "event: closed\ndata: access changed\n\n"
+                    return
+                try:
+                    active_participants(order_id, maker_id)
+                except HTTPException:
+                    yield "event: closed\ndata: access changed\n\n"
+                    return
+                latest = db().execute("SELECT COALESCE(MAX(id), 0) FROM market_messages WHERE order_id=? AND maker=?",
+                                      (order_id, maker_id)).fetchone()[0]
+                if latest > last_id:
+                    last_id = latest
+                    yield f"event: message-update\ndata: {last_id}\n\n"
+                elif tick % 10 == 0:
+                    yield ": heartbeat\n\n"
+                time.sleep(.5)
+
+        return Response(events(), mimetype="text/event-stream", headers={
+            "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
     @market.route("/orders/<order_id>/messages", methods=["GET", "POST"])
     def thread(order_id):
         connection = db()
+        requested_maker = request.values.get("maker")
         if request.method == "POST":
             body = request.form.get("message", "").strip()
             if not 1 <= len(body) <= 1500 or "\x00" in body:
                 abort(400, "Write a message between 1 and 1,500 characters.")
             with store.write(connection):
-                _, offer = active_participants(order_id)
+                _, offer = active_participants(order_id, requested_maker)
                 connection.execute("""INSERT INTO market_messages (order_id,maker,sender,role,body,created)
                     VALUES (?,?,?,?,?,?)""", (order_id, offer["maker"], g.account["id"],
                     session.get("role", "buyer"), body, store.now()))
-            return redirect(url_for("market.thread", order_id=order_id), code=303)
-        row, offer = active_participants(order_id)
+            return redirect(url_for("market.thread", order_id=order_id, maker=offer["maker"]), code=303)
+        row, offer = active_participants(order_id, requested_maker)
         messages = connection.execute("""SELECT * FROM market_messages WHERE order_id=? AND maker=? ORDER BY id""",
                                       (order_id, offer["maker"])).fetchall()
-        return render_template("market_activity.html", page="thread", row=row, messages=messages,
-                               activity=ACTIVITY)
+        with store.write(connection):
+            connection.executemany("INSERT OR IGNORE INTO market_activity_read (account, kind, item) VALUES (?, 'message', ?)",
+                                   [(g.account["id"], message["id"]) for message in messages if message["sender"] != g.account["id"]])
+        return render_template("messages.html", page="thread", row=row, messages=messages,
+                               threads=message_threads(), other_name=conversation_name(row, offer),
+                               thread_maker=offer["maker"], support_cases=support_cases(), activity=ACTIVITY)
 
     @market.get("/notifications")
     def notifications():
@@ -156,12 +289,11 @@ def register(app, db, scoped_order):
             for event in connection.execute("SELECT id, state, at FROM events WHERE order_id=? ORDER BY id DESC LIMIT 20", (order_id,)):
                 if event["state"] in ACTIVITY:
                     entries.append(("event", event["id"], order_id, event["at"], ACTIVITY[event["state"]]))
-            offer = store.live_offer(connection, order_id)
-            if not offer:
-                continue
-            for message in connection.execute("""SELECT id, created FROM market_messages
-                WHERE order_id=? AND maker=? AND sender!=? ORDER BY id DESC LIMIT 20""",
-                (order_id, offer["maker"], g.account["id"])):
+            for message in connection.execute("""SELECT m.id, m.created FROM market_messages m
+                JOIN offers f ON f.order_id = m.order_id AND f.maker = m.maker
+                WHERE m.order_id=? AND m.sender!=? AND f.state IN ('accepted','complete')
+                  AND (? != 'maker' OR m.maker = ?) ORDER BY m.id DESC LIMIT 20""",
+                (order_id, g.account["id"], session.get("role", "buyer"), g.account["id"])):
                 entries.append(("message", message["id"], order_id, message["created"], ("New message", "رسالة جديدة")))
         entries.sort(key=lambda entry: (entry[3], entry[1]), reverse=True)
         return render_template("market_activity.html", page="notifications", entries=entries[:100], seen=seen)
@@ -177,15 +309,20 @@ def register(app, db, scoped_order):
         with store.write(connection):
             scoped_order(order_id)
             if kind == "message":
-                _, offer = active_participants(order_id)
-                valid = connection.execute("SELECT 1 FROM market_messages WHERE id=? AND order_id=? AND maker=?",
-                                           (item, order_id, offer["maker"])).fetchone()
+                message = connection.execute("SELECT maker FROM market_messages WHERE id=? AND order_id=?",
+                                             (item, order_id)).fetchone()
+                if not message:
+                    abort(404)
+                _, offer = active_participants(order_id, message["maker"])
+                valid = offer["maker"] == message["maker"]
             else:
                 valid = connection.execute("SELECT 1 FROM events WHERE id=? AND order_id=?", (item, order_id)).fetchone()
             if not valid:
                 abort(404)
             connection.execute("INSERT OR IGNORE INTO market_activity_read VALUES (?,?,?)", (g.account["id"], kind, item))
-        return redirect(url_for("market.thread" if kind == "message" else "order", order_id=order_id), code=303)
+        if kind == "message":
+            return redirect(url_for("market.thread", order_id=order_id, maker=message["maker"]), code=303)
+        return redirect(url_for("order", order_id=order_id), code=303)
 
     @market.get("/orders/<order_id>/photo/edit")
     def photo_form(order_id):
@@ -203,8 +340,18 @@ def register(app, db, scoped_order):
         if request.method == "POST":
             if g.account_role != "maker":
                 abort(403)
-            scoped_order(order_id)
-            contents = normalized_photo(request.files.get("photo"))
+            row = scoped_order(order_id)
+            if row["state"] != "weaving":
+                abort(409, "Upload the photograph before marking the textile ready.")
+            try:
+                contents = normalized_photo(request.files.get("photo"))
+            except HTTPException as error:
+                if error.code not in (400, 413):
+                    raise
+                from locales import translate_error
+                return render_template("market_activity.html", page="photo", row=row,
+                                       saved_photo=has_photo(connection, order_id),
+                                       photo_error=translate_error(error.description, session.get("locale", "en"), error.code)), error.code
             with store.write(connection):
                 row = scoped_order(order_id)
                 if row["state"] != "weaving":
@@ -229,12 +376,76 @@ def register(app, db, scoped_order):
                 abort(400, "Describe the issue in 1,000 characters or fewer.")
             with store.write(connection):
                 scoped_order(order_id)
-                connection.execute("""INSERT INTO market_cases (order_id,reporter,description,created)
-                    VALUES (?,?,?,?)""", (order_id, g.account["id"], description, store.now()))
-            return redirect(url_for("market.support", order_id=order_id), code=303)
+                case_id = connection.execute("""INSERT INTO market_cases (order_id,reporter,description,created)
+                    VALUES (?,?,?,?)""", (order_id, g.account["id"], description, store.now())).lastrowid
+            return redirect(url_for("market.support_thread", case_id=case_id), code=303)
         cases = connection.execute("""SELECT * FROM market_cases WHERE order_id=? AND reporter=?
             ORDER BY id DESC""", (order_id, g.account["id"])).fetchall()
         return render_template("market_activity.html", page="support", row=row, cases=cases)
+
+    def accessible_case(case_id):
+        case = db().execute("SELECT * FROM market_cases WHERE id=?", (case_id,)).fetchone()
+        operator = g.account_role == "operator" and session.get("role") == "operator"
+        if not case or not (operator or case["reporter"] == g.account["id"]):
+            abort(404)
+        return case, operator
+
+    @market.route("/support/<int:case_id>", methods=["GET", "POST"])
+    def support_thread(case_id):
+        connection = db()
+        case, operator = accessible_case(case_id)
+        if request.method == "POST":
+            body = request.form.get("message", "").strip()
+            if not 1 <= len(body) <= 1500 or "\x00" in body:
+                abort(400, "Write a message between 1 and 1,500 characters.")
+            with store.write(connection):
+                accessible_case(case_id)
+                connection.execute("INSERT INTO market_case_messages (case_id,sender,body,created) VALUES (?,?,?,?)",
+                                   (case_id, g.account["id"], body, store.now()))
+                if case["resolved"]:
+                    connection.execute("UPDATE market_cases SET resolved=NULL WHERE id=?", (case_id,))
+            return redirect(url_for("market.support_thread", case_id=case_id), code=303)
+        messages = connection.execute("SELECT * FROM market_case_messages WHERE case_id=? ORDER BY id", (case_id,)).fetchall()
+        with store.write(connection):
+            if operator:
+                connection.execute("INSERT OR IGNORE INTO market_activity_read VALUES (?, 'support-case', ?)", (g.account["id"], case_id))
+            connection.executemany("INSERT OR IGNORE INTO market_activity_read VALUES (?, 'support-message', ?)",
+                                   [(g.account["id"], m["id"]) for m in messages if m["sender"] != g.account["id"]])
+        reporter = connection.execute("SELECT name FROM accounts WHERE id=?", (case["reporter"],)).fetchone()
+        return render_template("support_thread.html", page="support-thread", case=case, messages=messages,
+                               is_operator=operator, reporter_name=(reporter["name"] if reporter and reporter["name"] else ("العميل" if session.get("locale") == "ar" else "Customer")))
+
+    @market.get("/support/<int:case_id>/events")
+    def support_events(case_id):
+        accessible_case(case_id)
+        account_id, account_role = g.account["id"], g.account_role
+        cursor = request.args.get("after", "0")
+        if not cursor.isdecimal() or len(cursor) > 18:
+            abort(400)
+        last_id = int(cursor)
+
+        @stream_with_context
+        def events():
+            nonlocal last_id
+            yield "retry: 1000\n\n"
+            for tick in range(50):
+                account = db().execute("SELECT email, role FROM accounts WHERE id=?", (account_id,)).fetchone()
+                if not account or account["email"] == f"deleted-{account_id}@invalid.local" or account["role"] != account_role:
+                    yield "event: closed\ndata: access changed\n\n"
+                    return
+                try:
+                    accessible_case(case_id)
+                except HTTPException:
+                    yield "event: closed\ndata: access changed\n\n"
+                    return
+                latest = db().execute("SELECT COALESCE(MAX(id), 0) FROM market_case_messages WHERE case_id=?", (case_id,)).fetchone()[0]
+                if latest > last_id:
+                    last_id = latest
+                    yield f"event: message-update\ndata: {last_id}\n\n"
+                elif tick % 10 == 0:
+                    yield ": heartbeat\n\n"
+                time.sleep(.5)
+        return Response(events(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
     @market.get("/operator/support")
     def support_queue():
@@ -248,8 +459,14 @@ def register(app, db, scoped_order):
         if g.account_role != "operator" or session.get("role") != "operator":
             abort(403)
         with store.write(db()):
+            accessible_case(case_id)
             db().execute("UPDATE market_cases SET resolved=? WHERE id=? AND resolved IS NULL", (store.now(), case_id))
-        return redirect(url_for("market.support_queue"), code=303)
+            db().execute("INSERT OR IGNORE INTO market_activity_read VALUES (?, 'support-case', ?)", (g.account["id"], case_id))
+            db().execute("""INSERT OR IGNORE INTO market_activity_read (account,kind,item)
+                SELECT ?, 'support-message', id FROM market_case_messages WHERE case_id=? AND sender!=?""",
+                (g.account["id"], case_id, g.account["id"]))
+        destination = url_for("market.support_thread", case_id=case_id) if request.form.get("from_thread") == "1" else url_for("market.support_queue")
+        return redirect(destination, code=303)
 
     @market.post("/orders/<order_id>/rating")
     def review(order_id):

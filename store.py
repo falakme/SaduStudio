@@ -8,7 +8,7 @@ from fractions import Fraction
 
 from flask import g
 
-from design import BASE_RULES, POLICY, ROUTES, encode, product_for
+from design import BASE_RULES, POLICY, ROUTES, encode, product_for, shipping_fee
 
 
 OPERATIONS_EMAIL = "admin@falak.me"
@@ -62,8 +62,8 @@ CREATE TABLE IF NOT EXISTS offers (
     hours INTEGER NOT NULL, payout INTEGER NOT NULL,
     UNIQUE (order_id, maker, cycle)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS one_live_offer ON offers(order_id)
-    WHERE state IN ('open', 'accepted', 'complete');
+CREATE UNIQUE INDEX IF NOT EXISTS one_accepted_offer ON offers(order_id)
+    WHERE state IN ('accepted', 'complete');
 CREATE TABLE IF NOT EXISTS quotes (
     id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
     version INTEGER NOT NULL, revision INTEGER NOT NULL, item INTEGER NOT NULL,
@@ -90,11 +90,20 @@ CREATE TABLE IF NOT EXISTS earnings_credit (
     order_id TEXT PRIMARY KEY REFERENCES orders(id), maker TEXT NOT NULL,
     amount INTEGER NOT NULL, created INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS weaver_bank_details (
+    maker TEXT PRIMARY KEY REFERENCES accounts(id), account_holder TEXT NOT NULL,
+    bank_name TEXT NOT NULL, iban TEXT NOT NULL, updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cashout_requests (
+    id TEXT PRIMARY KEY, maker TEXT NOT NULL REFERENCES accounts(id), amount INTEGER NOT NULL,
+    status TEXT NOT NULL, created INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending_cashout ON cashout_requests(maker) WHERE status = 'pending';
 """
 WINDOW = 28 * 86400
 HOLD = 86400
 QUOTE_WINDOW = 3 * 86400
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 8
 
 
 def uid():
@@ -112,6 +121,7 @@ def initialize(path):
             raise RuntimeError("Database schema is newer than this Sadu Studio build.")
         db.execute("PRAGMA journal_mode = WAL")
         db.executescript(SCHEMA)
+        db.execute("DROP INDEX IF EXISTS one_live_offer")
         db.execute("INSERT OR IGNORE INTO rules VALUES (?, ?)", (1, encode(BASE_RULES)))
         db.executemany("INSERT OR IGNORE INTO makers VALUES (?, ?, ?, ?, ?, ?, ?, NULL)", [
             ("a", "Mariam", 8, 2, 9500, 0, "diamond,chevron,stripe,step,woven_text"),
@@ -124,6 +134,8 @@ def initialize(path):
         if "role" not in account_columns:
             db.execute("ALTER TABLE accounts ADD COLUMN role TEXT NOT NULL DEFAULT 'buyer' "
                        "CHECK (role IN ('buyer', 'maker', 'operator'))")
+        if "name" not in account_columns:
+            db.execute("ALTER TABLE accounts ADD COLUMN name TEXT NOT NULL DEFAULT ''")
         db.execute("UPDATE accounts SET role = 'operator' WHERE email = ? AND role != 'operator'",
                    (OPERATIONS_EMAIL,))
         quote_columns = {row[1] for row in db.execute("PRAGMA table_info(quotes)")}
@@ -134,7 +146,7 @@ def initialize(path):
         if "submission_key" not in order_columns:
             db.execute("ALTER TABLE orders ADD COLUMN submission_key TEXT")
         for name, definition in (("payment_state", "TEXT"), ("payment_reference", "TEXT"),
-                                 ("delivery_address", "TEXT"), ("finished_at", "INTEGER"),
+                                 ("delivery_address", "TEXT"), ("shipping_region", "TEXT"), ("finished_at", "INTEGER"),
                                  ("pickup_code", "TEXT"), ("shipment_reference", "TEXT"),
                                  ("marketplace", "INTEGER NOT NULL DEFAULT 0")):
             if name not in order_columns:
@@ -231,11 +243,14 @@ def change(db, order_id, state, actor, note=None):
                (order_id, now(), actor, state, note))
 
 
-def live_offer(db, order_id):
+def live_offer(db, order_id, maker_id=None):
     return db.execute("""
         SELECT offers.*, makers.name FROM offers JOIN makers ON makers.id = offers.maker
         WHERE order_id = ? AND state IN ('open', 'accepted', 'complete')
-    """, (order_id,)).fetchone()
+          AND (? IS NULL OR offers.maker = ?)
+        ORDER BY CASE offers.state WHEN 'accepted' THEN 0 WHEN 'complete' THEN 1 ELSE 2 END,
+                 offers.issued, offers.rowid
+    """, (order_id, maker_id, maker_id)).fetchone()
 
 
 def latest_quote(db, order_id):
@@ -267,7 +282,10 @@ def usage(db, maker, stamp, workspace=None):
 
 def allocate(db, order_id):
     row = order_row(db, order_id)
-    if row["state"] not in ("eligible", "waitlisted"):
+    if row["state"] not in ("eligible", "waitlisted", "offer_open"):
+        return
+    open_count = db.execute("SELECT COUNT(*) FROM offers WHERE order_id = ? AND state = 'open'", (order_id,)).fetchone()[0]
+    if open_count >= 10:
         return
     recipe = json.loads(revision(db, row["design"], row["revision"])["recipe"])
     product = product_for(recipe)
@@ -304,20 +322,21 @@ def allocate(db, order_id):
         if used + product["hours"] <= maker["capacity"]:
             eligible.append((Fraction(used, maker["capacity"]), maker["last_offered"] or 0, maker["id"]))
     if not eligible:
-        if row["state"] != "waitlisted":
+        if not open_count and row["state"] != "waitlisted":
             change(db, order_id, "waitlisted", "system", "No eligible maker is available in this offer cycle.")
         return
-    ratio, _, maker = min(eligible)
-    db.execute("INSERT INTO offers VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)",
-               (uid(), order_id, maker, row["cycle"], stamp, stamp + HOLD, product["hours"], product["payout"]))
-    if demo:
-        db.execute("UPDATE workspace_makers SET last_offered = ? WHERE workspace = ? AND id = ?",
-                   (stamp, workspace, maker))
-    else:
-        db.execute("UPDATE makers SET last_offered = ? WHERE id = ?", (stamp, maker))
+    selected = sorted(eligible)[:10 - open_count]
+    for ratio, _, maker in selected:
+        db.execute("INSERT INTO offers VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)",
+                   (uid(), order_id, maker, row["cycle"], stamp, stamp + HOLD, product["hours"], product["payout"]))
+        if demo:
+            db.execute("UPDATE workspace_makers SET last_offered = ? WHERE workspace = ? AND id = ?",
+                       (stamp, workspace, maker))
+        else:
+            db.execute("UPDATE makers SET last_offered = ? WHERE id = ?", (stamp, maker))
     db.execute("INSERT INTO events (order_id, at, actor, state, note) VALUES (?, ?, ?, ?, ?)",
                (order_id, stamp, "allocation", "offer_open",
-                f"Maker {maker[:6].upper()} selected at {float(ratio):.0%} committed before reservation."))
+                f"Request offered to {len(selected)} eligible weaver(s)."))
     db.execute("UPDATE orders SET state = 'offer_open' WHERE id = ?", (order_id,))
 
 
@@ -325,11 +344,12 @@ def expire(db, workspace=None):
     stamp = now()
     workspace_sql = " AND order_id IN (SELECT id FROM orders WHERE buyer = ?)" if workspace else ""
     params = (stamp, workspace) if workspace else (stamp,)
-    for offer in db.execute("SELECT * FROM offers WHERE state = 'open' AND expires <= ?" + workspace_sql,
-                            params).fetchall():
+    expired = db.execute("SELECT * FROM offers WHERE state = 'open' AND expires <= ?" + workspace_sql,
+                         params).fetchall()
+    for offer in expired:
         db.execute("UPDATE offers SET state = 'expired' WHERE id = ?", (offer["id"],))
-        change(db, offer["order_id"], "eligible", "system", "The maker offer expired.")
-        allocate(db, offer["order_id"])
+    for order_id in {offer["order_id"] for offer in expired}:
+        allocate(db, order_id)
     order_sql = "SELECT * FROM orders WHERE state IN ('offer_accepted', 'quote_issued', 'checkout_ready', 'payment_failed')"
     if workspace:
         order_sql += " AND buyer = ?"
@@ -369,4 +389,6 @@ def issue_quote(db, order, item, delivery, note, components):
 
 
 def draft_delivery(order):
+    if order["route"] == "international":
+        return None
     return ROUTES[order["route"]][2]

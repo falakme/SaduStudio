@@ -15,6 +15,7 @@ def continue_with_email(page, base_url, email, password, destination, role=None)
     page.locator("#account-email").fill(email)
     page.locator("#account-password").fill(password)
     if role:
+        page.locator("#account-name").fill("Hana")
         value = {"Buyer": "buyer", "Weaver": "maker"}.get(role, role)
         page.locator(f'input[name="role"][value="{value}"]').check()
     page.locator(".auth-form button").click()

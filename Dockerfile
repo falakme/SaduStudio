@@ -16,4 +16,4 @@ LABEL org.opencontainers.image.revision=$SADU_RELEASE
 ENV SADU_RELEASE=$SADU_RELEASE
 USER sadu
 EXPOSE 3000
-CMD ["gunicorn", "--no-control-socket", "--bind", "0.0.0.0:3000", "--workers", "1", "--threads", "4", "app:app"]
+CMD ["gunicorn", "--no-control-socket", "--bind", "0.0.0.0:3000", "--workers", "1", "--worker-class", "gevent", "--worker-connections", "1000", "app:app"]

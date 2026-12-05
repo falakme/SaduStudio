@@ -1,58 +1,56 @@
 {% extends "base.html" %}
 {% from "components.html" import icon %}
-{% block title %}{{ tr('Your account','حسابك') }} · Sadu Studio{% endblock %}
-{% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='account.css') }}">
-{% endblock %}
+{% block title %}{{ tr('Account settings','إعدادات الحساب') }} · Sadu Studio{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='account.css') }}">{% endblock %}
 {% block content %}
-<div class="account-page">
-  <header class="account-header">
-    <div>
-      <h1>{{ tr('Your account','حسابك') }}</h1>
-      <p><bdi>{{ account.email }}</bdi> · {{ {'maker': tr('Weaver','حرفية'), 'buyer': tr('Buyer','مشتري'), 'operator': tr('Operations admin','مسؤول العمليات')}[account_role] }}</p>
-    </div>
-    <form method="post" action="{{ url_for('sign_out') }}">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit" class="button outlined">{{ tr('Sign out','سجّل الخروج') }}</button>
-    </form>
-  </header>
-  <div class="account-actions">
-    {% if account_role == 'maker' %}
-    <a class="button primary" href="{{ url_for('seller') }}">{{ tr('Open Weaver desk','افتحي مكتب الحرفية') }}{{ icon('arrow',16) }}</a>
-    {% else %}
-    {% if account_role == 'operator' %}
-    <form method="post" action="{{ url_for('change_view', view='operator') }}">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="button primary">{{ tr('Open Operations','افتح العمليات') }}{{ icon('arrow',16) }}</button>
-    </form>
-    {% endif %}
-    <a class="button primary" href="{{ url_for('studio') }}">{{ tr('Open Studio','افتح الاستوديو') }}{{ icon('arrow',16) }}</a>
-    <a class="button outlined" href="{{ url_for('orders') }}">{{ tr('My orders','طلباتي') }}{{ icon('arrow',16) }}</a>
-    {% endif %}
-  </div>
-  {% if account_role != 'maker' %}
-  <div class="account-designs">
-    <section class="account-section" aria-labelledby="drafts-title">
-      <h2 id="drafts-title">{{ tr('Drafts','المسودات') }}</h2>
-      {% if drafts %}
-      <ul>
-        {% for draft in drafts %}
-        <li><a href="{{ url_for('studio', product=draft.product) }}">{{ icon(draft.product,21) }} <strong>{{ tr(products[draft.product].name,products[draft.product].ar) }}</strong><span>{{ tr('Continue','تابع') }}</span>{{ icon('arrow',16) }}</a></li>
-        {% endfor %}
-      </ul>
-      {% else %}<p>{{ tr('Your in-progress designs will appear here.','ستظهر تصاميمك قيد العمل هنا.') }}</p>{% endif %}
+<div class="account-page settings-page">
+  <header class="settings-heading"><h1>{{ tr('Account settings','إعدادات الحساب') }}</h1><p>{{ tr('Manage your details and preferences.','إدارة بياناتك وتفضيلاتك.') }}</p></header>
+  <div class="settings-layout">
+    <nav class="settings-nav" aria-label="{{ tr('Account sections','أقسام الحساب') }}">
+      {% for key, en, ar in [('profile','Account settings','إعدادات الحساب'), ('security','Security','الأمان'), ('payouts','Payout settings','إعدادات الدفع'), ('support','Support','الدعم'), ('delete','Delete account','حذف الحساب')] %}
+      {% if (key != 'payouts' or account_role == 'maker') and (key != 'delete' or account_role != 'operator') %}
+      <a href="{{ url_for('account_page', section=key) }}" {% if section == key %}aria-current="page"{% endif %}>{{ tr(en,ar) }} {{ icon('arrow',16) }}</a>
+      {% endif %}
+      {% endfor %}
+      <form method="post" action="{{ url_for('sign_out') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ tr('Sign out','تسجيل الخروج') }}</button></form>
+    </nav>
+    <section class="settings-content" aria-labelledby="settings-title">
+      {% if section == 'profile' %}
+      <h2 id="settings-title">{{ tr('Your details','بياناتك') }}</h2><p>{{ tr('Update how your name appears on Sadu Studio.','حدّث الاسم الذي يظهر في استوديو السدو.') }}</p>
+      <form class="settings-form" method="post" action="{{ url_for('account_profile') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field-label">{{ tr('Name','الاسم') }}<input name="name" value="{{ account.name }}" maxlength="100" autocomplete="name" required></label>
+        <label class="field-label">{{ tr('Email','البريد الإلكتروني') }}<input value="{{ account.email }}" dir="ltr" disabled></label>
+        <p class="settings-note">{{ tr('Account type','نوع الحساب') }} · {{ {'maker':tr('Weaver','حرفية'),'buyer':tr('Buyer','مشتري'),'operator':tr('Operations admin','مسؤول العمليات')}[account_role] }}</p>
+        <button class="button primary">{{ tr('Save changes','احفظ التغييرات') }}</button>
+      </form>
+      {% elif section == 'security' %}
+      <h2 id="settings-title">{{ tr('Security','الأمان') }}</h2><p>{{ tr('Change the password you use to sign in.','غيّر كلمة المرور التي تستخدمها لتسجيل الدخول.') }}</p>
+      <form class="settings-form" method="post" action="{{ url_for('account_password') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field-label">{{ tr('Current password','كلمة المرور الحالية') }}<input type="password" name="current_password" autocomplete="current-password" maxlength="128" required></label>
+        <label class="field-label">{{ tr('New password','كلمة المرور الجديدة') }}<input type="password" name="new_password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <label class="field-label">{{ tr('Confirm new password','تأكيد كلمة المرور الجديدة') }}<input type="password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <button class="button primary">{{ tr('Update password','تحديث كلمة المرور') }}</button></form>
+      {% elif section == 'payouts' %}
+      <h2 id="settings-title">{{ tr('Payout settings','إعدادات الدفع') }}</h2><p>{{ tr('Manage the bank details used for cash-out requests.','إدارة التفاصيل البنكية لطلبات السحب.') }}</p>
+      {% if pending %}<p class="settings-note">{{ tr('Bank details are locked while a cash-out request is pending.','لا يمكن تغيير التفاصيل البنكية أثناء مراجعة طلب السحب.') }}</p>{% else %}
+      <form class="settings-form" method="post" action="{{ url_for('save_bank_details') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="return_to" value="settings">
+        <label class="field-label">{{ tr('Account holder','اسم صاحب الحساب') }}<input name="account_holder" maxlength="100" value="{{ bank.account_holder if bank else '' }}" required></label>
+        <label class="field-label">{{ tr('Bank name','اسم البنك') }}<input name="bank_name" maxlength="100" value="{{ bank.bank_name if bank else '' }}" required></label>
+        <label class="field-label">{{ tr('IBAN','رقم الآيبان') }}{% if bank %}<span class="settings-note">•••• {{ bank.iban[-4:] }} · {{ tr('Enter the full IBAN to update.','أدخل رقم الآيبان كاملاً للتحديث.') }}</span>{% endif %}<input name="iban" dir="ltr" maxlength="34" autocomplete="off" required></label>
+        <button class="button primary">{{ tr('Save bank details','احفظ التفاصيل البنكية') }}</button></form>{% endif %}
+      <a class="settings-link" href="{{ url_for('maker_earnings') }}">{{ tr('View earnings','عرض الأرباح') }} {{ icon('arrow',16) }}</a>
+      {% elif section == 'support' %}
+      <h2 id="settings-title">{{ tr('Support','الدعم') }}</h2><p>{{ tr('For help with an order, open it and choose Get help.','للحصول على مساعدة بخصوص طلب، افتح الطلب واختر الحصول على مساعدة.') }}</p>
+      <a class="button outlined" href="{{ url_for('seller' if account_role == 'maker' else 'orders') }}">{{ tr('View orders','عرض الطلبات') }} {{ icon('arrow',16) }}</a>
+      {% else %}
+      <h2 id="settings-title">{{ tr('Delete account','حذف الحساب') }}</h2><p>{{ tr('This removes your sign-in, profile details, bank details and drafts. Order records are retained. Complete any active orders and cash-out requests first.','سيُحذف تسجيل الدخول وبيانات الحساب والتفاصيل البنكية والمسودات، وتُحفظ سجلات الطلبات. أكمل الطلبات وطلبات السحب النشطة أولاً.') }}</p>
+      <form class="settings-form" method="post" action="{{ url_for('account_delete') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field-label">{{ tr('Password','كلمة المرور') }}<input type="password" name="password" autocomplete="current-password" required></label>
+        <label class="field-label">{{ tr('Type DELETE to confirm','اكتب DELETE للتأكيد') }}<input name="confirm" autocomplete="off" required></label>
+        <button class="button outlined settings-danger">{{ tr('Delete account','حذف الحساب') }}</button></form>
+      {% endif %}
     </section>
-    <section class="account-section" aria-labelledby="saved-title">
-      <h2 id="saved-title">{{ tr('Saved designs','التصاميم المحفوظة') }}</h2>
-      {% if saved %}
-      <ul>
-        {% for design in saved %}
-        <li><a href="{{ url_for('studio', design=design.id) }}"><strong>{{ tr(design.product.name,design.product.ar) }}</strong><span>{{ tr('Revision','الإصدار') }} <bdi>r{{ design.version }}</bdi></span>{{ icon('arrow',16) }}</a></li>
-        {% endfor %}
-      </ul>
-      {% else %}<p>{{ tr('Save a design in Studio to find it here.','احفظ تصميماً في الاستوديو ليظهر هنا.') }}</p>{% endif %}
-    </section>
   </div>
-  {% endif %}
 </div>
 {% endblock %}

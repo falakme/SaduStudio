@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon %}
+{% block title %}{{ tr('Messages','الرسائل') }} · Sadu Studio{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='account.css') }}">{% if page == 'thread' %}<script src="{{ url_for('static', filename='chat.js') }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<div class="account-page messages-page">
+  <header class="settings-heading"><h1>{{ tr('Messages','الرسائل') }}</h1><p>{{ tr('Conversations about your orders.','محادثات حول طلباتك.') }}</p></header>
+  <div class="settings-layout messages-layout">
+    <nav class="settings-nav message-nav" aria-label="{{ tr('Conversations','المحادثات') }}">
+      <h2>{{ tr('Conversations','المحادثات') }}</h2>
+      {% for order, latest, name, maker_id in threads %}
+      <a href="{{ url_for('market.thread',order_id=order.id,maker=maker_id) }}" {% if row is defined and row.id == order.id and thread_maker == maker_id %}aria-current="page"{% endif %}>
+        <span><strong dir="auto">{{ name }}</strong><small dir="auto">{{ tr('Order','طلب') }} {{ order.id[:8]|upper }} · {{ latest.body|truncate(45) if latest else tr('Start a conversation','ابدأ محادثة') }}</small></span>
+        {% if latest and latest.unread %}<span class="message-unread">{{ tr('New','جديد') }}</span>{% endif %}
+      </a>
+      {% endfor %}
+      {% for case in support_cases %}<a href="{{ url_for('market.support_thread',case_id=case.id) }}"><span><strong>{{ tr('Support','الدعم') }} · #{{ '%06d'|format(case.id) }}</strong><small>{{ tr('Order','طلب') }} {{ case.order_id[:8]|upper }} · {{ case.description|truncate(35) }}</small></span>{% if case.unread %}<span class="message-unread">{{ tr('New','جديد') }}</span>{% endif %}</a>{% endfor %}
+      {% if not threads and not support_cases %}<p>{{ tr('Your conversations will appear here.','ستظهر محادثاتك هنا.') }}</p>{% endif %}
+    </nav>
+    <section class="settings-content message-content{{ ' chat-content' if page == 'thread' }}">
+      {% if page == 'thread' %}
+      <div class="message-header chat-header"><span class="chat-avatar" aria-hidden="true">{{ other_name[:1] }}</span><div class="chat-person"><h2 dir="auto">{{ other_name }}</h2><p>{{ tr('Order','طلب') }} <bdi>{{ row.id[:8]|upper }}</bdi></p></div><a href="{{ url_for('order',order_id=row.id) }}">{{ tr('View order','عرض الطلب') }} {{ icon('arrow',16) }}</a></div>
+      <div class="chat-timeline" id="chat-timeline" aria-live="polite" aria-relevant="additions text" data-last-id="{{ messages[-1].id if messages else 0 }}">
+        {% if messages %}<ol class="market-thread chat-thread">{% for message in messages %}<li{% if message.sender == account.id %} class="own-message"{% endif %}><div class="chat-bubble"><p dir="auto">{{ message.body }}</p></div><div class="chat-meta"><strong>{{ tr('You','أنت') if message.sender == account.id else other_name }}</strong><time><bdi>{{ date(message.created) }}</bdi></time></div></li>{% endfor %}</ol>
+        {% else %}<div class="chat-empty"><span class="chat-avatar" aria-hidden="true">{{ other_name[:1] }}</span><h3>{{ tr('Start the conversation','ابدأ المحادثة') }}</h3><p>{{ tr('Say hello or ask about your design.','ألقِ التحية أو اسأل عن تصميمك.') }}</p></div>{% endif %}
+      </div>
+      <form method="post" action="{{ url_for('market.thread',order_id=row.id,maker=thread_maker) }}" class="market-message-form chat-composer" id="chat-composer" data-error="{{ tr('Message could not be sent. Please try again.','تعذر إرسال الرسالة. حاول مجدداً.') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="maker" value="{{ thread_maker }}"><label class="sr-only" for="message">{{ tr('Your message','رسالتك') }}</label><textarea id="message" name="message" rows="1" maxlength="1500" dir="auto" placeholder="{{ tr('Write a message…','اكتب رسالة…') }}" required></textarea><button type="submit" class="button primary" aria-label="{{ tr('Send message','أرسل الرسالة') }}">{{ tr('Send','إرسال') }} {{ icon('arrow',17) }}</button><p class="chat-error" id="chat-error" role="alert" hidden></p></form>
+      {% else %}
+      <div class="message-placeholder">{{ icon('logo',30) }}<h2>{{ tr('Your conversations','محادثاتك') }}</h2><p>{{ tr('Choose a conversation to view your messages. You can message your weaver or customer once a weaver has been matched.','اختر محادثة لعرض رسائلك. يمكنك مراسلة الحرفية أو العميل بعد إسناد الطلب.') }}</p></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

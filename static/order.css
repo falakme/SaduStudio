@@ -126,6 +126,10 @@
 }
 
 .commission-preview { padding: 0; }
+.finished-photo { display: grid; gap: 12px; margin: 0; padding: 22px clamp(16px, 2vw, 24px) 26px; border-top: 1px solid var(--commission-rule, #ded3c2); }
+.finished-photo-frame { width: fit-content; max-width: 100%; overflow: hidden; border-radius: 10px; }
+.finished-photo-frame img { display: block; width: auto; height: auto; max-width: min(100%, 300px); max-height: 220px; object-fit: contain; }
+.finished-photo figcaption { color: #655b53; font-size: .85rem; line-height: 1.5; }
 
 .commission-preview-header {
   display: flex;
@@ -165,6 +169,15 @@
   height: 100%;
   min-height: 0;
   object-fit: contain;
+}
+
+/* Blend the photo backdrop into the preview surface for every textile. */
+.commission-art {
+  isolation: isolate;
+}
+.commission-art > canvas {
+  filter: brightness(1.06);
+  mix-blend-mode: multiply;
 }
 
 .commission-preview-status {

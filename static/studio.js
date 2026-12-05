@@ -114,7 +114,6 @@
     destination.searchParams.set("product", recipe.product);
     if (review) {
       destination.searchParams.set("review", "1");
-      destination.searchParams.set("route", $("route").value);
     }
     const url = new URL(data.accountRequired, location.origin);
     url.searchParams.set("next", destination.pathname + destination.search);
@@ -810,15 +809,48 @@
   };
   function reviewDesign() {
     if (isMobileEditorOpen()) closeMobileEditor();
+    updateRequestDelivery();
     $("request-error").hidden = true;
     $("request-dialog").showModal();
   }
+  const requestRoute = $("request-route"), requestAddress = $("request-address"), requestRegion = $("request-region");
+  const deliveryDraftKey = `sadu-delivery:${data.order || "new"}`;
+  if (data.deliveryAddress) requestAddress.value = data.deliveryAddress;
+  if (["gulf", "world"].includes(data.shippingRegion)) {
+    requestRegion.value = data.shippingRegion;
+    requestRegion.dispatchEvent(new Event("change", {bubbles:true}));
+  }
+  try {
+    const savedDelivery = JSON.parse(sessionStorage.getItem(deliveryDraftKey) || "null");
+    if (savedDelivery && ["pickup", "uae", "international"].includes(savedDelivery.route)) {
+      requestRoute.value = savedDelivery.route;
+      requestAddress.value = savedDelivery.address || "";
+      requestRegion.value = ["gulf", "world"].includes(savedDelivery.region) ? savedDelivery.region : "world";
+      requestRoute.dispatchEvent(new Event("change", {bubbles:true}));
+      requestRegion.dispatchEvent(new Event("change", {bubbles:true}));
+    }
+  } catch { /* Storage may be unavailable. */ }
+  function updateRequestDelivery() {
+    const international = requestRoute.value === "international";
+    const delivery = requestRoute.value !== "pickup";
+    document.querySelector(".request-address").hidden = !delivery;
+    document.querySelector("#request-form .shipping-region").hidden = !international;
+    document.querySelector("#request-form .shipping-disclosure").hidden = !international;
+    requestAddress.required = delivery;
+    const amount = window.shippingEstimate(requestRoute.value, requestRegion.value, data.products[recipe.product].item, $("request-shipping").dataset);
+    $("request-shipping").textContent = t(`AED ${amount / 100}`, `${amount / 100} د.إ`);
+    try { sessionStorage.setItem(deliveryDraftKey, JSON.stringify({route:requestRoute.value,address:requestAddress.value,region:requestRegion.value})); } catch { /* Optional draft storage. */ }
+  }
+  requestRoute.addEventListener("change", updateRequestDelivery);
+  requestRegion.addEventListener("change", updateRequestDelivery);
+  requestAddress.addEventListener("input", updateRequestDelivery);
+  updateRequestDelivery();
   $("show-request").onclick = reviewDesign;
   $("request-form").onsubmit = async event => {
     event.preventDefault();
     if (busy) return;
     busy = true;
-    const submit = event.currentTarget.querySelector("button");
+    const submit = event.currentTarget.querySelector('button[type="submit"]');
     submit.disabled = true;
     $("request-error").hidden = true;
     try {
@@ -828,8 +860,9 @@
       }
       const submission_key = submissionKey();
       await save(false);
-      const response = await send("/api/quote-requests", {order:data.order,submission_key});
+      const response = await send("/api/quote-requests", {order:data.order,submission_key,route:requestRoute.value,address:requestAddress.value,shipping_region:requestRegion.value});
       clearSubmissionKey();
+      try { sessionStorage.removeItem(deliveryDraftKey); } catch { /* Optional draft storage. */ }
       window.location.assign(response.url);
     } catch (error) {
       report(error,"request-error");
@@ -853,8 +886,6 @@
   draw();
   const requested = new URLSearchParams(location.search);
   if (data.authenticated && requested.get("review") === "1") {
-    const route = requested.get("route");
-    if ([...$("route").options].some(option => option.value === route)) $("route").value = route;
     reviewDesign();
   }
 })();

@@ -213,7 +213,7 @@ def run(base_url, evidence):
         expect(page.locator("#request-dialog")).to_be_visible()
         expect(page.locator("#request-dialog")).to_contain_text("آمنة Ali")
         page.screenshot(path=evidence / "mobile-review-ar.png")
-        page.locator("#request-form button").click()
+        page.locator("#request-form button[type=submit]").click()
         page.wait_for_url("**/orders/**")
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
         expect(page.locator("h1")).to_contain_text("علامة كتاب")

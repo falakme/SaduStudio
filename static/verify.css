@@ -32,6 +32,7 @@
 .record-design h2,.record-details h2,.record-context h2{font:400 clamp(25px,3vw,34px)/1.08 var(--serif);letter-spacing:-.02em;margin-bottom:14px}
 .record-design .order-preview{margin:0 0 15px;padding:clamp(10px,2vw,22px);background:#eee6d9;border:1px solid #d4c8b7}
 .record-design .order-preview canvas{display:block;width:100%;height:auto}
+.record-design .order-preview canvas { filter: brightness(1.06); mix-blend-mode: multiply; }
 .record-palette{padding-top:12px;border-top:1px solid var(--rule)}
 .record-swatches{display:flex;gap:8px;margin-top:9px}
 .record-swatch{width:25px;height:25px;border:1px solid #7773;border-radius:50%}

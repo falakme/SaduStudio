@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+from uuid import uuid4
 
 from playwright.sync_api import Page, expect, sync_playwright
 
@@ -88,8 +89,9 @@ def check_account_persistence(browser) -> None:
     page.get_by_role("tab", name="Lettering").click()
     page.locator("#inscription").fill("Liwa Draft")
     expect(page.locator("#save-status")).to_contain_text("Draft saved")
-    page.get_by_role("link", name="Account").click()
+    page.get_by_role("link", name="My orders").click()
     expect(page.get_by_role("region", name="Drafts").get_by_text("Pillow")).to_be_visible()
+    page.get_by_role("link", name="Account").click()
     page.get_by_role("button", name="Sign out").click()
     page.wait_for_url("**/sign-in")
     page.close()
@@ -100,6 +102,7 @@ def check_account_persistence(browser) -> None:
     new_browser.locator("#account-password").fill(PASSWORD)
     new_browser.locator(".auth-form button").click()
     new_browser.wait_for_url("**/account")
+    new_browser.get_by_role("link", name="My orders").click()
     new_browser.get_by_role("region", name="Drafts").get_by_role("link", name="Pillow Continue").click()
     expect(new_browser.locator("#inscription")).to_have_value("Liwa Draft")
     new_browser.get_by_role("button", name="Save design").click()
@@ -110,18 +113,38 @@ def check_account_persistence(browser) -> None:
 def check_weaver_account(browser) -> None:
     page = browser.new_page(viewport={"width": 320, "height": 780})
     email = register(page, BASE, "/account", role="Weaver")
-    expect(page.get_by_text(f"{email} · Weaver")).to_be_visible()
-    expect(page.get_by_role("link", name="Open Weaver desk")).to_be_visible()
-    expect(page.get_by_role("link", name="Open Studio")).to_have_count(0)
+    expect(page.get_by_label("Email")).to_have_value(email)
+    expect(page.get_by_text("Account type · Weaver")).to_be_visible()
+    expect(page.get_by_role("link", name="Payout settings")).to_be_visible()
     page.get_by_role("button", name="Sign out").click()
     page.wait_for_url("**/sign-in")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
     page.locator("#account-email").fill(email)
     page.locator("#account-password").fill(PASSWORD)
-    page.get_by_role("button", name="Continue", exact=True).click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     page.wait_for_url("**/maker")
-    expect(page.get_by_role("heading", name="Your workbench")).to_be_visible()
+    expect(page.get_by_role("heading", name="Welcome, Hana")).to_be_visible()
     assert page.request.get(f"{BASE}/operator").status == 403
+    page.close()
+
+
+def check_guest_request(browser) -> None:
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(f"{BASE}/studio?product=pillow")
+    page.get_by_role("button", name="Ask a weaver to make this").click()
+    page.get_by_role("button", name="Send design request").click()
+    page.wait_for_url(lambda url: "/register?next=" in url)
+    page.locator("#account-name").fill("Hana")
+    page.locator("#account-email").fill(f"{uuid4().hex}@example.test")
+    page.locator("#account-password").fill(PASSWORD)
+    page.get_by_role("button", name="Create account", exact=True).click()
+    page.wait_for_url(lambda url: "/studio?" in url and "review=1" in url)
+    expect(page.locator("#request-dialog")).to_be_visible()
+    page.get_by_role("button", name="Send design request").click()
+    page.wait_for_url("**/orders/**")
+    assert not errors, errors
     page.close()
 
 
@@ -148,7 +171,7 @@ def flow(page: Page, label: str, decline: bool) -> None:
     page.locator("[data-close]").first.click()
     page.locator("#show-request").click()
     page.locator('#request-dialog[open]').wait_for()
-    page.locator("#request-form button").click()
+    page.locator("#request-form button[type=submit]").click()
     page.wait_for_url("**/orders/**")
     page.wait_for_load_state("networkidle")
     assert "Bookmark" in page.locator("h1").inner_text()
@@ -335,6 +358,7 @@ with sync_playwright() as playwright:
     assert_mobile_and_localized(browser)
     check_account_persistence(browser)
     check_weaver_account(browser)
+    check_guest_request(browser)
     for label, decline in (("ordinary", False), ("decline-rework", True)):
         context = browser.new_context(viewport={"width": 1440, "height": 1000})
         page = context.new_page()

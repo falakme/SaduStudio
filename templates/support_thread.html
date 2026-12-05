@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon %}
+{% block title %}{{ tr('Support ticket','تذكرة دعم') }} #{{ '%06d'|format(case.id) }} · Sadu Studio{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='account.css') }}"><script src="{{ url_for('static', filename='chat.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="account-page support-thread-page">
+  <a class="support-back" href="{{ url_for('market.support_queue') if is_operator else url_for('market.support',order_id=case.order_id) }}">{{ icon('arrow',16) }} {{ tr('Back to support','العودة إلى الدعم') }}</a>
+  <header class="settings-heading"><h1>{{ tr('Support','الدعم') }} <bdi>#{{ '%06d'|format(case.id) }}</bdi></h1><p>{{ tr('A conversation about your order.','محادثة بخصوص طلبك.') }}</p></header>
+  <section class="settings-content message-content chat-content support-chat">
+    <div class="message-header chat-header"><span class="chat-avatar" aria-hidden="true">{{ reporter_name[:1] if is_operator else 'S' }}</span><div class="chat-person"><h2 dir="auto">{{ reporter_name if is_operator else tr('Sadu Studio support','دعم استوديو السدو') }}</h2><p>{{ tr('Ticket','التذكرة') }} #{{ '%06d'|format(case.id) }} · <span id="support-status">{{ tr('Resolved','تم الحل') if case.resolved else tr('Open','مفتوحة') }}</span></p></div><a href="{{ url_for('order',order_id=case.order_id) }}">{{ tr('View order','عرض الطلب') }} {{ icon('arrow',16) }}</a></div>
+    <div class="chat-timeline" id="chat-timeline" aria-live="polite" aria-relevant="additions text" data-last-id="{{ messages[-1].id if messages else 0 }}">
+      <ol class="market-thread chat-thread"><li{% if case.reporter == account.id %} class="own-message"{% endif %}><div class="chat-bubble"><p dir="auto">{{ case.description }}</p></div><div class="chat-meta"><strong>{{ tr('You','أنت') if case.reporter == account.id else reporter_name }}</strong><time><bdi>{{ date(case.created) }}</bdi></time></div></li>
+      {% for message in messages %}<li{% if message.sender == account.id %} class="own-message"{% endif %}><div class="chat-bubble"><p dir="auto">{{ message.body }}</p></div><div class="chat-meta"><strong>{{ tr('You','أنت') if message.sender == account.id else (reporter_name if is_operator else tr('Sadu Studio support','دعم استوديو السدو')) }}</strong><time><bdi>{{ date(message.created) }}</bdi></time></div></li>{% endfor %}</ol>
+    </div>
+    <p class="support-reopen-note" id="support-reopen-note" {% if not case.resolved %}hidden{% endif %}>{{ tr('A reply will reopen this ticket.','ستؤدي إضافة رد إلى إعادة فتح التذكرة.') }}</p>
+    <form method="post" action="{{ url_for('market.support_thread',case_id=case.id) }}" class="market-message-form chat-composer" id="chat-composer" data-error="{{ tr('Message could not be sent. Please try again.','تعذر إرسال الرسالة. حاول مجدداً.') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><label class="sr-only" for="message">{{ tr('Your message','رسالتك') }}</label><textarea id="message" name="message" rows="1" maxlength="1500" dir="auto" placeholder="{{ tr('Write a message…','اكتب رسالة…') }}" required></textarea><button type="submit" class="button primary" aria-label="{{ tr('Send message','أرسل الرسالة') }}">{{ tr('Send','إرسال') }} {{ icon('arrow',17) }}</button><p class="chat-error" id="chat-error" role="alert" hidden></p></form>
+  </section>
+  {% if is_operator %}<form id="support-resolve" {% if case.resolved %}hidden{% endif %} class="support-resolve" method="post" action="{{ url_for('market.resolve_case',case_id=case.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="from_thread" value="1"><button class="button outlined">{{ tr('Mark resolved','سجّل الحل') }}</button></form>{% endif %}
+</div>
+{% endblock %}

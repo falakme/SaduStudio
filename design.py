@@ -48,8 +48,17 @@ STARTER = {
 ROUTES = {
     "pickup": ("Liwa pickup", "استلام من ليوا", 0),
     "uae": ("UAE delivery", "توصيل داخل الإمارات", 2500),
-    "international": ("International quote request", "طلب عرض شحن دولي", None),
+    "international": ("International delivery", "شحن دولي", None),
 }
+SHIPPING_BASE = {"gulf": 2500, "world": 4500}
+
+def shipping_fee(route, item, region=None):
+    """Estimated shipping in fils, rounded up to the next AED 5."""
+    if route != "international":
+        return ROUTES[route][2]
+    if region not in SHIPPING_BASE:
+        raise DesignError("Choose an international shipping region.")
+    return ((SHIPPING_BASE[region] + (item + 19) // 20 + 499) // 500) * 500
 POLICY = "demo-1"
 
 

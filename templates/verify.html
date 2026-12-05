@@ -15,7 +15,7 @@
     <h1 id="record-title">{{ tr(product.name, product.ar) if not record.revoked else tr('Record withdrawn','تم سحب السجل') }}</h1>
     <p>{{ tr('A small story of this design: what was recorded, and what the colors represent. Private customer details stay private.', 'حكاية موجزة عن هذا التصميم: ما تم تسجيله وما تمثله الألوان. تبقى بيانات العميل الخاصة سرية.') if not record.revoked else tr('This passport has been withdrawn and is no longer active.', 'تم سحب هذا الجواز ولم يعد سارياً.') }}</p>
   </div>
-  <div class="record-status" role="status"><span class="record-status-mark" aria-hidden="true"></span>{{ tr('Valid demo record','سجل تجريبي سارٍ') if not record.revoked else tr('Withdrawn · no longer valid','مسحوب · لم يعد سارياً') }}</div>
+  <div class="record-status" role="status"><span class="record-status-mark" aria-hidden="true"></span>{{ tr('Valid record','سجل سارٍ') if not record.revoked else tr('Withdrawn · no longer valid','مسحوب · لم يعد سارياً') }}</div>
   <a class="button outlined small record-language" href="?locale={{ 'en' if lang == 'ar' else 'ar' }}" lang="{{ 'en' if lang == 'ar' else 'ar' }}" hreflang="{{ 'en' if lang == 'ar' else 'ar' }}" aria-label="{{ tr('عرض الصفحة باللغة العربية','View this page in English') }}">{{ tr('العربية','English') }}</a>
 </section>
 {% if not record.revoked %}
@@ -30,14 +30,14 @@
         {% if colors.get(color_id) %}<span class="record-swatch yarn-{{ color_id }}" title="{{ tr(colors[color_id][0],colors[color_id][1]) }}" aria-label="{{ tr(colors[color_id][0],colors[color_id][1]) }}"></span>{% endif %}
         {% endfor %}
       </div>
-      <p class="record-disclosure">{{ tr('Screen colors are approximate; physical yarn and materials were not verified for this demo. Personal lettering and customer details are not published.', 'الألوان المعروضة تقريبية؛ ولم يتم التحقق من الخيوط أو المواد الفعلية في هذا العرض. لا تظهر العبارات الشخصية أو بيانات العميل.') }}</p>
+      <p class="record-disclosure">{{ tr('Screen colors are approximate; physical yarn and materials have not been verified. Personal lettering and customer details are not published.', 'الألوان المعروضة تقريبية؛ ولم يتم التحقق من الخيوط أو المواد الفعلية في هذا العرض. لا تظهر العبارات الشخصية أو بيانات العميل.') }}</p>
     </div>
   </section>
   <section class="record-details" aria-labelledby="record-details-title">
     <p class="record-overline">{{ tr('PASSPORT NOTES','ملاحظات الجواز') }}</p>
     <h2 id="record-details-title">{{ tr('About this textile design','عن تصميم المنسوج') }}</h2>
     <dl class="record-facts">
-      <div><dt>{{ tr('Passport','الجواز') }}</dt><dd>{{ tr('Active demo record','سجل تجريبي نشط') }}</dd></div>
+      <div><dt>{{ tr('Passport','الجواز') }}</dt><dd>{{ tr('Active record','سجل نشط') }}</dd></div>
       <div><dt>{{ tr('Textile type','نوع المنسوج') }}</dt><dd>{{ tr(product.name, product.ar) }}</dd></div>
       <div><dt>{{ tr('Designed dimensions','الأبعاد المصممة') }}</dt><dd><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
       <div><dt>{{ tr('Design version','نسخة التصميم') }}</dt><dd><bdi>{{ record.revision }}</bdi></dd></div>

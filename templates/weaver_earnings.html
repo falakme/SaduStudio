@@ -5,11 +5,32 @@
 {% block content %}
 <div class="weaver-page weaver-earnings">
   <a class="weaver-back" href="{{ url_for('seller') }}">{{ icon('arrow',17) }} {{ tr('Back to my work','العودة إلى أعمالي') }}</a>
-  <header class="weaver-welcome"><div><p class="weaver-eyebrow">{{ tr('YOUR WEAVING DESK','منضدة النسج') }}</p><h1>{{ tr('Earnings','الأرباح') }}</h1><p>{{ tr('See the demo compensation attached to your accepted and completed work.', 'اطلعي على المقابل التجريبي لأعمالك المقبولة والمكتملة.') }}</p></div></header>
+  <header class="weaver-welcome"><div><p class="weaver-eyebrow">{{ tr('YOUR WEAVING DESK','منضدة النسج') }}</p><h1>{{ tr('Earnings','الأرباح') }}</h1><p>{{ tr('See the compensation attached to your accepted and completed work.', 'اطلعي على المقابل لأعمالك المقبولة والمكتملة.') }}</p></div></header>
   <nav class="weaver-tabs" aria-label="{{ tr('Weaver pages','صفحات الحرفية') }}"><a href="{{ url_for('seller') }}">{{ tr('My work','أعمالي') }}</a><a class="selected" href="{{ url_for('maker_earnings') }}" aria-current="page">{{ tr('Earnings','الأرباح') }}</a></nav>
-  <section class="weaver-earnings-total"><div><p>{{ tr('Completed work in this demo','الأعمال المكتملة في هذا العرض التجريبي') }}</p><strong>{{ aed(total) }}</strong></div><div><p>{{ tr('Expected from accepted work','المتوقع من الأعمال المقبولة') }}</p><strong>{{ aed(expected) }}</strong></div><p>{{ tr('No money has been paid.','لم يتم دفع أي أموال.') }}</p></section>
+  <section class="weaver-earnings-total"><div><p>{{ tr('Completed work','الأعمال المكتملة') }}</p><strong>{{ aed(total) }}</strong></div><div><p>{{ tr('Expected from accepted work','المتوقع من الأعمال المقبولة') }}</p><strong>{{ aed(expected) }}</strong></div><p>{{ tr('No money has been paid.','لم يتم دفع أي أموال.') }}</p></section>
+  {% if can_cashout %}
+  <section class="weaver-cashout" aria-labelledby="cashout-title">
+    <div><h2 id="cashout-title">{{ tr('Cash out','سحب الأرباح') }}</h2>
+    <p>{{ tr('Add your bank details and request a cash out for review. No money is transferred automatically.', 'أضيفي تفاصيلك البنكية وقدّمي طلب سحب للمراجعة. لا يتم تحويل الأموال تلقائياً.') }}</p></div>
+    {% if pending %}
+    <p class="cashout-status" role="status">{{ tr('Cash-out request pending','طلب السحب قيد المراجعة') }} · {{ aed(pending.amount) }}</p>
+    {% else %}
+    <details class="cashout-bank" {% if not bank %}open{% endif %}>
+      <summary>{{ tr('Bank details','التفاصيل البنكية') }}{% if bank %} · {{ bank.bank_name }} · •••• {{ bank.iban[-4:] }}{% endif %}</summary>
+      <form class="cashout-form" method="post" action="{{ url_for('save_bank_details') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field-label">{{ tr('Account holder','اسم صاحب الحساب') }}<input name="account_holder" maxlength="100" autocomplete="name" value="{{ bank.account_holder if bank else '' }}" required></label>
+        <label class="field-label">{{ tr('Bank name','اسم البنك') }}<input name="bank_name" maxlength="100" value="{{ bank.bank_name if bank else '' }}" required></label>
+        <label class="field-label">{{ tr('IBAN','رقم الآيبان') }}<input name="iban" dir="ltr" maxlength="34" autocomplete="off" placeholder="AE…" required></label>
+        <button class="weaver-secondary">{{ tr('Save bank details','احفظي التفاصيل البنكية') }}</button>
+      </form>
+    </details>
+    <form method="post" action="{{ url_for('request_cashout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="weaver-primary" {% if not bank or available <= 0 %}disabled{% endif %}>{{ tr('Request cash out','طلب السحب') }}{% if available > 0 %} · {{ aed(available) }}{% endif %}</button></form>
+    {% endif %}
+  </section>
+  {% endif %}
   {% set earnings = earnings|rejectattr('offer_state','equalto','open')|list %}
-  {% if earnings %}<h2 class="weaver-section-title weaver-earning-heading">{{ tr('By order','حسب الطلب') }}</h2><ul class="weaver-earnings-list">{% for item in earnings %}<li class="weaver-earning-row"><span><strong>{{ tr(item.product.name,item.product.ar) }}</strong><small>{{ tr('Completed','مكتمل') if item.offer_state == 'complete' else tr('Accepted work','عمل مقبول') }} · <bdi>{{ item.id[:8]|upper }}</bdi></small></span><b>{{ aed(item.payout) }}</b></li>{% endfor %}</ul>{% else %}<section class="weaver-empty"><span>{{ icon('logo',34) }}</span><h2>{{ tr('No earnings yet','لا توجد أرباح بعد') }}</h2><p>{{ tr('When you accept work, its demo compensation will appear here.', 'عند قبولك عملاً، سيظهر مقابله التجريبي هنا.') }}</p><a class="weaver-primary" href="{{ url_for('seller') }}">{{ tr('View my work','عرض أعمالي') }}</a></section>{% endif %}
-  <p class="weaver-demo-note">{{ tr('All amounts are simulated examples for this demo, not wages earned or paid.', 'جميع المبالغ أمثلة تجريبية وليست أجوراً مستحقة أو مدفوعة.') }}</p>
+  {% if earnings %}<h2 class="weaver-section-title weaver-earning-heading">{{ tr('By order','حسب الطلب') }}</h2><ul class="weaver-earnings-list">{% for item in earnings %}<li class="weaver-earning-row"><span><strong>{{ tr(item.product.name,item.product.ar) }}</strong><small>{{ tr('Completed','مكتمل') if item.offer_state == 'complete' else tr('Accepted work','عمل مقبول') }} · <bdi>{{ item.id[:8]|upper }}</bdi></small></span><b>{{ aed(item.payout) }}</b></li>{% endfor %}</ul>{% else %}<section class="weaver-empty"><span>{{ icon('logo',34) }}</span><h2>{{ tr('No earnings yet','لا توجد أرباح بعد') }}</h2><p>{{ tr('When you accept work, its demo compensation will appear here.', 'عند قبولك عملاً، سيظهر مقابله التمثيلي هنا.') }}</p><a class="weaver-primary" href="{{ url_for('seller') }}">{{ tr('View my work','عرض أعمالي') }}</a></section>{% endif %}
+  <p class="weaver-demo-note">{{ tr('These amounts are estimates. No wages have been paid.', 'المبالغ تقديرية ولم تُدفع أجور فعلية.') }}</p>
 </div>
 {% endblock %}

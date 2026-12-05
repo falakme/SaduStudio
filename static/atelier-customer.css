@@ -1,4 +1,12 @@
 /* Customer pages share the atelier palette while keeping their own hierarchy. */
+.buyer-designs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 32px; }
+.buyer-designs section { min-width: 0; padding: clamp(18px, 3vw, 25px); border: 1px solid var(--atelier-hairline); border-radius: 12px; background: #fbf8f1; }
+.buyer-designs h2 { margin: 0 0 12px; font: 400 28px/1.2 var(--serif); }
+.buyer-designs p { color: var(--muted); line-height: 1.5; }
+.buyer-designs a { display: flex; align-items: center; gap: 8px; min-height: 46px; border-top: 1px solid var(--atelier-hairline); }
+.buyer-designs a span { margin-inline-start: auto; color: var(--muted); font-size: 12px; }
+.buyer-designs a:hover { color: var(--wine); }
+@media (max-width: 600px) { .buyer-designs { grid-template-columns: 1fr; } }
 /* The public passport reads as a record card, with the textile first. */
 body:has(.record-mast) { --bg: var(--atelier-chalk); --paper: #fbf8f1; --text: var(--atelier-ink); --muted: #655e53; --wine: var(--atelier-accent); }
 body:has(.record-mast) .shell.narrow { max-width: 1320px; padding: 0 clamp(18px, 4vw, 56px) 48px; }

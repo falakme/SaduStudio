@@ -107,6 +107,8 @@ dialog[open] { animation: atelier-dialog-in 180ms cubic-bezier(.2,.7,.25,1) both
   white-space: nowrap;
 }
 .top-account:hover, .top-account[aria-current] { background: #5a4539; }
+.top-sign-up { background: #f7f1e7; border-color: #f7f1e7; color: #251e21; }
+.top-sign-up:hover { background: #e8dacb; color: #251e21; }
 @media (max-width: 560px) {
   .top-tools-account:has(.top-account) .demo { display: none; }
 }

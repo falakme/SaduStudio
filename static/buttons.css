@@ -1,0 +1,59 @@
+/* Shared action sizing; tabs, icon controls and list rows keep their own layouts. */
+:is(.button, .weaver-primary, .weaver-secondary, .weaver-decline) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  line-height: 1.3;
+  text-align: center;
+}
+.button.small { min-height: 36px; padding: 7px 12px; border-radius: 8px; }
+.button.wide { justify-content: space-between; }
+:is(.weaver-primary, .weaver-secondary, .weaver-decline) { min-height: 50px; }
+:is(.editor-next, .editor-back, .band-add, .mobile-editor-launch, .icon-btn, .plain-btn) { border-radius: 9px; }
+:is(.top-account, .photo-choose) { border-radius: 9px; }
+
+/* Compact secondary actions are still comfortably padded and distinct from text. */
+.support-queue .support-queue-header a,
+.support-cases li > .support-case-link,
+.support-queue li > .support-conversation-link,
+.order-message-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid #ddcec2;
+  border-radius: 9px;
+  background: #fffaf5;
+  color: #702d37;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+}
+:is(.support-queue-header a, .support-case-link, .support-conversation-link, .order-message-link):hover {
+  border-color: #bda499;
+  background: #f2e6df;
+  color: #54202a;
+}
+.support-queue li > form button { min-height: 44px; padding: 10px 16px; border-radius: 9px; }
+.message-content .chat-composer .button { min-height: 44px; border-radius: 22px; }
+@media (max-width: 700px) {
+  :is(.weaver-primary, .weaver-secondary, .weaver-decline) { min-height: 52px; }
+}
+.page-studio .preview-panel .button,
+.page-studio .price-card .button.primary,
+.page-studio .button,
+.role-workspace .button,
+.role-workspace-operator .button,
+.commission-rail .button,
+.auth-form .button,
+.account-page .button { border-radius: 10px; }
+.page-studio .mobile-editor-launch { border-radius: 9px; }

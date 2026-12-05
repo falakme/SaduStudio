@@ -76,7 +76,7 @@ def main():
         customer.locator("#show-request").click()
         expect(customer.locator("#request-dialog")).to_be_visible()
         snap(customer, "request")
-        customer.locator("#request-form button").click()
+        customer.locator("#request-form button[type=submit]").click()
         customer.wait_for_url("**/orders/**")
         order_id = customer.url.rsplit("/", 1)[-1]
         expect(customer.get_by_text("Finding your weaver")).to_be_visible(timeout=1000) if customer.get_by_text("Finding your weaver").count() else None

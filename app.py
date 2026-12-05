@@ -18,7 +18,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import store as s
-from design import (COLORS, DEFAULT_PRODUCT, MOTIFS, POLICY, PRODUCTS, ROUTES,
+from design import (COLORS, DEFAULT_PRODUCT, MOTIFS, POLICY, PRODUCTS, ROUTES, SHIPPING_BASE, shipping_fee,
                     DesignError, draft_recipe, encode, product_for, starter, studio_products,
                     validate, worksheet)
 
@@ -100,7 +100,7 @@ def template_context():
     return {"tr": tr, "lang": session.get("locale", "en"), "role": session.get("role", "buyer"),
             "csrf": session.get("csrf"), "state_name": state_name, "aed": aed,
             "date": date, "products": PRODUCTS, "colors": COLORS, "motifs": MOTIFS,
-            "routes": ROUTES, "policy": POLICY, "account": g.get("account"),
+            "routes": ROUTES, "shipping_base": SHIPPING_BASE, "policy": POLICY, "account": g.get("account"),
             "account_role": g.get("account_role", "buyer"),
             "sign_in_url": url_for("sign_in", next=request.full_path.rstrip("?"))}
 
@@ -113,6 +113,8 @@ def require(*roles):
 ACCOUNT_ENDPOINTS = {
     "account_page", "sign_out", "change_view", "save", "request_quote", "orders", "seller",
     "capacity", "operator", "update_rules", "order", "command", "work_order", "checkout", "maker_earnings",
+    "update_maker_name", "save_bank_details", "request_cashout",
+    "account_profile", "account_password", "account_delete",
 }
 
 
@@ -151,6 +153,9 @@ def session_and_expiry():
         return
     account_id = session.get("account")
     g.account = db().execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone() if account_id else None
+    if g.account and g.account["email"] == f"deleted-{account_id}@invalid.local":
+        session.clear()
+        g.account = None
     if g.account:
         g.account_role = g.account["role"]
         if g.account_role == "operator" and g.account["email"].casefold() != s.OPERATIONS_EMAIL:
@@ -250,6 +255,7 @@ def account_entry(signup):
 
     email = request.form.get("email", "").strip().casefold()
     password = request.form.get("password", "")
+    name = request.form.get("name", "").strip()
     signup_role = request.form.get("role", "buyer")
     connection = db()
     account = connection.execute("SELECT * FROM accounts WHERE email = ?", (email,)).fetchone()
@@ -262,6 +268,8 @@ def account_entry(signup):
                        "اطلب من المسؤول إعداد حساب العمليات هذا.")
         elif signup_role not in {"buyer", "maker"}:
             error = tr("Choose Buyer or Weaver to create an account.", "اختر حساب مشتري أو حرفية لإنشاء حساب.")
+        elif not name or len(name) > 100:
+            error = tr("Enter your name (up to 100 characters).", "أدخل اسمك بما لا يزيد على ١٠٠ حرف.")
         elif not 8 <= len(password) <= 128:
             error = tr("Use a password between 8 and 128 characters.", "استخدم كلمة مرور من ٨ إلى ١٢٨ حرفاً.")
         else:
@@ -272,15 +280,15 @@ def account_entry(signup):
                 account_id = session["buyer"]
                 if connection.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone():
                     account_id = s.uid()
-                created = connection.execute("""INSERT INTO accounts (id, email, password_hash, locale, created, role)
-                    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING""",
-                    (account_id, email, password_hash, locale, s.now(), signup_role)).rowcount == 1
+                created = connection.execute("""INSERT INTO accounts (id, email, password_hash, locale, created, role, name)
+                    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING""",
+                    (account_id, email, password_hash, locale, s.now(), signup_role, name)).rowcount == 1
                 if created and signup_role == "maker":
                     # Use a display name that never exposes the sign-in email on provenance records.
                     connection.execute("""INSERT INTO makers
                         (id, name, capacity, baseline, min_payout, paused, skills)
                         VALUES (?, ?, 8, 0, 0, 0, ?)""",
-                        (account_id, f"Weaver {account_id[:6].upper()}", ",".join((*MOTIFS, "woven_text"))))
+                        (account_id, name, ",".join((*MOTIFS, "woven_text"))))
             if created:
                 response = start_account_session({"id": account_id, "locale": locale, "role": signup_role}, destination)
                 if signup_role == "buyer":
@@ -298,7 +306,7 @@ def account_entry(signup):
                 WHERE workspace = ? AND scope = product""", (account["id"], session["buyer"]))
         return start_account_session(account, destination)
     return render_template("auth.html", page="auth", destination=destination, email=email, signup_role=signup_role,
-                           error=error, signup=signup), 400
+                           error=error, signup=signup, name=name), 400
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -331,18 +339,69 @@ def sign_out():
 
 @app.get("/account")
 def account_page():
-    if g.account_role == "maker":
-        return render_template("account.html", page="account")
+    section = request.args.get("section", "profile")
+    if section == "designs":
+        return redirect(url_for("account_page") if g.account_role == "maker" else url_for("orders", _anchor="saved-title"))
+    if section not in {"profile", "security", "payouts", "support", "delete"}:
+        abort(404)
+    if section == "payouts" and g.account_role != "maker":
+        abort(404)
     workspace = session["buyer"]
-    drafts = db().execute("""SELECT product FROM design_drafts
-        WHERE workspace = ? AND scope = product ORDER BY updated DESC""", (workspace,)).fetchall()
-    saved = db().execute("""SELECT designs.id, revisions.version, revisions.recipe FROM designs
-        JOIN revisions ON designs.id = revisions.design
-        WHERE designs.buyer = ? AND revisions.version = (
-            SELECT MAX(version) FROM revisions WHERE design = designs.id
-        ) ORDER BY designs.rowid DESC""", (workspace,)).fetchall()
-    saved = [{**row, "product": product_for(json.loads(row["recipe"]))} for row in saved]
-    return render_template("account.html", page="account", drafts=drafts, saved=saved)
+    bank = db().execute("SELECT * FROM weaver_bank_details WHERE maker = ?", (workspace,)).fetchone() if g.account_role == "maker" else None
+    pending = db().execute("SELECT 1 FROM cashout_requests WHERE maker = ? AND status = 'pending'", (workspace,)).fetchone() if g.account_role == "maker" else None
+    return render_template("account.html", page="account", section=section, bank=bank, pending=pending)
+
+
+@app.post("/account/profile")
+def account_profile():
+    name = request.form.get("name", "").strip()
+    if not name or len(name) > 100:
+        raise DesignError("Enter your name (up to 100 characters).")
+    with s.write(db()):
+        db().execute("UPDATE accounts SET name = ? WHERE id = ?", (name, g.account["id"]))
+        if g.account_role == "maker":
+            db().execute("UPDATE makers SET name = ? WHERE id = ?", (name, g.account["id"]))
+    flash(tr("Name updated.", "تم تحديث الاسم."))
+    return redirect(url_for("account_page", section="profile"))
+
+
+@app.post("/account/security")
+def account_password():
+    current = request.form.get("current_password", "")
+    new = request.form.get("new_password", "")
+    if not check_password_hash(g.account["password_hash"], current):
+        raise DesignError("Your current password is incorrect.")
+    if not 8 <= len(new) <= 128 or new != request.form.get("confirm_password", ""):
+        raise DesignError("Use matching passwords between 8 and 128 characters.")
+    with s.write(db()):
+        db().execute("UPDATE accounts SET password_hash = ? WHERE id = ?", (generate_password_hash(new), g.account["id"]))
+    session["csrf"] = secrets.token_urlsafe(24)
+    flash(tr("Password updated.", "تم تحديث كلمة المرور."))
+    return redirect(url_for("account_page", section="security"))
+
+
+@app.post("/account/delete")
+def account_delete():
+    if g.account_role == "operator":
+        abort(403)
+    if not check_password_hash(g.account["password_hash"], request.form.get("password", "")) or request.form.get("confirm") != "DELETE":
+        raise DesignError("Enter your password and type DELETE to confirm.")
+    account_id = g.account["id"]
+    with s.write(db()):
+        active = db().execute("SELECT 1 FROM orders WHERE buyer = ? AND state NOT IN ('delivered', 'canceled') LIMIT 1", (account_id,)).fetchone()
+        work = db().execute("SELECT 1 FROM offers WHERE maker = ? AND state IN ('open', 'accepted') LIMIT 1", (account_id,)).fetchone()
+        cashout = db().execute("SELECT 1 FROM cashout_requests WHERE maker = ? AND status = 'pending' LIMIT 1", (account_id,)).fetchone()
+        if active or work or cashout:
+            abort(409, "Complete active orders and cash-out requests before deleting your account.")
+        db().execute("DELETE FROM design_drafts WHERE workspace = ?", (account_id,))
+        db().execute("DELETE FROM weaver_bank_details WHERE maker = ?", (account_id,))
+        db().execute("DELETE FROM market_activity_read WHERE account = ?", (account_id,))
+        db().execute("UPDATE market_messages SET body = '[Deleted]' WHERE sender = ?", (account_id,))
+        db().execute("UPDATE makers SET name = 'Former weaver', paused = 1 WHERE id = ?", (account_id,))
+        db().execute("UPDATE accounts SET email = ?, name = '', password_hash = ?, role = 'buyer' WHERE id = ?",
+                     (f"deleted-{account_id}@invalid.local", generate_password_hash(secrets.token_urlsafe(32)), account_id))
+    session.clear()
+    return redirect(url_for("story"))
 
 
 @app.post("/view/<view>")
@@ -379,7 +438,7 @@ def scoped_order(order_id):
     if role == "operator":
         return order
     if role == "maker":
-        offer = s.live_offer(db(), order_id)
+        offer = s.live_offer(db(), order_id, session.get("maker"))
         if offer and offer["maker"] == session.get("maker"):
             return order
     abort(404)
@@ -403,14 +462,17 @@ def design_view(row, order_id=None, exact=False, route="pickup", product_key=DEF
         drafts = {draft["product"]: json.loads(draft["recipe"]) for draft in rows}
     else:
         drafts = {}
+    order_delivery = s.order_row(db(), order_id) if order_id else None
     return render_template("studio.html", page="studio", product=product_for(recipe), boot={
         "recipe": recipe, "starters": {key: starter(rules, key) for key in PRODUCTS}, "rules": rules, "colors": COLORS,
         "motifs": MOTIFS, "products": studio_products(), "design": owned["id"] if owned else None,
         "version": owned["version"] if owned else None, "resume": owned["resume"] if owned else None,
         "order": order_id, "loaded": bool(row), "exact": exact, "route": route, "drafts": drafts,
+        "shippingRegion": order_delivery["shipping_region"] if order_delivery else None,
+        "deliveryAddress": order_delivery["delivery_address"] if order_delivery else None,
         "authenticated": bool(g.account), "explicitProduct": "product" in request.args,
         "draftProduct": next(iter(drafts), None), "claimBrowserDrafts": session.get("claim_browser_drafts", False),
-        "accountRequired": url_for("sign_in"), "draftUrl": url_for("save_draft"),
+        "accountRequired": url_for("register"), "draftUrl": url_for("save_draft"),
         "locale": recipe["locale"], "csrf": session["csrf"], "studioUrl": url_for("studio"),
     })
 
@@ -581,6 +643,17 @@ def request_quote():
     route = payload.get("route", "pickup")
     if not isinstance(route, str) or route not in ROUTES:
         raise DesignError("Choose a fulfilment route.")
+    address = payload.get("address", "")
+    if not isinstance(address, str) or len(address.strip()) > 500:
+        raise DesignError("Enter a valid delivery address.")
+    address = address.strip()
+    if route in {"uae", "international"} and not address:
+        raise DesignError("Enter a delivery address.")
+    region = payload.get("shipping_region") if route == "international" else None
+    if route == "international" and region not in SHIPPING_BASE:
+        raise DesignError("Choose an international shipping region.")
+    if route == "pickup":
+        address = ""
     submission_key = payload.get("submission_key")
     if submission_key is not None and (not isinstance(submission_key, str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", submission_key)):
@@ -599,9 +672,9 @@ def request_quote():
             existing = scoped_order(order_id)
             if existing["state"] != "changes" or existing["design"] != row["id"]:
                 abort(409, "The commission is not awaiting this revision.")
-            db().execute("""UPDATE orders SET revision = ?, route = ?, cycle = cycle + 1,
+            db().execute("""UPDATE orders SET revision = ?, route = ?, delivery_address = ?, shipping_region = ?, cycle = cycle + 1,
                             review_note = NULL, attribution = 0 WHERE id = ?""",
-                         (row["version"], route, order_id))
+                         (row["version"], route, address or None, region, order_id))
             if existing["marketplace"]:
                 s.change(db(), order_id, "eligible", "buyer", "A design was resubmitted.")
                 s.allocate(db(), order_id)
@@ -610,10 +683,10 @@ def request_quote():
         else:
             order_id = s.uid()
             db().execute("""INSERT INTO orders
-                (id, buyer, design, revision, route, state, created, submission_key, marketplace)
-                VALUES (?, ?, ?, ?, ?, 'eligible', ?, ?, 1)""",
+                (id, buyer, design, revision, route, state, created, submission_key, marketplace, delivery_address, shipping_region)
+                VALUES (?, ?, ?, ?, ?, 'eligible', ?, ?, 1, ?, ?)""",
                          (order_id, session["buyer"], row["id"], row["version"], route,
-                          s.now(), submission_key))
+                          s.now(), submission_key, address or None, region))
             s.change(db(), order_id, "eligible", "buyer", "Design request submitted.")
             s.allocate(db(), order_id)
     return {"url": url_for("order", order_id=order_id)}
@@ -626,7 +699,15 @@ def orders():
     require("buyer")
     rows = db().execute("SELECT * FROM orders WHERE buyer = ? ORDER BY created DESC",
                         (session["buyer"],)).fetchall()
-    return render_template("dashboard.html", page="orders", rows=with_products(rows))
+    drafts = db().execute("""SELECT product FROM design_drafts
+        WHERE workspace = ? AND scope = product ORDER BY updated DESC""", (session["buyer"],)).fetchall()
+    saved = db().execute("""SELECT designs.id, revisions.version, revisions.recipe FROM designs
+        JOIN revisions ON designs.id = revisions.design
+        WHERE designs.buyer = ? AND revisions.version = (
+            SELECT MAX(version) FROM revisions WHERE design = designs.id
+        ) ORDER BY designs.rowid DESC""", (session["buyer"],)).fetchall()
+    saved = [{**row, "product": product_for(json.loads(row["recipe"]))} for row in saved]
+    return render_template("dashboard.html", page="orders", rows=with_products(rows), drafts=drafts, saved=saved)
 
 
 def with_products(rows):
@@ -676,10 +757,75 @@ def maker_earnings():
     if workspace:
         credit = db().execute("SELECT COALESCE(SUM(amount),0) FROM earnings_credit ec JOIN orders o ON o.id=ec.order_id WHERE ec.maker=? AND o.buyer=?",
                               (maker["id"], workspace)).fetchone()[0]
+        rows = [row for row in rows if row["buyer"] == workspace]
     else:
         credit = db().execute("SELECT COALESCE(SUM(amount),0) FROM earnings_credit WHERE maker=?", (maker["id"],)).fetchone()[0]
+    expected = sum(row["payout"] for row in rows if row["offer_state"] == "accepted"
+                   and not db().execute("SELECT 1 FROM earnings_credit WHERE order_id = ?", (row["id"],)).fetchone())
+    bank = db().execute("SELECT * FROM weaver_bank_details WHERE maker = ?", (maker["id"],)).fetchone() if not workspace else None
+    pending = db().execute("SELECT * FROM cashout_requests WHERE maker = ? AND status = 'pending'", (maker["id"],)).fetchone() if not workspace else None
+    requested = db().execute("SELECT COALESCE(SUM(amount), 0) FROM cashout_requests WHERE maker = ? AND status IN ('pending', 'paid')", (maker["id"],)).fetchone()[0] if not workspace else 0
     return render_template("weaver_earnings.html", page="maker_earnings", maker=maker,
-                           earnings=with_products(rows), total=credit)
+                           earnings=with_products(rows), total=credit, expected=expected, bank=bank, pending=pending,
+                           available=max(0, credit - requested), can_cashout=not workspace)
+
+
+@app.post("/maker/name")
+def update_maker_name():
+    require("maker")
+    if g.account_role != "maker":
+        abort(403)
+    name = request.form.get("name", "").strip()
+    if not name or len(name) > 100:
+        raise DesignError("Enter your name (up to 100 characters).")
+    with s.write(db()):
+        db().execute("UPDATE accounts SET name = ? WHERE id = ?", (name, g.account["id"]))
+        db().execute("UPDATE makers SET name = ? WHERE id = ?", (name, g.account["id"]))
+    flash(tr("Name updated.", "تم تحديث الاسم."))
+    return redirect(url_for("seller"))
+
+
+@app.post("/maker/bank-details")
+def save_bank_details():
+    require("maker")
+    if g.account_role != "maker":
+        abort(403)
+    holder = request.form.get("account_holder", "").strip()
+    bank_name = request.form.get("bank_name", "").strip()
+    iban = re.sub(r"\s+", "", request.form.get("iban", "")).upper()
+    if not holder or len(holder) > 100 or not bank_name or len(bank_name) > 100 or not re.fullmatch(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}", iban):
+        raise DesignError("Enter the account holder, bank name and a valid IBAN.")
+    with s.write(db()):
+        if db().execute("SELECT 1 FROM cashout_requests WHERE maker = ? AND status = 'pending'", (g.account["id"],)).fetchone():
+            abort(409, "Bank details cannot be changed while a cash-out request is pending.")
+        db().execute("""INSERT INTO weaver_bank_details (maker, account_holder, bank_name, iban, updated)
+            VALUES (?, ?, ?, ?, ?) ON CONFLICT(maker) DO UPDATE SET account_holder = excluded.account_holder,
+            bank_name = excluded.bank_name, iban = excluded.iban, updated = excluded.updated""",
+            (g.account["id"], holder, bank_name, iban, s.now()))
+    flash(tr("Bank details saved.", "تم حفظ التفاصيل البنكية."))
+    if request.form.get("return_to") == "settings":
+        return redirect(url_for("account_page", section="payouts"))
+    return redirect(url_for("maker_earnings"))
+
+
+@app.post("/maker/cashout")
+def request_cashout():
+    require("maker")
+    if g.account_role != "maker":
+        abort(403)
+    maker_id = g.account["id"]
+    with s.write(db()):
+        if not db().execute("SELECT 1 FROM weaver_bank_details WHERE maker = ?", (maker_id,)).fetchone():
+            raise DesignError("Add your bank details before requesting a cash out.")
+        if db().execute("SELECT 1 FROM cashout_requests WHERE maker = ? AND status = 'pending'", (maker_id,)).fetchone():
+            return redirect(url_for("maker_earnings"))
+        total = db().execute("SELECT COALESCE(SUM(amount), 0) FROM earnings_credit WHERE maker = ?", (maker_id,)).fetchone()[0]
+        paid = db().execute("SELECT COALESCE(SUM(amount), 0) FROM cashout_requests WHERE maker = ? AND status IN ('pending', 'paid')", (maker_id,)).fetchone()[0]
+        if total <= paid:
+            raise DesignError("There are no earnings available to cash out.")
+        db().execute("INSERT INTO cashout_requests VALUES (?, ?, ?, 'pending', ?)", (s.uid(), maker_id, total - paid, s.now()))
+    flash(tr("Cash-out request recorded for review.", "تم تسجيل طلب السحب للمراجعة."))
+    return redirect(url_for("maker_earnings"))
 
 
 @app.post("/maker/capacity")
@@ -784,16 +930,17 @@ def order(order_id):
             projected.append({"id": event["id"], "at": event["at"], "state": state,
                               "actor": "customer", "note": None})
         events = projected
-    offer = s.live_offer(db(), order_id)
+    offer = s.live_offer(db(), order_id, session.get("maker") if session.get("role") == "maker" else None)
     quote = s.latest_quote(db(), order_id)
     record = db().execute("SELECT * FROM records WHERE order_id = ?", (order_id,)).fetchone()
     if session.get("role") == "maker":
         return render_template("weaver_order.html", page="commission", row=row, events=events, offer=offer, quote=quote,
                                record=record, recipe=recipe, product=product, item=product["item"],
-                               delivery=s.draft_delivery(row))
+                               delivery=s.draft_delivery(row), photo_available=marketplace_services.has_photo(db(), order_id))
+    delivery_estimate = shipping_fee(row["route"], item=product["item"], region=row["shipping_region"] or "world")
     return render_template("order.html", page="commission", row=row, events=events, offer=offer, quote=quote,
                            record=record, recipe=recipe, product=product, item=product["item"],
-                           delivery=s.draft_delivery(row),
+                           delivery=delivery_estimate,
                            photo_available=marketplace_services.has_photo(db(), order_id))
 
 
@@ -845,24 +992,26 @@ def review_action(row, action):
 
 def maker_action(row, action):
     order_id, state = row["id"], row["state"]
-    offer = s.live_offer(db(), order_id)
+    offer = s.live_offer(db(), order_id, session.get("maker"))
     if action in {"accept", "decline", "maker_changes"}:
         expect(state, "offer_open")
-        if request.form.get("offer") != offer["id"] or offer["expires"] <= s.now():
+        if not offer or offer["state"] != "open" or request.form.get("offer") != offer["id"] or offer["expires"] <= s.now():
             abort(409, "The offer changed or expired.")
         if action == "maker_changes":
             reason = note(required=True)
-            db().execute("UPDATE offers SET state = 'released' WHERE id = ?", (offer["id"],))
+            db().execute("UPDATE offers SET state = 'released' WHERE order_id = ? AND state = 'open'", (order_id,))
             db().execute("UPDATE orders SET review_note = ? WHERE id = ?", (reason, order_id))
             s.change(db(), order_id, "changes", "maker", reason)
             return
         db().execute("UPDATE offers SET state = ? WHERE id = ?",
                      ("accepted" if action == "accept" else "declined", offer["id"]))
+        if action == "accept":
+            db().execute("UPDATE offers SET state = 'released' WHERE order_id = ? AND state = 'open'", (order_id,))
         if action == "accept" and row["marketplace"]:
             s.change(db(), order_id, "offer_accepted", "maker", "The weaver accepted the order request.")
             recipe = json.loads(s.revision(db(), row["design"], row["revision"])["recipe"])
             product = product_for(recipe)
-            delivery = ROUTES[row["route"]][2]
+            delivery = shipping_fee(row["route"], product["item"], row["shipping_region"] or "world")
             components = quote_components(product, product["item"], offer["payout"])
             s.issue_quote(db(), s.order_row(db(), order_id), product["item"], delivery,
                           "Standard marketplace pricing", components)
@@ -870,7 +1019,8 @@ def maker_action(row, action):
         elif action == "accept":
             s.change(db(), order_id, "offer_accepted", "maker", "The demo maker confirmed availability.")
         else:
-            s.change(db(), order_id, "eligible", "maker", "The offer was declined and capacity released.")
+            db().execute("INSERT INTO events (order_id, at, actor, state, note) VALUES (?, ?, 'maker', 'offer_open', ?)",
+                         (order_id, s.now(), "A weaver declined the request."))
             s.allocate(db(), order_id)
     elif action == "start":
         expect(state, "ready", "paid")
@@ -899,7 +1049,7 @@ def maker_action(row, action):
             s.change(db(), order_id, "ready_pickup", "maker", "The finished product is ready for customer pickup.")
         else:
             db().execute("UPDATE orders SET shipment_reference = COALESCE(shipment_reference, ?) WHERE id = ?",
-                         ("DEMO-" + order_id[:8].upper(), order_id))
+                         (order_id[:8].upper(), order_id))
             s.change(db(), order_id, "dispatched", "system", "Simulated courier collection arranged.")
 
 
@@ -957,6 +1107,9 @@ def command(order_id, action):
         if action in {"review", "changes", "retry"}:
             review_action(row, action)
         elif action in maker_actions:
+            if action == "finish" and state == "weaving" and row["marketplace"] and not marketplace_services.has_photo(db(), order_id):
+                flash(tr("Add a finished piece photo before marking your work complete.", "أضيفي صورة القطعة المكتملة قبل تسجيل اكتمال عملك."))
+                return redirect(url_for("order", order_id=order_id, _anchor="finish-form"), code=303)
             maker_action(row, action)
         elif action == "confirm_delivery":
             expect(state, "dispatched")
@@ -1021,7 +1174,7 @@ def checkout(order_id):
         existing = db().execute("SELECT * FROM demo_payments WHERE order_id = ? AND result = 'success'", (order_id,)).fetchone()
         if existing:
             if is_json:
-                return {"state": "paid", "reference": existing["reference"], "url": url_for("order", order_id=order_id)}
+                return {"state": "paid", "reference": existing["reference"].removeprefix("DEMO-"), "url": url_for("order", order_id=order_id)}
             return redirect(url_for("order", order_id=order_id))
         expect(row["state"], "checkout_ready", "payment_failed")
         route = payload.get("route", row["route"])
@@ -1031,14 +1184,15 @@ def checkout(order_id):
         if not isinstance(address, str):
             raise DesignError("Enter a valid delivery address.")
         address = address.strip()
-        if route == "uae" and not address:
-            raise DesignError("Enter a UAE delivery address.")
+        if route in {"uae", "international"} and not address:
+            raise DesignError("Enter a delivery address.")
         if len(address) > 500:
             raise DesignError("Keep the delivery address under 500 characters.")
         if route == "pickup":
             address = ""
-        if route == "international":
-            raise DesignError("International delivery is handled by enquiry. Choose UAE delivery or pickup for checkout.")
+        region = payload.get("shipping_region") if route == "international" else None
+        if route == "international" and region not in SHIPPING_BASE:
+            raise DesignError("Choose an international shipping region.")
         quote = s.latest_quote(db(), order_id)
         if quote["expires"] <= s.now():
             db().execute("UPDATE offers SET state='released' WHERE order_id=? AND state='accepted'", (order_id,))
@@ -1048,8 +1202,8 @@ def checkout(order_id):
             flash(tr("The checkout window expired. We will find another available weaver.",
                      "انتهت مهلة إتمام الطلب. سنبحث عن حرفية متاحة أخرى."))
             return redirect(url_for("order", order_id=order_id))
-        delivery_fee = ROUTES[route][2]
-        db().execute("UPDATE orders SET route = ?, delivery_address = ? WHERE id = ?", (route, address or None, order_id))
+        delivery_fee = shipping_fee(route, quote["item"], region)
+        db().execute("UPDATE orders SET route = ?, delivery_address = ?, shipping_region = ? WHERE id = ?", (route, address or None, region, order_id))
         if quote["delivery"] != delivery_fee:
             components = {key: quote[key] for key in ("maker_payout", "materials", "packaging", "coordination_fee")}
             s.issue_quote(db(), row, quote["item"], delivery_fee, quote["note"], components)
@@ -1065,7 +1219,7 @@ def checkout(order_id):
             flash(tr("Your delivery choice changed the total. Review the updated amount, then confirm again.",
                      "غيّر خيار التوصيل المبلغ الإجمالي. راجع المبلغ المحدّث ثم أكّد مجدداً."))
             return redirect(url_for("order", order_id=order_id))
-        reference = "DEMO-" + secrets.token_hex(5).upper()
+        reference = secrets.token_hex(5).upper()
         db().execute("INSERT INTO demo_payments VALUES (?, ?, 'simulated', ?, ?, ?, ?)",
                      (s.uid(), order_id, result, amount, reference, s.now()))
         db().execute("UPDATE orders SET payment_state = ?, payment_reference = ? WHERE id = ?",
