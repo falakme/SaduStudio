@@ -1,0 +1,110 @@
+"""Browser regression checks for storefront media bounds and fallback behavior.
+
+Run with: CHROMIUM_PATH=/usr/bin/chromium python qa/product_media.py
+The target defaults to http://127.0.0.1:3000; set SADU_BASE_URL to override.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from playwright.sync_api import expect, sync_playwright
+
+BASE_URL = os.environ.get("SADU_BASE_URL", "http://127.0.0.1:3000")
+EVIDENCE = Path(os.environ.get("SADU_MEDIA_EVIDENCE", "qa/output/product-media"))
+VIEWPORTS = (320, 390, 430, 768, 1024, 1280, 1440, 1920)
+LOCALES = ("en", "ar")
+
+
+def media_bounds(page):
+    return page.locator(".product-media").evaluate_all("""nodes => nodes.map(node => {
+      const rect = el => { const r=el.getBoundingClientRect(); return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}; };
+      const outer=rect(node), frame=node.querySelector('.product-media-frame');
+      const inner=frame ? rect(frame) : null;
+      const canvas=frame?.querySelector('canvas');
+      const img=frame?.querySelector('img');
+      const art=canvas ? rect(canvas) : img ? rect(img) : null;
+      const eps=1.5;
+      const inside=(a,b) => !a || !b || (a.x >= b.x-eps && a.y >= b.y-eps && a.right <= b.right+eps && a.bottom <= b.bottom+eps);
+      return {outer,inner,art,canvas:!!canvas,img:!!img,insideFrame:inside(art,inner),insideOuter:inside(inner,outer)&&inside(art,outer)};
+    })""")
+
+
+def assert_no_horizontal_overflow(page, width, locale):
+    metrics = page.evaluate("""() => ({doc:document.documentElement.scrollWidth,body:document.body.scrollWidth, viewport:innerWidth})""")
+    assert metrics["doc"] <= width and metrics["body"] <= width, f"{locale} {width}px horizontal overflow: {metrics}"
+
+
+def check_locale(browser, locale):
+    page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1, reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(BASE_URL, wait_until="networkidle")
+    if locale == "ar":
+        page.locator('form[action="/language"] button').click()
+        expect(page.locator("html")).to_have_attribute("dir", "rtl")
+    else:
+        expect(page.locator("html")).to_have_attribute("dir", "ltr")
+    for width in VIEWPORTS:
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_timeout(100)
+        assert_no_horizontal_overflow(page, width, locale)
+        # Check reusable media, its frame, and whichever real image/canvas has rendered.
+        expect(page.locator(".product-media")).to_have_count(4)
+        page.wait_for_function("""() => [...document.querySelectorAll('.product-media-frame')].every(frame => frame.querySelector('canvas'))""", timeout=20000)
+        for index, result in enumerate(media_bounds(page)):
+            assert result["inner"] and result["art"], f"{locale} {width}px media {index} missing frame/art: {result}"
+            assert result["insideFrame"], f"{locale} {width}px art escapes its frame, media {index}: {result}"
+            assert result["insideOuter"], f"{locale} {width}px frame/art escapes media bounds, media {index}: {result}"
+        heritage = page.locator(".market-story").bounding_box()
+        for card in page.locator(".market-product").all():
+            artwork = card.locator(".product-media-frame canvas").bounding_box()
+            metadata = card.locator(".market-product-info").bounding_box()
+            bounds = card.bounding_box()
+            assert artwork and metadata and bounds and heritage
+            assert metadata["width"] <= bounds["width"] + 1, (locale, width, metadata)
+            assert artwork["y"] + artwork["height"] <= metadata["y"] + 1, (locale, width, artwork, metadata)
+            assert artwork["y"] + artwork["height"] <= heritage["y"] + 1, (locale, width, artwork, heritage)
+        if width in (390, 1440):
+            page.screenshot(path=EVIDENCE / f"{locale}-{width}.png", full_page=True, animations="disabled")
+            page.screenshot(path=EVIDENCE / f"{locale}-{width}-viewport.png", animations="disabled")
+    assert not errors, f"{locale} browser errors: {errors}"
+    page.close()
+
+
+def check_fallback(browser):
+    page=browser.new_page(viewport={"width":390,"height":844},reduced_motion="reduce")
+    errors = []
+    page.on("pageerror",lambda error: errors.append(str(error)))
+    # Fail the scarf warp while keeping its reference photograph available.
+    page.route("**/scarf-warp.png", lambda route: route.abort())
+    page.goto(BASE_URL,wait_until="networkidle")
+    frame = page.locator('[data-weave="shop-scarf"]')
+    expect(frame.locator("[role=status]")).to_contain_text("Showing the reference image.")
+    assert frame.locator("img").evaluate("img => img.complete && img.naturalWidth > 0")
+    assert frame.locator("canvas").count() == 0
+    scarf = media_bounds(page)[0]
+    assert scarf["insideFrame"] and scarf["insideOuter"], scarf
+    page.screenshot(path=EVIDENCE / "fallback-en.png",full_page=True,animations="disabled")
+    page.route("**/scarf-sample.webp", lambda route: route.abort())
+    page.reload(wait_until="networkidle")
+    expect(frame.locator(".product-media-unavailable")).to_have_text("Preview unavailable")
+    assert_no_horizontal_overflow(page, 390, "en")
+    assert not errors, errors
+    page.close()
+
+
+def run():
+    EVIDENCE.mkdir(parents=True,exist_ok=True)
+    with sync_playwright() as playwright:
+        executable=os.environ.get("CHROMIUM_PATH")
+        engine = os.environ.get("SADU_BROWSER", "chromium")
+        browser = getattr(playwright, engine).launch(executable_path=executable if engine == "chromium" else None)
+        for locale in LOCALES:
+            check_locale(browser,locale)
+        check_fallback(browser)
+        browser.close()
+    print(f"Storefront media bounds passed for EN/AR at {VIEWPORTS}; fallback passed. Evidence: {EVIDENCE}")
+
+
+if __name__ == "__main__":
+    run()

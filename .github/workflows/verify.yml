@@ -30,6 +30,7 @@ jobs:
       - run: python qa/lifecycle_e2e.py --route uae
       - run: python qa/lifecycle_e2e.py --route pickup
       - run: python qa/viewports.py
+      - run: python qa/product_media.py
       - name: Confirm the deployed build
         run: curl -fsS http://localhost:3000/health | python -c 'import json, os, sys; assert json.load(sys.stdin)["release"] == os.environ["GITHUB_SHA"]'
       - if: failure()

@@ -3,8 +3,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SADU_DATA_DIR=/app/data
 WORKDIR /app
 COPY requirements.txt .
 RUN --mount=type=secret,id=cloud_ca \
+    --mount=type=cache,target=/root/.cache/pip,sharing=locked \
     if [ -s /run/secrets/cloud_ca ]; then export PIP_CERT=/run/secrets/cloud_ca; fi && \
-    pip install --no-cache-dir -r requirements.txt && \
+    pip install --disable-pip-version-check --timeout 60 --retries 6 -r requirements.txt && \
     groupadd --system sadu && useradd --system --gid sadu sadu && \
     mkdir -p /app/data && chown sadu:sadu /app/data
 COPY --chown=sadu:sadu app.py design.py store.py locales.py marketplace_services.py ./

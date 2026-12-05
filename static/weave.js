@@ -607,7 +607,7 @@
   window.SaduWeave={paint, bandSwatch};
   document.querySelectorAll("[data-weave]").forEach(target => {
     const data = JSON.parse(document.getElementById(target.dataset.weave).textContent);
-    const options = {label: target.dataset.label};
+    const options = {label: target.dataset.label, detail: target.hasAttribute("data-weave-detail")};
     if (!target.hasAttribute("data-weave-fit")) {
       paint(target, data.recipe, data.colors, options);
       return;

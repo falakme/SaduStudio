@@ -4,6 +4,7 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-studio.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='studio-art.css') }}">
 <script id="studio-data" type="application/json">{{ boot|tojson }}</script>
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 <script src="{{ url_for('static', filename='studio.js') }}" defer></script>
@@ -11,7 +12,6 @@
 {% block content %}
 <header class="atelier-mast">
   <div class="atelier-title">
-    <p>{{ tr('YOUR DESIGN · YOUR COMMISSION','تصميمك · طلبك') }}</p>
     <h1>{{ tr('Design your textile','صمّم قطعتك') }}</h1>
   </div>
 </header>

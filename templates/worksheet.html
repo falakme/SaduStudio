@@ -7,7 +7,7 @@
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-<div class="sheet-document">
+<div class="sheet-document weaver-sheet">
   <header class="sheet-head weaver-sheet-head">
     <div>
       <a class="back-link no-print" href="{{ url_for('order',order_id=row.id) }}">← {{ tr('Back to commission','العودة إلى الطلب') }}</a>

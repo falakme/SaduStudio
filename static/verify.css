@@ -1,4 +1,32 @@
 .record-language{margin-top:17px}
+.page-verify .shell { max-width: 1240px; padding-inline: clamp(18px, 4vw, 58px); }
+.record-grid, .record-context { color: #251e21; }
+.record-grid { gap: clamp(26px, 4.4vw, 62px); }
+.record-design h2,.record-details h2,.record-context h2 { color: #251e21; font-family: var(--serif, "Instrument Serif", Georgia, serif); }
+.record-overline { color: #702d37; font-size: 9px; font-weight: 750; letter-spacing: .16em; }
+.record-section-heading { margin-bottom: 13px; }
+.record-concept { border: 1px solid #dfd2c0; border-radius: 99px; padding: 6px 10px; color: #655b53; background: #f7f1e7; font-size: 10px; }
+.record-design .order-preview { min-height: 340px; border-color: #d8cbb8; background-color: #eee6d9; }
+.record-palette { border-color: #ded3c2; }
+.record-swatch { width: 28px; height: 28px; border-color: #251e2140; box-shadow: 0 1px 3px #251e2112; }
+.record-disclosure,.record-proof-note { color: #655b53; }
+.record-details { border-top-color: #702d37; }
+.record-facts { border-color: #ded3c2; }
+.record-facts > div { border-color: #e3d9ca; }
+.record-facts dt { color: #655b53; }
+.record-facts dd { color: #251e21; }
+.record-proof-note { border-inline-start-color: #702d37; background: #f1e8dc; }
+.record-context { border-color: #ded3c2; }
+.record-context p { color: #655b53; }
+.record-context .text-link { color: #702d37; text-underline-offset: 3px; }
+.passport-tag { border-color: #d5c7b4; background: #f7f1e7; box-shadow: 0 8px 22px #251e2109; }
+.passport-tag strong { color: #251e21; font-family: var(--serif, "Instrument Serif", Georgia, serif); }
+.passport-tag img { border: 5px solid #fffdf8; }
+.passport-print { border-color: #a99182; color: #702d37; }
+.record-mast { border-radius: 0 0 12px 12px; }
+.record-status { color: #702d37; }
+.record-status-mark { background: #702d37; }
+@media(max-width:700px) { .record-design .order-preview { min-height: 270px; } }
 .record-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(250px,.9fr);gap:clamp(24px,4vw,56px);align-items:start}
 .record-design,.record-details{min-width:0}
 .record-design h2,.record-details h2,.record-context h2{font:400 clamp(25px,3vw,34px)/1.08 var(--serif);letter-spacing:-.02em;margin-bottom:14px}
@@ -36,3 +64,14 @@
   .passport-tag strong{font-size:17pt}
   .passport-tag img{width:28mm;height:28mm}
 }
+/* Loaded before atelier-customer.css, so use the record context to set the final finish. */
+body:has(.record-mast) { --atelier-ink: #251e21; --atelier-chalk: #f7f1e7; --atelier-accent: #702d37; --atelier-hairline: #ded3c2; }
+body:has(.record-mast) .record-grid { grid-template-columns: minmax(0,1.1fr) minmax(280px,.9fr); gap: clamp(26px,4.4vw,62px); }
+body:has(.record-mast) .record-design .order-preview { height: clamp(410px,40vw,520px); border-color: #d8cbb8; border-radius: 8px; background: #eee6d9; }
+body:has(.record-mast) .record-details { padding: 15px 18px 18px; border: 1px solid #ded3c2; border-top: 2px solid #702d37; border-radius: 10px; background: #f7f1e7; }
+body:has(.record-mast) .record-facts > div { display: grid; grid-template-columns: minmax(100px,.75fr) minmax(0,1.25fr); }
+body:has(.record-mast) .record-mast { border-radius: 0 0 12px 12px; }
+body:has(.record-mast) .record-status { color: #702d37; border-color: #cdb8ae; }
+body:has(.record-mast) .record-status-mark { background: #702d37; }
+@media(max-width:760px) { body:has(.record-mast) .record-grid { grid-template-columns: 1fr; } }
+@media(max-width:600px) { body:has(.record-mast) .record-details { padding: 12px; } }

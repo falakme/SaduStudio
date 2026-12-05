@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "components.html" import icon, view_form, commission_state with context %}
-{% block title %}{{ {'maker':tr('Weaver desk','مكتب الحرفية'),'operator':tr('Operations','العمليات'),'orders':tr('My commissions','طلباتي')}[page] }} · Sadu Studio{% endblock %}
+{% block title %}{{ {'maker':tr('Weaver desk','مكتب الحرفية'),'operator':tr('Operations','العمليات'),'orders':tr('My orders','طلباتي')}[page] }} · Sadu Studio{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='atelier-ops.css') }}">
   {% if page == 'orders' and role == 'buyer' %}<link rel="stylesheet" href="{{ url_for('static', filename='atelier-customer.css') }}">{% endif %}

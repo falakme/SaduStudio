@@ -1,0 +1,45 @@
+/* The outer frame owns layout. Replaced elements paint into a definite box,
+   so their intrinsic dimensions cannot enlarge a grid track. */
+.product-media {
+  --media-inset: clamp(8px, 1.5vw, 20px);
+  display: block;
+  position: relative;
+  min-inline-size: 0;
+  aspect-ratio: var(--media-ratio, 4 / 5);
+  background: var(--media-backdrop, #eee7dc);
+}
+
+.product-media-frame {
+  position: absolute;
+  inset: var(--media-inset);
+  display: block;
+}
+
+.product-media-frame > :is(img, canvas) {
+  display: block;
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.product-media-frame > [role="status"] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.product-media-unavailable {
+  display: grid;
+  place-items: center;
+  min-block-size: 100%;
+  padding: 12px;
+  color: var(--sadu-muted);
+  text-align: center;
+  font-size: .875rem;
+}

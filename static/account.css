@@ -4,6 +4,36 @@
   margin: clamp(26px, 6vw, 76px) auto 34px;
 }
 
+/* Account and sign-in use the same paper, ink and wine as the textile record. */
+.auth-card, .account-section {
+  border-color: #ded3c2;
+  background: #f7f1e7;
+  box-shadow: 0 16px 42px #251e2110;
+}
+.auth-card { border-radius: 14px; }
+.auth-image { filter: saturate(.78); }
+.auth-panel h1, .account-header h1 { color: #251e21; font-family: var(--serif, "Instrument Serif", Georgia, serif); }
+.auth-panel > p, .account-header p, .account-section > p { color: #655b53; }
+.auth-panel > p:last-child { margin-top: 20px; font-size: 13px; }
+.auth-panel a, .account-section li a:hover { color: #702d37; }
+.auth-form input, .auth-role-options label { border-color: #d5c8b6; background: #fbf8f1; }
+.auth-form input:focus-visible { outline: 2px solid #702d37; outline-offset: 2px; }
+.auth-role-options label:has(:checked) { border-color: #702d37; box-shadow: inset 0 0 0 1px #702d37; }
+.auth-role-options input[type="radio"] { accent-color: #702d37; }
+.auth-panel .button.primary, .account-page .button.primary { background: #702d37; }
+.auth-panel .button.outlined, .account-page .button.outlined { border-color: #a99182; color: #493a3c; background: transparent; }
+.auth-panel .button.outlined:hover, .account-page .button.outlined:hover { background: #eee5d9; }
+.account-header { align-items: center; padding-bottom: 20px; border-bottom: 1px solid #ded3c2; }
+.account-header p { font-size: 13px; }
+.account-actions { gap: 9px; }
+.account-page .button { min-height: 42px; }
+.account-section { border-radius: 12px; box-shadow: 0 6px 18px #251e2108; }
+.account-section h2 { color: #251e21; }
+.account-section li + li { border-color: #e1d7c8; }
+.account-section li a svg { color: #702d37; }
+.account-section li span { color: #655b53; }
+.auth-panel .warning { padding: 10px 12px; border-inline-start: 3px solid #702d37; background: #f0e2d8; }
+
 .auth-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
@@ -101,3 +131,12 @@
   .auth-card, .account-designs { grid-template-columns: minmax(0, 1fr); }
   .auth-image { height: 155px; min-height: 0; }
 }
+
+/* Final account surface tokens, after the component defaults above. */
+.auth-card { --border: #ded3c2; --paper: #f7f1e7; --wine: #702d37; --wine-dark: #55232b; }
+.account-page { --border: #ded3c2; --paper: #f7f1e7; --line: #e1d7c8; --muted: #655b53; --wine: #702d37; }
+.auth-role-options label { background: #fbf8f1; }
+.auth-role-options label:has(:checked) { border-color: #702d37; }
+.auth-panel .button.primary, .account-page .button.primary { background: #702d37; }
+.auth-panel > p:last-child a { color: #702d37; font-weight: 650; text-underline-offset: 3px; }
+.account-section li a { color: #251e21; }

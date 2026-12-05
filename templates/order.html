@@ -33,7 +33,7 @@
 {% block content %}
 {% set maker_offer = role == 'maker' and row.state == 'offer_open' %}
 {% set back_url = url_for({'buyer':'orders','maker':'seller','operator':'operator'}[role]) %}
-{% set back_label = {'buyer': tr('My commissions','طلباتي'), 'maker': tr('Weaver desk','مكتب الحرفية'), 'operator': tr('Operations','العمليات')}[role] %}
+{% set back_label = {'buyer': tr('My orders','طلباتي'), 'maker': tr('Weaver desk','مكتب الحرفية'), 'operator': tr('Operations','العمليات')}[role] %}
 <div class="commission-page">
   <header class="commission-mast">
     <nav class="commission-breadcrumb" aria-label="{{ tr('Breadcrumb','مسار التنقل') }}">
@@ -231,9 +231,11 @@
       </section>
       {% endif %}
       <section class="commission-card commission-journey" aria-labelledby="commission-timeline">
-        <h2 id="commission-timeline">{{ tr('Commission timeline','سير الطلب') }}</h2>
+        <h2 id="commission-timeline">{{ tr('Order history','سير الطلب') }}</h2>
         <ol class="commission-timeline">
-          {% for event in events %}
+          {% set show_milestones = role == 'buyer' and row.marketplace %}
+          {% set history = events|rejectattr('state','equalto','quote_issued')|unique(attribute='state') if show_milestones else events %}
+          {% for event in history %}
           <li><div class="commission-event"><strong>{{ commission_state(event.state, role == 'buyer') }}</strong><time><bdi dir="ltr">{{ date(event.at) }}</bdi></time></div>
             {% if event.note and role != 'buyer' and (event.actor != 'allocation' or role == 'operator') %}<p>{{ event.note }}</p>{% endif %}
           </li>

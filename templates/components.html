@@ -2,6 +2,8 @@
 <svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 {% if name == 'logo' %}<path d="M12 1.5 22.5 12 12 22.5 1.5 12Z" fill="currentColor" stroke="none"/><path d="M12 5 19 12 12 19 5 12Z" stroke="#fff5e7" stroke-width="1.15"/><path d="M12 8.5 15.5 12 12 15.5 8.5 12Z" fill="#fff5e7" stroke="none"/>
 {% elif name == 'arrow' %}<path d="M4 12h15m-6-6 6 6-6 6"/>
+{% elif name == 'arrow-down' %}<path d="M12 5v14m-7-7 7 7 7-7"/>
+{% elif name == 'arrow-up-right' %}<path d="M7 7h10v10M7 17 17 7"/>
 {% elif name == 'chevron' %}<path d="m6 9 6 6 6-6"/>
 {% elif name == 'layers' %}<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>
 {% elif name == 'palette' %}<path d="M12 3a9 9 0 1 0 0 18h1a1.8 1.8 0 0 0 1.1-3.2 1.7 1.7 0 0 1 1-3H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3Z"/><path d="M7.5 11h.01M10 7.5h.01m4.5 0h.01m3 3h.01" stroke-width="2.8"/>
@@ -76,3 +78,16 @@
   } -%}
   {{ tr(*milestones[state]) if customer and state in milestones else state_name(state) }}
 {%- endmacro %}
+
+{% macro product_media(media_id, recipe, image, label, variant='') %}
+<span class="product-media {{ variant }}">
+  {% if recipe %}
+  <script type="application/json" id="{{ media_id }}">{{ {'recipe':recipe, 'colors':colors}|tojson }}</script>
+  {% endif %}
+  <span class="product-media-frame"{% if recipe %} data-weave="{{ media_id }}" data-weave-fit data-label="{{ label }}" data-weave-error="{{ tr('Showing the reference image.', 'تظهر الصورة المرجعية.') }}"{% endif %}>
+    <img src="{{ url_for('static',filename=image) }}" alt="{{ label }}" decoding="async"
+         data-media-unavailable="{{ tr('Preview unavailable', 'المعاينة غير متاحة') }}">
+    {% if recipe %}<span class="sr-only" role="status"></span>{% endif %}
+  </span>
+</span>
+{% endmacro %}

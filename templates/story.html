@@ -1,35 +1,53 @@
 {% extends "base.html" %}
-{% from "components.html" import icon %}
+{% from "components.html" import icon, product_media with context %}
 {% block title %}{{ tr('Sadu Studio · Contemporary Al Sadu','استوديو السدو · سدو معاصر') }}{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}">
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-<section class="market-hero">
-  <div class="market-hero-copy">
-    <p class="market-eyebrow">{{ tr('INSPIRED BY AL DHAFRA’S SADU HERITAGE','مستوحى من تراث السدو في الظفرة') }}</p>
-    <h1>{{ tr('A piece of Sadu, made your way.','قطعة سدو، على ذوقك.') }}</h1>
-    <p>{{ tr('Choose a textile and explore colors and patterns inspired by Al Sadu. This demo simulates a weaver reviewing your request.','اختر قطعة واستكشف ألواناً وزخارف مستوحاة من السدو. يحاكي هذا العرض مراجعة الحرفية لطلبك.') }}</p>
-    <a class="button primary" href="{{ url_for('studio') }}">{{ tr('Explore the collection','تصفّح المجموعة') }}{{ icon('arrow',18) }}</a>
-    <span class="market-process">{{ tr('Design first · confirm with a weaver · order when ready','صمّم أولاً · أكّد مع الحرفية · اطلب عند الجاهزية') }}</span>
-  </div>
+<section class="market-hero" aria-labelledby="shop-hero-title">
   <script type="application/json" id="shop-hero-design">{{ {'recipe': samples.scarf, 'colors': colors}|tojson }}</script>
-  <div class="market-hero-art" data-weave="shop-hero-design" data-label="{{ tr('Patterned Al Sadu-inspired scarf','وشاح مزخرف مستوحى من السدو') }}"><img src="{{ url_for('static', filename='scarf-sample.webp') }}" alt="{{ tr('Rendered Sadu inspired scarf design','تصميم وشاح مستوحى من السدو') }}"><span>{{ tr('A living craft, made personal','حرفة حيّة بتفاصيلك') }}</span></div>
+  <div class="market-hero-cloth" aria-hidden="true" data-weave="shop-hero-design" data-weave-fit data-weave-detail></div>
+  <div class="market-hero-copy">
+    <h1 id="shop-hero-title">{{ tr('Woven with intention.', 'سدو على ذوقك.') }}</h1>
+    <p>{{ tr('Customize textiles inspired by Al Sadu in Al Dhafra.', 'صمّم منسوجات مستوحاة من سدو الظفرة.') }}</p>
+    <a class="button market-cta" href="#shop">{{ tr('Explore the collection','تصفّح المجموعة') }}{{ icon('arrow-down',19) }}</a>
+  </div>
 </section>
+<nav class="market-category-nav" aria-label="{{ tr('Shop by textile','تسوّق حسب القطعة') }}">
+  {% for key in ('scarf','bookmark','dress','pillow') %}
+  <a href="{{ url_for('studio',product=key) }}">{{ tr(products[key].name,products[key].ar) }}</a>
+  {% endfor %}
+</nav>
+
 <section class="market-shop" id="shop" aria-labelledby="shop-title">
-  <header><div><p class="market-eyebrow">{{ tr('THE COLLECTION','المجموعة') }}</p><h2 id="shop-title">{{ tr('Start with a textile','اختر قطعة لتبدأ') }}</h2></div><a class="text-link" href="{{ url_for('studio') }}">{{ tr('Customize any piece','خصّص أي قطعة') }} {{ icon('arrow',16) }}</a></header>
+  <header>
+    <h2 id="shop-title">{{ tr('Choose your textile','اختر قطعتك') }}</h2>
+    <a class="text-link" href="#craft-notes">{{ tr('About Al Sadu','عن السدو') }} {{ icon('arrow-down',16) }}</a>
+  </header>
   <div class="market-products">
-    {% for key, image in [('bookmark','bookmark-sample.webp'),('scarf','scarf-sample.webp'),('pillow','pillow-sample.webp'),('dress','hooded-dress.webp')] %}
+    {% for key, image in [('scarf','scarf-sample.webp'),('bookmark','bookmark-sample.webp'),('dress','hooded-dress.webp'),('pillow','pillow-sample.webp')] %}
     {% set product=products[key] %}
-    <script type="application/json" id="shop-{{ key }}">{{ {'recipe': samples[key], 'colors': colors}|tojson }}</script>
     <a class="market-product" href="{{ url_for('studio',product=key) }}">
-      <span class="market-product-art" data-weave="shop-{{ key }}" data-label="{{ tr(product.name,product.ar) }}"><img src="{{ url_for('static',filename=image) }}" alt="{{ tr(product.name,product.ar) }} {{ tr('textile example','نموذج منسوج') }}"></span>
-      <span class="market-product-info"><span><strong>{{ tr(product.name,product.ar) }}</strong><small>{{ tr('Customize this textile','خصّص هذه القطعة') }}</small></span><b>{{ tr('From','ابتداءً من') }} {{ aed(product.item) }}</b></span>
+      {{ product_media('shop-' ~ key, samples[key], image, tr(product.name,product.ar), 'market-product-art') }}
+      <span class="market-product-info">
+        <span><strong>{{ tr(product.name,product.ar) }}</strong><small>{{ tr('From','ابتداءً من') }} {{ aed(product.item) }}</small></span>
+        <span class="market-product-action">{{ tr('Customize','خصّص') }} {{ icon('arrow-up-right',18) }}</span>
+      </span>
     </a>
     {% endfor %}
   </div>
-  <p class="market-disclosure">{{ tr('Demo prices and weaver responses are simulated. No physical materials, local partnerships or production are represented.','الأسعار وردود الحرفيات تجريبية. ولا يمثّل هذا العرض مواد فعلية أو شراكات محلية أو إنتاجاً حقيقياً.') }}</p>
+  <p class="market-disclosure">{{ tr('This demo simulates orders, prices and weaver responses.', 'يحاكي هذا العرض الطلبات والأسعار وردود الحرفيات.') }}</p>
 </section>
-<section class="market-story" id="craft-notes"><div><p class="market-eyebrow">{{ tr('A LIVING CRAFT','حرفة حيّة') }}</p><h2>{{ tr('A weaving tradition, carried forward.','حرفة نسج تستمر عبر الأجيال.') }}</h2></div><div><p>{{ tr('Al Sadu is a traditional Bedouin weaving practice in the UAE, recognized by UNESCO as intangible cultural heritage. Weavers work on ground looms with fibres such as sheep’s wool, goat hair and camel hair.','السدو ممارسة نسج بدوية تقليدية في الإمارات، أدرجتها اليونسكو ضمن التراث الثقافي غير المادي. وتنسج الحرفيات على أنوال أرضية بألياف مثل صوف الأغنام وشعر الماعز ووبر الإبل.') }}</p><p>{{ tr('Our digital patterns are contemporary explorations inspired by the craft; a preview does not certify materials or physical production.','أنماطنا الرقمية تجارب معاصرة مستوحاة من الحرفة؛ ولا تثبت المعاينة نوع المواد أو تنفيذ القطعة فعلياً.') }}</p><a href="https://ich.unesco.org/en/RL/al-sadu-traditional-weaving-skills-in-the-united-arab-emirates-02223" target="_blank" rel="noopener noreferrer">{{ tr('Explore UNESCO’s Al Sadu record','اقرأ سجل اليونسكو عن السدو') }} {{ icon('arrow',15) }}</a><br><a href="https://abudhabiculture.ae/en/Heritage-Carousel/Al-Sadu" target="_blank" rel="noopener noreferrer">{{ tr('Read Abu Dhabi Culture’s Al Sadu overview','اقرأ نبذة ثقافة أبوظبي عن السدو') }} {{ icon('arrow',15) }}</a></div></section>
+
+<section class="market-story" id="craft-notes" aria-labelledby="craft-title">
+  <h2 id="craft-title">{{ tr('Al Sadu in Al Dhafra','السدو في الظفرة') }}</h2>
+  <details>
+    <summary>{{ tr('Discover the craft','تعرّف على الحرفة') }} {{ icon('chevron',18) }}</summary>
+    <p>{{ tr('Al Sadu is a traditional Bedouin weaving practice in the UAE. Weavers work on ground looms with fibres such as sheep’s wool, goat hair and camel hair.', 'السدو ممارسة نسج بدوية تقليدية في الإمارات. تنسج الحرفيات على أنوال أرضية بألياف مثل صوف الأغنام وشعر الماعز ووبر الإبل.') }}</p>
+    <a href="https://ich.unesco.org/en/RL/al-sadu-traditional-weaving-skills-in-the-united-arab-emirates-02223" target="_blank" rel="noopener noreferrer">{{ tr('UNESCO Al Sadu record','سجل السدو لدى اليونسكو') }} {{ icon('arrow-up-right',15) }}</a>
+    <a href="https://abudhabiculture.ae/en/Heritage-Carousel/Al-Sadu" target="_blank" rel="noopener noreferrer">{{ tr('Abu Dhabi Culture','ثقافة أبوظبي') }} {{ icon('arrow-up-right',15) }}</a>
+  </details>
+</section>
 {% endblock %}

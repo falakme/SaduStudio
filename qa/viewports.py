@@ -144,12 +144,13 @@ def run(base_url, evidence):
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         page.goto(base_url, wait_until="networkidle")
-        expect(page.get_by_role("heading", name="A piece of Sadu, made your way.")).to_be_visible()
+        expect(page.get_by_role("heading", name="Woven with intention.")).to_be_visible()
         make = page.get_by_role("link", name="Explore the collection")
         expect(make).to_be_visible()
         page.screenshot(path=evidence / "home-en.png", full_page=True, animations="disabled")
         make.click()
-        page.wait_for_url("**/studio")
+        page.locator(".market-product").first.click()
+        page.wait_for_url("**/studio?product=scarf")
         sign_in_as_admin(page, base_url, "/studio")
 
         for locale in ("en", "ar"):

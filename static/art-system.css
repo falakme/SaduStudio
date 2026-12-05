@@ -1,0 +1,70 @@
+/* Shared presentation tokens. Role styles own their composition and density. */
+:root {
+  --sadu-ink: #251e21;
+  --sadu-paper: #f7f1e7;
+  --sadu-surface: #fffbf5;
+  --sadu-line: #d9ccc2;
+  --sadu-wine: #702d37;
+  --sadu-wine-pressed: #54202a;
+  --sadu-muted: #62555a;
+  --sadu-contrast: #fff9ef;
+  --sadu-space-1: 4px;
+  --sadu-space-2: 8px;
+  --sadu-space-3: 12px;
+  --sadu-space-4: 16px;
+  --sadu-space-6: 24px;
+  --sadu-space-8: 32px;
+  --sadu-space-12: 48px;
+  --sadu-gutter: clamp(16px, 4vw, 72px);
+  --sadu-reading: 64ch;
+  --sadu-shell: 1440px;
+  --sadu-motion: 160ms ease-out;
+  --atelier-ink: var(--sadu-ink);
+  --atelier-chalk: var(--sadu-paper);
+  --atelier-accent: var(--sadu-wine);
+  --atelier-hairline: var(--sadu-line);
+  --wine-dark: var(--sadu-wine-pressed);
+  --paper: var(--sadu-surface);
+  --muted: var(--sadu-muted);
+}
+
+.top .top-inner {
+  padding-inline: var(--sadu-gutter);
+}
+
+.top nav {
+  column-gap: clamp(8px, 1.6vw, 24px);
+}
+
+.top .brand {
+  font-family: var(--serif);
+}
+
+[lang="ar"] .top .brand {
+  font-family: var(--sans);
+}
+
+.top .nav-link[aria-current="page"] {
+  color: white;
+  border-block-end-color: #dcb69f;
+}
+
+.button.primary {
+  background: var(--sadu-wine);
+  border-color: var(--sadu-wine);
+  color: var(--sadu-contrast);
+}
+
+.button.primary:hover {
+  background: var(--sadu-wine-pressed);
+  border-color: var(--sadu-wine-pressed);
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--sadu-wine);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --sadu-motion: 0ms; }
+}

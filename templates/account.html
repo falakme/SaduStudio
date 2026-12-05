@@ -27,7 +27,7 @@
     </form>
     {% endif %}
     <a class="button primary" href="{{ url_for('studio') }}">{{ tr('Open Studio','افتح الاستوديو') }}{{ icon('arrow',16) }}</a>
-    <a class="button outlined" href="{{ url_for('orders') }}">{{ tr('My commissions','طلباتي') }}{{ icon('arrow',16) }}</a>
+    <a class="button outlined" href="{{ url_for('orders') }}">{{ tr('My orders','طلباتي') }}{{ icon('arrow',16) }}</a>
     {% endif %}
   </div>
   {% if account_role != 'maker' %}

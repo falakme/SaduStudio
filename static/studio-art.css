@@ -1,0 +1,87 @@
+/* A neutral rendering stage and a lower-density configuration panel. */
+.page-studio .atelier-title h1 {
+  font-size: clamp(32px, 4vw, 47px);
+}
+
+.page-studio .preview-panel {
+  color: var(--sadu-ink);
+  background: var(--sadu-surface);
+  border: 1px solid var(--sadu-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.page-studio .preview-panel .product-picker {
+  border-block-end-color: var(--sadu-line);
+}
+
+.page-studio .preview-panel .product-picker button {
+  color: var(--sadu-muted);
+}
+
+.page-studio .preview-panel .product-picker button[aria-pressed="true"] {
+  color: var(--sadu-wine);
+  box-shadow: inset 0 -2px var(--sadu-wine);
+}
+
+.page-studio .preview-panel .product-picker button[aria-pressed="true"] svg {
+  color: inherit;
+}
+
+.page-studio .preview-panel :is(h2, #product-size, .preview-state, .preview-note, .save-status) {
+  color: var(--sadu-ink);
+}
+
+.page-studio .preview-panel .segmented {
+  background: var(--sadu-paper);
+  border-color: var(--sadu-line);
+}
+
+.page-studio .preview-panel .segmented button {
+  color: var(--sadu-ink);
+}
+
+.page-studio .preview-panel .segmented button[aria-pressed="true"] {
+  color: var(--sadu-contrast);
+  background: var(--sadu-wine);
+}
+
+.page-studio .preview-tools {
+  border-color: var(--sadu-line);
+}
+
+.page-studio .preview-tools :is(.icon-btn, .plain-btn, .button.outlined, .mobile-editor-launch) {
+  color: var(--sadu-ink);
+  border-color: var(--sadu-line);
+}
+
+.page-studio .preview-surface {
+  border-radius: 0;
+  background: #f9f4ed;
+}
+
+.page-studio .customize,
+.page-studio .price-card {
+  box-shadow: none;
+}
+
+.page-studio .editor-tab[aria-selected="true"] {
+  border-bottom-color: var(--sadu-wine);
+}
+
+.page-studio .pattern-preset {
+  min-width: 0;
+}
+
+.page-studio .pattern-preset canvas {
+  max-inline-size: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 620px) {
+  .page-studio .preview-tools .mobile-editor-launch {
+    background: var(--sadu-wine);
+    color: var(--sadu-contrast);
+    border-color: var(--sadu-wine);
+  }
+}

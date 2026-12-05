@@ -229,3 +229,45 @@
   .sheet-note{background:#fff}
   .sheet-meta>div,.worksheet-table tr{break-inside:avoid}
 }
+
+/* Operations desk: a compact atelier ledger, with clear action hierarchy. */
+.role-workspace-operator, .sheet-document, .commission-page {
+  --ops-ink: #251e21;
+  --ops-chalk: #f7f1e7;
+  --ops-paper: #fbf8f1;
+  --ops-oxblood: #702d37;
+  --ops-rule: #ded3c2;
+  --ops-muted: #655b53;
+  color: #251e21;
+}
+.role-workspace-operator .role-mast { background: #251e21; border-bottom-color: #702d37; }
+.role-workspace-operator .role-mast .eyebrow { color: #dfb8b3; }
+.role-workspace-operator .role-mast h1,
+.role-workspace-operator .queue-heading h2,
+.role-workspace-operator .rail-heading h2,
+.role-workspace-operator .scenario-sheet h2,
+.role-workspace-operator .load-sheet h2 { font-family: var(--serif, "Instrument Serif", Georgia, serif); }
+.role-workspace-operator .role-rail { border-color: #ded3c2; }
+.role-workspace-operator .queue-heading { border-color: #251e21; }
+.role-workspace-operator .section-kicker,
+.role-workspace-operator .queue-filters button[aria-pressed=true] { color: #702d37; }
+.role-workspace-operator .queue-filters button[aria-pressed=true] { border-color: #702d37; }
+.role-workspace-operator .profile-tabs .button[aria-pressed=true],
+.role-workspace-operator .profile-tabs button[aria-pressed=true] { color: #702d37; border-color: #702d37; background: #f0e4db; }
+.role-workspace-operator .role-workspace input,
+.role-workspace-operator input,
+.role-workspace-operator select,
+.role-workspace-operator textarea { background: #fbf8f1; border-color: #cfc2b1; border-radius: 6px; }
+.role-workspace-operator .button { border-radius: 6px; }
+.role-workspace-operator .button.primary { background: #702d37; }
+.role-workspace-operator .operator-list a { transition: background-color .16s ease, border-color .16s ease; }
+.role-workspace-operator .operator-list a:hover { background: #f2ebdf; }
+.role-workspace-operator :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid #702d37; outline-offset: 2px; }
+.desk-grid .desk-aside:first-child { top: 14px; }
+.desk-grid .order-preview { background: #eee6d9; border-color: #d1c5b4; }
+.desk-grid .panel, .desk-aside > .panel { border-top-color: #ded3c2; }
+.desk-grid .actions { border-top-color: #702d37 !important; }
+.sheet-head { border-bottom-color: #251e21; }
+.sheet-head h1 { color: #251e21; font-family: var(--serif, "Instrument Serif", Georgia, serif); }
+.sheet-preview { background: #eee6d9; border-color: #d1c5b4; }
+.sheet-note { border-inline-start-color: #702d37; background: #f0e8dc; }
