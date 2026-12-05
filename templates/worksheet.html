@@ -1,28 +1,29 @@
 {% extends "base.html" %}
-{% block title %}Work sheet · Sadu Studio{% endblock %}
+{% block title %}{{ tr('Weaving worksheet','ورقة النسج') }} · Sadu Studio{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-ops.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='weaver.css') }}">
 <script id="sheet-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="sheet-document">
-  <header class="sheet-head">
+  <header class="sheet-head weaver-sheet-head">
     <div>
       <a class="back-link no-print" href="{{ url_for('order',order_id=row.id) }}">← {{ tr('Back to commission','العودة إلى الطلب') }}</a>
-      <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('MAKER SPECIFICATION · DEMO','مواصفات العمل · تجريبية') }}</p>
+      <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('YOUR WEAVING GUIDE','دليل النسج') }}</p>
       <h1>{{ tr(product.name,product.ar) }}</h1>
     </div>
     <div class="sheet-head-meta"><strong>{{ tr('Commission','الطلب') }} {{ row.id[:8]|upper }}</strong>{{ tr('Design revision','إصدار التصميم') }} r{{ row.revision }}<br>{{ tr('Studio rules','قواعد الاستوديو') }} v{{ recipe.rules_version }}</div>
   </header>
   <div class="sheet-toolbar">
-    <p>{{ tr('Revision-locked reference · verify assumptions with the maker before production.', 'مرجع مرتبط بإصدار التصميم · تحققي من الافتراضات مع الحرفية قبل الإنتاج.') }}</p>
-    <button type="button" class="button outlined no-print" data-print>{{ tr('Print work sheet','اطبع ورقة العمل') }}</button>
+    <p>{{ tr('Use this guide while weaving. It shows the saved design and the order of pattern bands.', 'استخدمي هذا الدليل أثناء النسج. يعرض التصميم المحفوظ وترتيب أشرطة النقشة.') }}</p>
+    <button type="button" class="button outlined no-print" data-print>{{ tr('Print guide','اطبعي الدليل') }}</button>
   </div>
   <section class="worksheet">
     <div class="sheet-layout">
       <section class="sheet-visual">
-        <h2>{{ tr('Locked design','التصميم المعتمد') }}</h2>
+        <h2>{{ tr('Design to weave','التصميم المطلوب') }}</h2>
         <div id="sheet-preview" class="order-preview sheet-preview" data-weave="sheet-weave" data-label="{{ tr('Locked textile design','التصميم المعتمد') }}"></div>
         <dl class="sheet-meta">
           <div><dt>{{ tr('Product dimensions','أبعاد القطعة') }}</dt><dd><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
@@ -35,7 +36,8 @@
         {% if recipe.inscription %}<p class="sheet-note"><strong>{{ tr('Lettering to verify','تحققي من الكتابة') }}</strong> · <bdi>{{ recipe.inscription }}</bdi> · {% if recipe.inscription_band is defined %}{{ tr('Full band','شريط كامل') }} <bdi>{{ recipe.inscription_band + 1 }}</bdi>{% else %}{{ tr('Small tag','بطاقة صغيرة') }}{% endif %}</p>{% endif %}
       </section>
       <section class="sheet-specs">
-        <h2>{{ tr('Pattern sequence','تسلسل الزخرفة') }}</h2>
+        <h2>{{ tr('Pattern order','ترتيب النقشة') }}</h2>
+        <p class="weaver-sequence-help">{{ tr('Follow the bands from top to bottom. The pick range shows where each band belongs in the design.', 'اتبعي الأشرطة من الأعلى إلى الأسفل. يوضح نطاق السطور موضع كل شريط في التصميم.') }}</p>
         <div class="table-scroll sheet-sequence">
           <table class="worksheet-table">
             <thead><tr><th>{{ tr('Band','الشريط') }}</th><th>{{ tr('Motif','الزخرفة') }}</th><th>{{ tr('Repeats','التكرار') }}</th><th>{{ tr('Yarn','الخيط') }}</th><th>{{ tr('Pick range','نطاق السطور') }}</th></tr></thead>

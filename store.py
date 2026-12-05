@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS orders (
     revision INTEGER NOT NULL, route TEXT NOT NULL, state TEXT NOT NULL,
     cycle INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, review_note TEXT,
     accepted_quote TEXT, attribution INTEGER NOT NULL DEFAULT 0,
-    submission_key TEXT,
+    submission_key TEXT, marketplace INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY (design, revision) REFERENCES revisions(design, version)
 );
 CREATE TABLE IF NOT EXISTS offers (
@@ -80,11 +80,21 @@ CREATE TABLE IF NOT EXISTS records (
     token TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
     issued INTEGER NOT NULL, revoked INTEGER
 );
+CREATE TABLE IF NOT EXISTS demo_payments (
+    id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
+    provider TEXT NOT NULL, result TEXT NOT NULL, amount INTEGER NOT NULL,
+    reference TEXT NOT NULL, created INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_successful_demo_payment ON demo_payments(order_id) WHERE result = 'success';
+CREATE TABLE IF NOT EXISTS earnings_credit (
+    order_id TEXT PRIMARY KEY REFERENCES orders(id), maker TEXT NOT NULL,
+    amount INTEGER NOT NULL, created INTEGER NOT NULL
+);
 """
 WINDOW = 28 * 86400
 HOLD = 86400
 QUOTE_WINDOW = 3 * 86400
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def uid():
@@ -123,6 +133,12 @@ def initialize(path):
         order_columns = {row[1] for row in db.execute("PRAGMA table_info(orders)")}
         if "submission_key" not in order_columns:
             db.execute("ALTER TABLE orders ADD COLUMN submission_key TEXT")
+        for name, definition in (("payment_state", "TEXT"), ("payment_reference", "TEXT"),
+                                 ("delivery_address", "TEXT"), ("finished_at", "INTEGER"),
+                                 ("pickup_code", "TEXT"), ("shipment_reference", "TEXT"),
+                                 ("marketplace", "INTEGER NOT NULL DEFAULT 0")):
+            if name not in order_columns:
+                db.execute(f"ALTER TABLE orders ADD COLUMN {name} {definition}")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_submission_per_workspace "
                    "ON orders(buyer, submission_key) WHERE submission_key IS NOT NULL")
         db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -314,7 +330,7 @@ def expire(db, workspace=None):
         db.execute("UPDATE offers SET state = 'expired' WHERE id = ?", (offer["id"],))
         change(db, offer["order_id"], "eligible", "system", "The maker offer expired.")
         allocate(db, offer["order_id"])
-    order_sql = "SELECT * FROM orders WHERE state IN ('offer_accepted', 'quote_issued')"
+    order_sql = "SELECT * FROM orders WHERE state IN ('offer_accepted', 'quote_issued', 'checkout_ready', 'payment_failed')"
     if workspace:
         order_sql += " AND buyer = ?"
         orders = db.execute(order_sql, (workspace,)).fetchall()
@@ -323,7 +339,7 @@ def expire(db, workspace=None):
     for order in orders:
         quote = latest_quote(db, order["id"])
         offer = live_offer(db, order["id"])
-        deadline = quote["expires"] if order["state"] == "quote_issued" else offer["issued"] + QUOTE_WINDOW
+        deadline = quote["expires"] if order["state"] in ("quote_issued", "checkout_ready", "payment_failed") else offer["issued"] + QUOTE_WINDOW
         if deadline <= stamp:
             db.execute("UPDATE offers SET state = 'released' WHERE id = ?", (offer["id"],))
             change(db, order["id"], "waitlisted", "system", "The assignment or quote expired. Capacity was released.")

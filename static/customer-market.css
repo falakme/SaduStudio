@@ -1,0 +1,75 @@
+/* Customer marketplace surfaces and checkout, kept separate from maker and operations UI. */
+.page-story .shell.narrow { max-width: none; padding: 0 clamp(18px,5vw,76px) 48px; }
+.market-hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,.85fr); gap:clamp(28px,7vw,100px); align-items:center; max-width:1440px; margin:auto; padding:clamp(42px,7vw,92px) 0 clamp(48px,7vw,88px); }
+.market-hero-copy { max-width:610px; }
+.market-eyebrow { margin:0 0 12px; color:#86503d; font-size:10px; font-weight:750; letter-spacing:.15em; }
+.market-hero h1,.market-story h2 { max-width:590px; font:400 clamp(43px,6.3vw,78px)/.99 Georgia,"Instrument Serif",serif; letter-spacing:-.035em; }
+.market-hero-copy>p:not(.market-eyebrow) { max-width:520px; margin:18px 0 23px; color:#625a4f; font-size:16px; line-height:1.7; }
+.market-hero-copy .button { min-height:49px; padding-inline:20px; }
+.market-process { display:block; margin-top:14px; color:#71695f; font-size:11px; }
+.market-hero-art { position:relative; max-width:540px; justify-self:center; width:100%; height:clamp(300px,40vw,470px); padding:20px; background:#f0e8da; }
+.market-hero-art img { display:block; width:100%; height:100%; object-fit:contain; }
+.market-hero-art>span { position:absolute; inset-inline-end:12px; bottom:12px; padding:8px 11px; background:#fffaf0eF; color:#514538; font-size:10px; }
+.market-shop { max-width:1440px; margin:auto; padding:clamp(30px,5vw,58px) 0; border-top:1px solid #ddd2c2; }
+.market-shop>header { display:flex; justify-content:space-between; align-items:end; gap:18px; margin-bottom:18px; }
+.market-shop h2 { margin:0; font:400 clamp(31px,4vw,48px)/1.05 Georgia,"Instrument Serif",serif; }
+.market-shop .text-link { color:#76503e; font-size:12px; font-weight:700; white-space:nowrap; }
+.market-products { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:15px; }
+.market-product { min-width:0; color:inherit; border-bottom:1px solid #ddd2c2; text-decoration:none; transition:transform .18s ease; }
+.market-product:hover { transform:translateY(-3px); }
+.market-product-art { display:grid; place-items:center; height:clamp(165px,21vw,280px); padding:12px; background:#f3eee5; }
+.market-product-art img { display:block; width:100%; height:100%; object-fit:contain; }
+.market-product-info { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 2px 14px; }
+.market-product-info strong,.market-product-info small { display:block; }
+.market-product-info strong { font-size:14px; }
+.market-product-info small { margin-top:3px; color:#756d62; font-size:10px; }
+.market-product-info>b { color:#664b39; font-size:11px; white-space:nowrap; }
+.market-disclosure { margin:14px 0 0; color:#756d62; font-size:10px; line-height:1.5; }
+.market-story { display:grid; grid-template-columns:.8fr 1.2fr; gap:clamp(24px,8vw,110px); max-width:1440px; margin:0 auto; padding:clamp(36px,6vw,76px) 0; border-top:1px solid #ddd2c2; }
+.market-story h2 { font-size:clamp(34px,4.2vw,54px); }
+.market-story>div:last-child { max-width:680px; color:#61594f; font-size:13px; line-height:1.8; }
+.market-story a { display:inline-flex; align-items:center; gap:8px; margin-top:9px; color:#76503e; font-weight:700; }
+.request-next-step { padding:12px; background:#f5f0e7; color:#554b40; font-size:12px; line-height:1.6; }
+.customer-checkout { display:grid; gap:12px; margin-top:16px; }
+.customer-checkout select,.customer-checkout textarea { width:100%; min-height:44px; padding:10px 12px; border:1px solid #cfc2b1; border-radius:5px; background:#fffdf9; color:#28231e; font:inherit; }
+.customer-checkout textarea { resize:vertical; }
+.checkout-address[hidden] { display:none; }
+.checkout-payment { display:grid; gap:4px; padding:13px; border:1px solid #ded2c4; background:#f8f4ed; font-size:12px; }
+.checkout-payment small,.checkout-rate-note { color:#6d655b; font-size:11px; line-height:1.55; }
+.checkout-failed { color:#842f2b; font-size:12px; }
+.checkout-actions { display:grid; gap:8px; }
+.checkout-actions .button { justify-content:center; min-height:45px; }
+.checkout-actions .text-button { border:0; background:none; color:#6d655b; font-size:11px; }
+.payment-reference { display:block; margin-top:8px; color:#6d655b; font-size:11px; }
+.customer-review { display:grid; gap:9px; margin-top:14px; padding-top:14px; border-top:1px solid #ded2c4; }
+.customer-review h3 { margin:0; font-size:15px; }
+.customer-review select,.customer-review textarea { width:100%; padding:9px 11px; border:1px solid #cfc2b1; border-radius:5px; background:#fffdf9; font:inherit; }
+.order-message-link { display:flex; width:max-content; align-items:center; gap:7px; margin-top:13px; color:#76503e; font-size:12px; font-weight:700; }
+.page-studio .price-card>.muted { line-height:1.55; }
+.page-studio #request-dialog { max-width:min(530px,calc(100vw - 28px)); }
+.page-studio #request-dialog>p { color:#625a4f; font-size:13px; line-height:1.65; }
+
+html[lang="ar"] .market-hero h1,html[lang="ar"] .market-shop h2,html[lang="ar"] .market-story h2 { font-family:"Noto Sans Arabic",Tahoma,sans-serif; letter-spacing:0; line-height:1.3; }
+html[lang="ar"] .market-eyebrow { letter-spacing:0; }
+html[lang="ar"] .market-product-info>b { direction:rtl; }
+@media(max-width:800px) { .market-hero { grid-template-columns:1fr 1fr; gap:25px; padding-block:42px; } .market-products { grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 12px; } .market-product-art { height:clamp(175px,38vw,290px); } }
+@media(max-width:560px) { .market-hero { grid-template-columns:1fr; gap:20px; padding-block:30px 37px; } .market-hero h1 { font-size:clamp(40px,12vw,58px); } .market-hero-copy>p:not(.market-eyebrow) { font-size:14px; } .market-hero-art { height:260px; max-width:none; padding:12px; } .market-shop>header { align-items:start; flex-direction:column; } .market-shop .text-link { padding-block:2px; } .market-products { gap:16px 10px; } .market-product-art { height:clamp(145px,48vw,230px); padding:7px; } .market-product-info { align-items:start; flex-direction:column; gap:5px; padding:9px 1px 11px; } .market-story { grid-template-columns:1fr; gap:13px; } .market-story h2 { font-size:36px; } }
+.market-hero-art canvas, .market-product-art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.finished-photo {
+  margin: 18px 0 0;
+}
+.finished-photo img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+}
+.finished-photo figcaption {
+  margin-top: 8px;
+  font-size: .85rem;
+}

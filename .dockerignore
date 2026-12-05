@@ -4,6 +4,7 @@
 !design.py
 !store.py
 !locales.py
+!marketplace_services.py
 !templates/
 !templates/**
 !static/

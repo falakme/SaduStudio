@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block title %}{{ tr('Messages','الرسائل') if page != 'notifications' else tr('Notifications','التنبيهات') }} · Sadu Studio{% endblock %}
+{% block content %}
+<section class="market-reading">
+{% if page == "thread" %}
+  <a href="{{ url_for('order', order_id=row.id) }}">{{ tr('Back to order','العودة إلى الطلب') }}</a>
+  <h1>{{ tr('Order messages','رسائل الطلب') }}</h1>
+  {% if messages %}
+  <ol class="market-thread">
+    {% for message in messages %}
+    <li{% if message.sender == account.id %} class="own-message"{% endif %}>
+      <strong>{{ tr('You','أنت') if message.sender == account.id else {'buyer':tr('Customer','العميل'),'maker':tr('Weaver','الحرفية'),'operator':tr('Support','الدعم')}[message.role] }}</strong>
+      <time><bdi>{{ date(message.created) }}</bdi></time>
+      <p dir="auto">{{ message.body }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p>{{ tr('Ask a question about the design, size, or timing.','اسأل عن التصميم أو المقاس أو الموعد.') }}</p>
+  {% endif %}
+  <form method="post" class="market-message-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="message">{{ tr('Your message','رسالتك') }}</label>
+    <textarea id="message" name="message" rows="4" maxlength="1500" dir="auto" required></textarea>
+    <button type="submit" class="button primary">{{ tr('Send message','أرسل الرسالة') }}</button>
+  </form>
+{% elif page == "messages" %}
+  <h1>{{ tr('Messages','الرسائل') }}</h1>
+  {% if threads %}
+  <ul class="market-activity-list">
+    {% for order, latest in threads %}
+    <li>
+      <a href="{{ url_for('market.thread', order_id=order.id) }}">
+        <strong>{{ tr('Order','طلب') }} <bdi>{{ order.id[:8]|upper }}</bdi></strong>
+        {% if latest and latest.unread %}<span>{{ tr('New message','رسالة جديدة') }}</span>{% endif %}
+        <span dir="auto">{{ latest.body|truncate(90) if latest else tr('Start a conversation','ابدأ محادثة') }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ tr('You can message your weaver or customer once a weaver has been matched.','يمكنك مراسلة الحرفية أو العميل بعد إسناد الطلب.') }}</p>
+  {% endif %}
+{% elif page == "photo" %}
+  <a href="{{ url_for('order', order_id=row.id) }}">{{ tr('Back to your work','العودة إلى العمل') }}</a>
+  <h1>{{ tr('Photo of the finished piece','صورة القطعة المكتملة') }}</h1>
+  {% if saved_photo %}<img src="{{ url_for('market.photo',order_id=row.id) }}" width="340" alt="{{ tr('Saved photograph of the finished textile','الصورة المحفوظة للقطعة المكتملة') }}">{% endif %}
+  <p>{{ tr('Choose a clear JPEG, PNG or WebP image up to 4 MB. You can use a photo already on your device.','اختاري صورة واضحة بصيغة JPEG أو PNG أو WebP لا تتجاوز ٤ ميغابايت. يمكنك اختيار صورة من جهازك.') }}</p>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('market.photo',order_id=row.id) }}" class="market-message-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="photo">{{ tr('Choose a photo','اختاري صورة') }}</label>
+    <input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+    <button class="button primary">{{ tr('Save photograph','احفظي الصورة') }}</button>
+  </form>
+{% elif page == "support" %}
+  <a href="{{ url_for('order', order_id=row.id) }}">{{ tr('Back to order','العودة إلى الطلب') }}</a>
+  <h1>{{ tr('Get help with this order','احصل على مساعدة بخصوص الطلب') }}</h1>
+  <form method="post" class="market-message-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="description">{{ tr('What happened?','ماذا حدث؟') }}</label>
+    <textarea id="description" name="description" maxlength="1000" rows="4" dir="auto" required></textarea>
+    <button class="button primary">{{ tr('Send to support','أرسل إلى الدعم') }}</button>
+  </form>
+  <ul class="market-activity-list">
+    {% for case in cases %}
+    <li><strong>{{ tr('Resolved','تم الحل') if case.resolved else tr('Awaiting support','بانتظار الدعم') }}</strong><p dir="auto">{{ case.description }}</p></li>
+    {% endfor %}
+  </ul>
+{% elif page == "support-queue" %}
+  <h1>{{ tr('Support requests','طلبات الدعم') }}</h1>
+  <ul class="market-activity-list">
+    {% for case in cases %}
+    <li>
+      <a href="{{ url_for('order', order_id=case.order_id) }}">{{ tr('Open order','افتح الطلب') }} <bdi>{{ case.order_id[:8]|upper }}</bdi></a>
+      <p dir="auto">{{ case.description }}</p>
+      {% if not case.resolved %}
+      <form method="post" action="{{ url_for('market.resolve_case', case_id=case.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button>{{ tr('Mark resolved','سجّل الحل') }}</button>
+      </form>
+      {% else %}{{ tr('Resolved','تم الحل') }}{% endif %}
+    </li>
+    {% else %}
+    <li>{{ tr('No support requests yet.','لا توجد طلبات دعم الآن.') }}</li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <h1>{{ tr('Notifications','التنبيهات') }}</h1>
+  {% if entries %}
+  <ul class="market-activity-list">
+    {% for kind, item, order, timestamp, label in entries %}
+    <li>
+      <form method="post" action="{{ url_for('market.read_activity') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <input type="hidden" name="item" value="{{ item }}">
+        <input type="hidden" name="order" value="{{ order }}">
+        <button>
+          <strong>{{ tr(*label) }}</strong>
+          <bdi>{{ date(timestamp) }}</bdi>
+          {% if (kind, item) not in seen %}<span>{{ tr('New','جديد') }}</span>{% endif %}
+        </button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ tr('You’re up to date. New order activity will appear here.','أنت على اطلاع. ستظهر أخبار طلباتك هنا.') }}</p>
+  {% endif %}
+{% endif %}
+</section>
+{% endblock %}

@@ -18,18 +18,17 @@ On a fresh database, set the password for `admin@falak.me` with `docker compose 
 
 ## Demo walkthrough
 
-Use **Sign in** to continue with your email and password. Choose **Buyer** or **Weaver** for a new account. Buyers design and commission textiles, and weavers manage availability and assigned work in **Weaver desk**. `admin@falak.me` manages the studio-wide queue in **Operations**. SQLite stores the account type, account data, drafts, and commission history.
+Create a customer account and a weaver account in separate browser profiles. Use the administrator account for support and exception management.
 
-1. Watch or skip the opening on the home page, then choose **Make your own** to enter Studio or **Learn about Al Sadu** to read about the craft. In Studio, choose a bookmark, scarf, dress or pillow, then change yarn colors and bands. The optional Arabic or Latin name renders directly in the fabric preview.
-2. **Save design** returns a bearer link for the exact revision. Anyone with the link can open a copy. **Request a quote** submits the design and a fulfilment route. In **Operations**, select the commission, review the woven name if one is present, then approve and allocate.
-3. Sign in as the assigned weaver and accept in **Weaver desk**. The eligible weaver with the lowest committed-hours ratio receives the offer. At most one offer is active. For a single-account demo, submit the commission while signed in as the Operations admin and use the seeded weaver profiles in **Weaver desk**.
-4. In **Operations**, issue a quote. Then return to **Studio → My commissions** and approve that exact quote.
-5. Back in **Weaver desk**, open the revision-locked work sheet, start weaving and submit for quality review.
-6. In **Operations**, pass the simulated inspection. Open the public QR record, then mark the commission dispatched and delivered. The record shows the weaver’s display name only if they opted in. Operations can revoke the record.
+1. Open **Shop**, choose a textile, and customize the pattern, yarns or woven name. Send a request without selecting delivery or entering payment details.
+2. Open **My work** as the assigned weaver. Check the preview and making requirements, message the customer if needed, and accept.
+3. Open **My orders** as the customer. Choose UAE delivery or local pickup at checkout, confirm the price, and complete the simulated payment.
+4. Open the weaving guide, start work, and upload a test photograph with the finishing checks. Record the demo shipment or arrange pickup.
+5. Confirm receipt as the customer. Open the textile passport and check the order-level credit in the weaver’s earnings.
 
 ## Demo boundaries
 
-The Operations admin can switch to Studio and the seeded weaver profiles for the single-account demo. Buyers see their own commissions, and registered weavers see their assigned offers and work. Resume links give anyone holding the link access to a copy of the saved revision.
+Buyers see their own orders. Registered weavers see their assigned requests and work. Resume links give anyone holding the link access to a copy of the saved revision.
 
 Payments, making, fulfilment and maker payouts are simulated. International shipping is quote-only. Email verification, verified identity, shipment integrations and real practitioner approvals are outside this build. Product dimensions, prices and production windows are demo estimates. The textile contours and woven lettering are visual proofs for maker review. Interface labels support Arabic and English with RTL layout. Some server messages and audit notes are in English.
 
@@ -42,6 +41,7 @@ docker compose up -d --no-build --wait
 
 ## Release and submission
 
+- [Marketplace lifecycle, privacy and migration](docs/MARKETPLACE.md)
 - [Deployment, backup and rollback](docs/RELEASE.md)
 - [Tatweer pitch, demo script and remote test protocol](docs/SUBMISSION.md)
 - [Cultural source register and practitioner review requirements](CULTURAL-SOURCES.md)

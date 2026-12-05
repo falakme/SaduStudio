@@ -828,7 +828,7 @@
       }
       const submission_key = submissionKey();
       await save(false);
-      const response = await send("/api/quote-requests", {route:$("route").value,order:data.order,submission_key});
+      const response = await send("/api/quote-requests", {order:data.order,submission_key});
       clearSubmissionKey();
       window.location.assign(response.url);
     } catch (error) {

@@ -25,13 +25,13 @@
   <header class="role-mast operator-mast">
     <div class="role-mast-copy">
       <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('STUDIO OPERATIONS','عمليات الاستوديو') }}</p>
-      <h1>{{ tr('Commission desk','مكتب الطلبات') }}</h1>
-      <p>{{ tr('Move each commission to its next clear decision, from design review to fulfilment.', 'انقل كل طلب إلى قراره التالي، من مراجعة التصميم حتى التسليم.') }}</p>
+      <h1>{{ tr('Exceptions and care','الاستثناءات والمتابعة') }}</h1>
+      <p>{{ tr('Step in when a person needs help. Standard orders should move between customer and weaver without an operator decision.', 'تدخّل عندما يحتاج أحد إلى المساعدة. ينبغي أن تنتقل الطلبات العادية بين العميلة والحرفية دون قرار إداري.') }}</p>
     </div>
     <div class="operator-mast-note">
-      <span>{{ tr('WORK QUEUE','قائمة العمل') }}</span>
+        <span>{{ tr('VISIBLE ORDERS','الطلبات الظاهرة') }}</span>
       <strong>{{ rows|length }}</strong>
-      <small>{{ tr('commissions across the studio','طلبات في الاستوديو') }}</small>
+        <small>{{ tr('for exception review','للمتابعة عند الحاجة') }}</small>
     </div>
   </header>
   {% else %}
@@ -92,16 +92,16 @@
 
       {% elif page == 'operator' %}
       <div class="queue-heading operator-queue-heading">
-        <div><p class="section-kicker">{{ tr('PRIORITY QUEUES','قوائم المتابعة') }}</p><h2>{{ tr('Work requiring a next step','أعمال تتطلب إجراءً') }}</h2></div>
+        <div><p class="section-kicker">{{ tr('EXCEPTION DESK','متابعة الاستثناءات') }}</p><h2>{{ tr('Find an order that needs help','اعثر على طلب يحتاج إلى مساعدة') }}</h2></div>
       </div>
       {% if rows %}
       <nav class="queue-filters" aria-label="{{ tr('Filter commission queue','تصفية قائمة الطلبات') }}" data-queue-filters>
-        <button type="button" aria-pressed="true" data-queue-filter="all">{{ tr('All','الكل') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="review">{{ tr('Design review','مراجعة التصميم') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="awaiting">{{ tr('Awaiting customer','بانتظار العميل') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="quote">{{ tr('Quote & allocation','العرض والتخصيص') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="production">{{ tr('Production','الإنتاج') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="fulfilment">{{ tr('Fulfilment','التسليم') }}</button>
+        <button type="button" aria-pressed="true" data-queue-filter="all">{{ tr('All orders','كل الطلبات') }}</button>
+        <button type="button" aria-pressed="false" data-queue-filter="review">{{ tr('Design concern','ملاحظة على التصميم') }}</button>
+        <button type="button" aria-pressed="false" data-queue-filter="awaiting">{{ tr('Waiting for reply','بانتظار الرد') }}</button>
+        <button type="button" aria-pressed="false" data-queue-filter="quote">{{ tr('Matching issue','مشكلة في المطابقة') }}</button>
+        <button type="button" aria-pressed="false" data-queue-filter="production">{{ tr('Making concern','ملاحظة أثناء التنفيذ') }}</button>
+        <button type="button" aria-pressed="false" data-queue-filter="fulfilment">{{ tr('Handover issue','مشكلة في التسليم') }}</button>
       </nav>
       <ul class="order-list ops-order-list operator-list">
         {% for row in rows %}
@@ -110,7 +110,7 @@
           <a href="{{ url_for('order', order_id=row.id) }}">
             <span class="queue-marker" aria-hidden="true">{{ loop.index|string|zfill(2) if false else '%02d'|format(loop.index) }}</span>
             <span class="order-title"><strong>{{ tr(row.product.name, row.product.ar) }}</strong>
-              <small>{{ row.id[:8]|upper }} <span class="middot">·</span>{{ tr(routes[row.route][0],routes[row.route][1]) }} <span class="middot">·</span>{{ tr({'review':'Design review','awaiting':'Awaiting customer','quote':'Quote and allocation','production':'Production','fulfilment':'Fulfilment','all':'Complete or canceled'}[queue],{'review':'مراجعة التصميم','awaiting':'بانتظار العميل','quote':'العرض والتخصيص','production':'الإنتاج','fulfilment':'التسليم','all':'مكتمل أو ملغى'}[queue]) }}</small>
+              <small>{{ row.id[:8]|upper }} <span class="middot">·</span>{{ tr(routes[row.route][0],routes[row.route][1]) }} <span class="middot">·</span>{{ tr({'review':'Needs a design check','awaiting':'Waiting for a response','quote':'Needs matching or price attention','production':'Needs a making update','fulfilment':'Needs handover attention','all':'No action pending'}[queue],{'review':'يحتاج إلى مراجعة التصميم','awaiting':'بانتظار الرد','quote':'يحتاج إلى متابعة المطابقة أو السعر','production':'يحتاج إلى تحديث التنفيذ','fulfilment':'يحتاج إلى متابعة التسليم','all':'لا يتطلب إجراءً حالياً'}[queue]) }}</small>
             </span>
             <span class="pill {{ row.state }}">{{ state_name(row.state) }}</span>
             <span class="queue-open">{{ tr('Open','افتح') }}</span>
@@ -123,7 +123,7 @@
       <div class="empty role-empty">
         <div class="empty-art">{{ icon('box',25) }}</div>
         <h3>{{ tr('No commissions to coordinate','لا توجد طلبات للتنسيق') }}</h3>
-        <p>{{ tr('A commission appears here when a buyer requests a review.', 'يظهر الطلب هنا عندما يطلب المشتري مراجعة التصميم.') }}</p>
+        <p>{{ tr('There are no orders at the moment. Customers and weavers can complete ordinary orders without an operator step.', 'لا توجد طلبات حالياً. يمكن للعملاء والحرفيات إتمام الطلبات العادية دون تدخل إداري.') }}</p>
       </div>
       {% endif %}
 
@@ -180,9 +180,14 @@
     <aside class="role-rail operator-rail">
       {% set scenario = products['bookmark'] %}
       <section class="scenario-sheet">
+        <p class="section-kicker">{{ tr('OPERATOR GUIDE','دليل المسؤول') }}</p>
+        <h2>{{ tr('Help when someone is stuck','قدّم المساعدة عند التعثر') }}</h2>
+        <p class="rail-note">{{ tr('Open an order to see its history and current choices. Contact the customer or weaver before changing an order. Routine review, pricing and handover should be handled in the order flow.', 'افتح الطلب لمراجعة تاريخه وخياراته الحالية. تواصل مع العميلة أو الحرفية قبل تعديل الطلب. تُدار المراجعة والتسعير والتسليم المعتادة ضمن مسار الطلب.') }}</p>
+      </section>
+      <section class="scenario-sheet">
         <p class="section-kicker">{{ tr('SIMULATED EXAMPLE','مثال تجريبي') }}</p>
-        <h2>{{ tr('One bookmark commission','طلب علامة كتاب واحدة') }}</h2>
-        <p class="rail-note">{{ tr('Demo rate card; no historical sales or real payouts.', 'أسعار تجريبية؛ لا تمثل مبيعات سابقة أو أجوراً مدفوعة.') }}</p>
+        <h2>{{ tr('Illustrative bookmark rates','أسعار توضيحية لعلامة كتاب') }}</h2>
+        <p class="rail-note">{{ tr('A demo rate card only; it is not a sale, quote or confirmed payment.', 'بطاقة أسعار تجريبية فقط؛ وليست عملية بيع أو عرض سعر أو دفعة مؤكدة.') }}</p>
         <dl class="scenario-breakdown">
           <div><dt>{{ tr('Item estimate','تقدير القطعة') }}</dt><dd>{{ aed(scenario.item) }}</dd></div>
           <div><dt>{{ tr('Maker compensation','مستحق الحرفية') }}</dt><dd>{{ aed(scenario_components.maker_payout) }}</dd></div>

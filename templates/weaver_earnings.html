@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "components.html" import icon %}
+{% block title %}{{ tr('Earnings','الأرباح') }} · Sadu Studio{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='weaver.css') }}">{% endblock %}
+{% block content %}
+<div class="weaver-page weaver-earnings">
+  <a class="weaver-back" href="{{ url_for('seller') }}">{{ icon('arrow',17) }} {{ tr('Back to my work','العودة إلى أعمالي') }}</a>
+  <header class="weaver-welcome"><div><p class="weaver-eyebrow">{{ tr('YOUR WEAVING DESK','منضدة النسج') }}</p><h1>{{ tr('Earnings','الأرباح') }}</h1><p>{{ tr('See the demo compensation attached to your accepted and completed work.', 'اطلعي على المقابل التجريبي لأعمالك المقبولة والمكتملة.') }}</p></div></header>
+  <nav class="weaver-tabs" aria-label="{{ tr('Weaver pages','صفحات الحرفية') }}"><a href="{{ url_for('seller') }}">{{ tr('My work','أعمالي') }}</a><a class="selected" href="{{ url_for('maker_earnings') }}" aria-current="page">{{ tr('Earnings','الأرباح') }}</a></nav>
+  <section class="weaver-earnings-total"><div><p>{{ tr('Completed work in this demo','الأعمال المكتملة في هذا العرض التجريبي') }}</p><strong>{{ aed(total) }}</strong></div><div><p>{{ tr('Expected from accepted work','المتوقع من الأعمال المقبولة') }}</p><strong>{{ aed(expected) }}</strong></div><p>{{ tr('No money has been paid.','لم يتم دفع أي أموال.') }}</p></section>
+  {% set earnings = earnings|rejectattr('offer_state','equalto','open')|list %}
+  {% if earnings %}<h2 class="weaver-section-title weaver-earning-heading">{{ tr('By order','حسب الطلب') }}</h2><ul class="weaver-earnings-list">{% for item in earnings %}<li class="weaver-earning-row"><span><strong>{{ tr(item.product.name,item.product.ar) }}</strong><small>{{ tr('Completed','مكتمل') if item.offer_state == 'complete' else tr('Accepted work','عمل مقبول') }} · <bdi>{{ item.id[:8]|upper }}</bdi></small></span><b>{{ aed(item.payout) }}</b></li>{% endfor %}</ul>{% else %}<section class="weaver-empty"><span>{{ icon('logo',34) }}</span><h2>{{ tr('No earnings yet','لا توجد أرباح بعد') }}</h2><p>{{ tr('When you accept work, its demo compensation will appear here.', 'عند قبولك عملاً، سيظهر مقابله التجريبي هنا.') }}</p><a class="weaver-primary" href="{{ url_for('seller') }}">{{ tr('View my work','عرض أعمالي') }}</a></section>{% endif %}
+  <p class="weaver-demo-note">{{ tr('All amounts are simulated examples for this demo, not wages earned or paid.', 'جميع المبالغ أمثلة تجريبية وليست أجوراً مستحقة أو مدفوعة.') }}</p>
+</div>
+{% endblock %}

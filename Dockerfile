@@ -7,7 +7,7 @@ RUN --mount=type=secret,id=cloud_ca \
     pip install --no-cache-dir -r requirements.txt && \
     groupadd --system sadu && useradd --system --gid sadu sadu && \
     mkdir -p /app/data && chown sadu:sadu /app/data
-COPY --chown=sadu:sadu app.py design.py store.py locales.py ./
+COPY --chown=sadu:sadu app.py design.py store.py locales.py marketplace_services.py ./
 COPY --chown=sadu:sadu static/ static/
 COPY --chown=sadu:sadu templates/ templates/
 ARG SADU_RELEASE=development

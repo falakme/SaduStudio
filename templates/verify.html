@@ -11,9 +11,9 @@
 {% block content %}
 <section class="record-mast{{ ' is-revoked' if record.revoked }}" aria-labelledby="record-title">
   <div class="record-mast-copy">
-    <p class="record-kicker">{{ tr('SADU STUDIO · PUBLIC PRODUCT RECORD','استوديو السدو · سجل المنتج العام') }}</p>
+    <p class="record-kicker">{{ tr('SADU STUDIO · TEXTILE PASSPORT','استوديو السدو · جواز المنسوج') }}</p>
     <h1 id="record-title">{{ tr(product.name, product.ar) if not record.revoked else tr('Record withdrawn','تم سحب السجل') }}</h1>
-    <p>{{ tr('A transparent snapshot of a simulated commission. It is a database record, not an independent authenticity certificate.', 'ملخص واضح لطلب تجريبي. هذا سجل في قاعدة بيانات، وليس شهادة أصالة مستقلة.') if not record.revoked else tr('This demonstration record was withdrawn by the studio and is no longer valid.', 'سحب الاستوديو هذا السجل التجريبي، ولم يعد سارياً.') }}</p>
+    <p>{{ tr('A small story of this design: what was recorded, and what the colors represent. Private customer details stay private.', 'حكاية موجزة عن هذا التصميم: ما تم تسجيله وما تمثله الألوان. تبقى بيانات العميل الخاصة سرية.') if not record.revoked else tr('This passport has been withdrawn and is no longer active.', 'تم سحب هذا الجواز ولم يعد سارياً.') }}</p>
   </div>
   <div class="record-status" role="status"><span class="record-status-mark" aria-hidden="true"></span>{{ tr('Valid demo record','سجل تجريبي سارٍ') if not record.revoked else tr('Withdrawn · no longer valid','مسحوب · لم يعد سارياً') }}</div>
   <a class="button outlined small record-language" href="?locale={{ 'en' if lang == 'ar' else 'ar' }}" lang="{{ 'en' if lang == 'ar' else 'ar' }}" hreflang="{{ 'en' if lang == 'ar' else 'ar' }}" aria-label="{{ tr('عرض الصفحة باللغة العربية','View this page in English') }}">{{ tr('العربية','English') }}</a>
@@ -21,7 +21,7 @@
 {% if not record.revoked %}
 <div class="record-grid">
   <section class="record-design" aria-labelledby="record-design-title">
-    <div class="record-section-heading"><div><p class="record-overline">{{ tr('THE DESIGN','التصميم') }}</p><h2 id="record-design-title">{{ tr('Design on file','التصميم المسجل') }}</h2></div><span class="record-concept">{{ tr('Digital concept','تصور رقمي') }}</span></div>
+    <div class="record-section-heading"><div><p class="record-overline">{{ tr('THE DESIGN','التصميم') }}</p><h2 id="record-design-title">{{ tr('A pattern made to carry forward','نقش يحمل الحكاية إلى الأمام') }}</h2></div><span class="record-concept">{{ tr('Digital design','تصميم رقمي') }}</span></div>
     <div id="record-preview" class="order-preview" data-weave="record-weave" data-label="{{ tr('Saved textile design, without private personalization','التصميم المسجل دون تفاصيل التخصيص الخاصة') }}"></div>
     <div class="record-palette">
       <span class="record-overline">{{ tr('DIGITAL YARN PALETTE','لوحة ألوان رقمية') }}</span>
@@ -34,23 +34,27 @@
     </div>
   </section>
   <section class="record-details" aria-labelledby="record-details-title">
-    <p class="record-overline">{{ tr('DATABASE SNAPSHOT','ملخص قاعدة البيانات') }}</p>
-    <h2 id="record-details-title">{{ tr('Commission details','تفاصيل الطلب') }}</h2>
+    <p class="record-overline">{{ tr('PASSPORT NOTES','ملاحظات الجواز') }}</p>
+    <h2 id="record-details-title">{{ tr('About this textile design','عن تصميم المنسوج') }}</h2>
     <dl class="record-facts">
-      <div><dt>{{ tr('Record status','حالة السجل') }}</dt><dd>{{ tr('Valid demo record','سجل تجريبي سارٍ') }}</dd></div>
-      <div><dt>{{ tr('Product concept','فكرة المنتج') }}</dt><dd>{{ tr(product.name, product.ar) }}</dd></div>
-      <div><dt>{{ tr('Dimensions','الأبعاد') }}</dt><dd><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
-      <div><dt>{{ tr('Design revision','نسخة التصميم') }}</dt><dd><bdi>{{ record.revision }}</bdi></dd></div>
-      <div><dt>{{ tr('Inspection','الفحص') }}</dt><dd>{{ tr('Passed in this simulation','اجتاز الفحص في هذه المحاكاة') }}</dd></div>
-      <div><dt>{{ tr('Record issued','تاريخ إصدار السجل') }}</dt><dd><bdi>{{ date(record.issued) }}</bdi></dd></div>
-      {% if record.attribution %}<div><dt>{{ tr('Demo maker · attribution consented','حرفية تجريبية · بإذنها لذكر الاسم') }}</dt><dd>{{ record.name }}</dd></div>{% endif %}
+      <div><dt>{{ tr('Passport','الجواز') }}</dt><dd>{{ tr('Active demo record','سجل تجريبي نشط') }}</dd></div>
+      <div><dt>{{ tr('Textile type','نوع المنسوج') }}</dt><dd>{{ tr(product.name, product.ar) }}</dd></div>
+      <div><dt>{{ tr('Designed dimensions','الأبعاد المصممة') }}</dt><dd><bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
+      <div><dt>{{ tr('Design version','نسخة التصميم') }}</dt><dd><bdi>{{ record.revision }}</bdi></dd></div>
+      <div><dt>{{ tr('Record created','تاريخ إنشاء الجواز') }}</dt><dd><bdi>{{ date(record.issued) }}</bdi></dd></div>
+      {% if record.attribution %}<div><dt>{{ tr('Made by · named with permission','نسجت بواسطة · ذُكر الاسم بإذن') }}</dt><dd>{{ record.name }}</dd></div>{% endif %}
     </dl>
-    <p class="record-proof-note">{{ tr('A valid status confirms this record exists in the demo database. It does not independently certify the textile or its production.', 'تعني حالة السريان وجود هذا السجل في قاعدة بيانات العرض، ولا تثبت أصالة المنسوج أو طريقة إنتاجه بشكل مستقل.') }}</p>
+    <p class="record-proof-note">{{ tr('This passport records the digital design and studio workflow. It is not a material, origin or independent quality certification; physical yarn and production have not been independently verified.', 'يوثق هذا الجواز التصميم الرقمي ومسار الاستوديو. ولا يمثل شهادة للمواد أو المنشأ أو الجودة المستقلة؛ فلم يتم التحقق بشكل مستقل من الخيوط الفعلية أو الإنتاج.') }}</p>
+    <div class="passport-tag" aria-label="{{ tr('Printable textile passport tag','بطاقة جواز المنسوج للطباعة') }}">
+      <div><p class="record-overline">{{ tr('TAKE THE STORY WITH YOU','احمل الحكاية معك') }}</p><strong>{{ tr(product.name, product.ar) }}</strong><small>{{ tr('Scan to revisit this design passport.','امسح الرمز للعودة إلى جواز التصميم.') }}</small></div>
+      <img src="{{ url_for('qr', token=request.view_args['token']) }}" alt="{{ tr('QR code for this textile passport','رمز QR لجواز هذا المنسوج') }}">
+    </div>
+    <button class="button outlined small passport-print" type="button" onclick="window.print()">{{ tr('Print passport tag','اطبع بطاقة الجواز') }}</button>
   </section>
 </div>
 <section class="record-context" aria-labelledby="record-context-title">
   <div><p class="record-overline">{{ tr('CULTURAL CONTEXT','السياق الثقافي') }}</p><h2 id="record-context-title">{{ tr('A contemporary design exploration','استكشاف تصميمي معاصر') }}</h2></div>
-  <div><p>{{ tr('Al Sadu is a traditional weaving skill in the UAE. This digital product concept is a contemporary interpretation; a practitioner has not reviewed its design, materials or production method.', 'السدو مهارة نسيج تقليدية في دولة الإمارات. هذا المنتج الرقمي تصور معاصر؛ ولم تراجع حرفية متخصصة تصميمه أو مواده أو طريقة إنتاجه.') }}</p>
+  <div><p>{{ tr('Al Sadu is a traditional weaving skill in the UAE. This design is shared as a contemporary digital exploration; it does not claim practitioner review or independently verified heritage provenance.', 'السدو مهارة نسيج تقليدية في دولة الإمارات. يُعرض هذا التصميم كاستكشاف رقمي معاصر؛ ولا يدعي مراجعة حرفية متخصصة أو توثيقاً مستقلاً لأصالته التراثية.') }}</p>
     <a class="text-link" href="https://ich.unesco.org/en/RL/al-sadu-traditional-weaving-skills-in-the-united-arab-emirates-02223" target="_blank" rel="noopener noreferrer">{{ tr('Read the UNESCO UAE heritage entry','اقرأ سجل السدو الإماراتي لدى اليونسكو') }}<span aria-hidden="true">↗</span></a></div>
 </section>
 {% endif %}

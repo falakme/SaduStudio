@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='studio.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='customer.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='atelier.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='market-shared.css') }}">
   <script src="{{ url_for('static', filename='ui.js') }}" defer></script>
   <script src="{{ url_for('static', filename='refinement.js') }}" defer></script>
   {% block head %}{% endblock %}
@@ -29,20 +30,20 @@
       {% if not public %}
       <nav aria-label="{{ tr('Main navigation','القائمة الرئيسية') }}">
         {% if role == 'buyer' %}
-          <a class="nav-link{{ ' active' if page == 'studio' }}" href="{{ url_for('studio') }}" {% if page == 'studio' %}aria-current="page"{% endif %}>{{ tr('Studio','الاستوديو') }}</a>
-          <a class="nav-link{{ ' active' if page in ('orders', 'commission') }}" href="{{ url_for('orders') }}" {% if page in ('orders', 'commission') %}aria-current="page"{% endif %}>{{ tr('My commissions','طلباتي') }}</a>
-        {% elif account_role == 'operator' %}
-          {{ view_form('buyer', tr('Studio','الاستوديو')) }}
+          <a class="nav-link" href="{{ url_for('story') }}">{{ tr('Shop','تسوّق') }}</a>
+          {% if account %}
+          <a class="nav-link" href="{{ url_for('account_page') }}#saved-title">{{ tr('My designs','تصاميمي') }}</a>
+          <a class="nav-link" href="{{ url_for('orders') }}">{{ tr('My orders','طلباتي') }}</a>
+          {% endif %}
+        {% elif role == 'maker' %}
+          <a class="nav-link" href="{{ url_for('seller') }}">{{ tr('My work','أعمالي') }}</a>
+        {% else %}
+          <a class="nav-link" href="{{ url_for('operator') }}">{{ tr('Marketplace management','إدارة السوق') }}</a>
+          <a class="nav-link" href="{{ url_for('market.support_queue') }}">{{ tr('Support requests','طلبات الدعم') }}</a>
         {% endif %}
-        {% if role == 'maker' %}
-          <a class="nav-link active" href="{{ url_for('seller') }}" aria-current="page">{{ tr('Weaver desk','مكتب الحرفية') }}</a>
-        {% elif account_role == 'operator' %}
-          {{ view_form('maker', tr('Weaver desk','مكتب الحرفية')) }}
-        {% endif %}
-        {% if role == 'operator' %}
-          <a class="nav-link active" href="{{ url_for('operator') }}" aria-current="page">{{ tr('Operations','العمليات') }}</a>
-        {% elif account_role == 'operator' %}
-          {{ view_form('operator', tr('Operations','العمليات')) }}
+        {% if account and role != 'operator' %}
+          <a class="nav-link" href="{{ url_for('market.inbox') }}">{{ tr('Messages','الرسائل') }}</a>
+          <a class="nav-link" href="{{ url_for('market.notifications') }}">{{ tr('Updates','التنبيهات') }}</a>
         {% endif %}
       </nav>
       {% endif %}

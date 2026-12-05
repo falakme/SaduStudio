@@ -4,3 +4,4 @@ data/
 .pytest_cache/
 qa/baseline/
 qa/output/
+qa/lifecycle-output/

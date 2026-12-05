@@ -8,3 +8,4 @@ MarkupSafe==3.0.4
 gunicorn==27.0.1
 packaging==26.4
 qrcode==8.2
+Pillow==13.0.0
