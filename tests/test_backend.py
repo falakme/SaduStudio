@@ -33,7 +33,7 @@ class BackendTests(unittest.TestCase):
     def register(self, client=None, email=None, role="buyer"):
         client = client or self.client
         email = email or f"{s.uid()}@example.test"
-        response = client.post("/sign-in", data={
+        response = client.post("/register", data={
             "csrf": self.csrf(client), "email": email, "password": "woven-demo-pass", "role": role,
         })
         self.assertEqual(response.status_code, 302)
@@ -92,7 +92,14 @@ class BackendTests(unittest.TestCase):
             self.assertNotEqual(saved["password_hash"], "woven-demo-pass")
 
         other = web.app.test_client()
-        self.assertEqual(other.get("/register?next=/orders").location, "/sign-in?next=/orders")
+        registration = other.get("/register?next=/orders")
+        self.assertEqual(registration.status_code, 200)
+        self.assertIn(b"Create an account", registration.data)
+        self.assertNotIn(b"Sign in</h1>", registration.data)
+        sign_in_page = other.get("/sign-in?next=/orders")
+        self.assertEqual(sign_in_page.status_code, 200)
+        self.assertIn(b"Sign in</h1>", sign_in_page.data)
+        self.assertNotIn(b"New account type", sign_in_page.data)
         denied = other.post("/sign-in", data={
             "csrf": self.csrf(other), "email": email, "password": "the-wrong-password",
         })
@@ -184,6 +191,10 @@ class BackendTests(unittest.TestCase):
             "recipe": recipe, "route": "pickup", "submission_key": "quote_test_0123456789",
         }, headers={"X-CSRF-Token": token})
         order_id = created.json["url"].rsplit("/", 1)[-1]
+        with web.app.app_context(), s.write(web.db()):
+            # Keep this compatibility test on an explicitly migrated legacy order.
+            web.db().execute("UPDATE offers SET state='released' WHERE order_id=?", (order_id,))
+            web.db().execute("UPDATE orders SET marketplace=0, state='review' WHERE id=?", (order_id,))
         self.assertEqual(self.client.post("/view/operator", data={"csrf": token}).status_code, 403)
         self.assertEqual(self.client.post(f"/orders/{order_id}/review", data={"csrf": token}).status_code, 403)
         admin = web.app.test_client()
@@ -398,6 +409,152 @@ class BackendTests(unittest.TestCase):
             a = db.execute("SELECT capacity FROM workspace_makers WHERE workspace=? AND id='a'", (first,)).fetchone()[0]
             b = db.execute("SELECT capacity FROM workspace_makers WHERE workspace=? AND id='a'", (second,)).fetchone()[0]
         self.assertEqual((a, b), (12, 8))
+
+    def test_pickup_lifecycle_needs_no_operations_and_is_idempotent(self):
+        """Exercise request, maker acceptance, demo purchase, completion and pickup."""
+        buyer = web.app.test_client()
+        weaver = web.app.test_client()
+        with web.app.app_context(), s.write(web.db()):
+            web.db().execute("UPDATE makers SET paused = 1")
+
+        buyer_token = self.register(buyer)
+        maker_token = self.register(weaver, role="maker")
+        with weaver.session_transaction() as session:
+            maker_id = session["account"]
+        with web.app.app_context(), s.write(web.db()):
+            web.db().execute("UPDATE makers SET paused = 1")
+            web.db().execute("UPDATE makers SET paused = 0 WHERE id = ?", (maker_id,))
+
+        recipe = starter(self.rules(), "bookmark")
+        recipe["inscription"] = "Amna"
+        submitted = buyer.post("/api/quote-requests", json={"recipe": recipe, "route": "pickup"},
+                               headers={"X-CSRF-Token": buyer_token})
+        self.assertEqual(submitted.status_code, 200, submitted.get_data(as_text=True))
+        order_url = submitted.json["url"]
+        order_id = order_url.rsplit("/", 1)[-1]
+        with web.app.app_context():
+            offer = s.live_offer(web.db(), order_id)
+            self.assertIsNotNone(offer)
+            self.assertEqual(offer["maker"], maker_id)
+            offer_id = offer["id"]
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "offer_open")
+
+        self.assertEqual(buyer.post(f"/orders/{order_id}/messages",
+                                    data={"csrf": buyer_token, "message": "Please use the blue yarn."}).status_code, 303)
+        self.assertEqual(weaver.post(f"/orders/{order_id}/messages",
+                                     data={"csrf": maker_token, "message": "I can make that design."}).status_code, 303)
+        self.assertIn(b"Please use the blue yarn", weaver.get(f"/orders/{order_id}/messages").data)
+        self.assertIn(b"I can make that design", buyer.get(f"/orders/{order_id}/messages").data)
+
+        self.assertEqual(weaver.post(f"/orders/{order_id}/accept",
+                                    data={"csrf": maker_token, "offer": offer_id}).status_code, 302)
+        with web.app.app_context():
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "checkout_ready")
+
+        checkout = buyer.post(f"/orders/{order_id}/checkout",
+                              json={"route": "pickup", "payment_result": "success"},
+                              headers={"X-CSRF-Token": buyer_token})
+        self.assertEqual(checkout.status_code, 200, checkout.get_data(as_text=True))
+        self.assertEqual(checkout.json["state"], "approval_required")
+        purchase = buyer.post(f"/orders/{order_id}/checkout", json={
+            "route": "pickup", "payment_result": "success", "quote": checkout.json["quote"],
+            "approved_total": checkout.json["total"],
+        }, headers={"X-CSRF-Token": buyer_token})
+        self.assertEqual(purchase.status_code, 200, purchase.get_data(as_text=True))
+        self.assertEqual(purchase.json["state"], "paid")
+        duplicate = buyer.post(f"/orders/{order_id}/checkout", json={
+            "route": "pickup", "payment_result": "success", "quote": "ignored", "approved_total": 1,
+        }, headers={"X-CSRF-Token": buyer_token})
+        self.assertEqual(duplicate.status_code, 200)
+        with web.app.app_context():
+            self.assertEqual(web.db().execute("SELECT COUNT(*) FROM demo_payments WHERE order_id=? AND result='success'",
+                                              (order_id,)).fetchone()[0], 1)
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "paid")
+
+        self.assertEqual(weaver.post(f"/orders/{order_id}/start", data={"csrf": maker_token}).status_code, 302)
+        from io import BytesIO
+        from PIL import Image
+        image = BytesIO()
+        Image.new("RGB", (24, 24), "#8a4d32").save(image, "PNG")
+        image.seek(0)
+        uploaded = weaver.post(f"/orders/{order_id}/photo", data={
+            "csrf": maker_token, "photo": (image, "finished.png")
+        }, content_type="multipart/form-data")
+        self.assertEqual(uploaded.status_code, 303)
+        self.assertEqual(weaver.get(f"/orders/{order_id}/photo").status_code, 200)
+        checks = {key: "yes" for key in ("check_colors", "check_dimensions", "check_personalization", "check_finish")}
+        finished = weaver.post(f"/orders/{order_id}/finish", data={"csrf": maker_token, **checks})
+        self.assertEqual(finished.status_code, 302, finished.get_data(as_text=True))
+        with web.app.app_context():
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "ready_handover")
+        self.assertEqual(weaver.post(f"/orders/{order_id}/handover", data={"csrf": maker_token}).status_code, 302)
+        with web.app.app_context():
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "ready_pickup")
+        self.assertEqual(buyer.post(f"/orders/{order_id}/confirm_pickup", data={"csrf": buyer_token}).status_code, 302)
+        with web.app.app_context():
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "delivered")
+            self.assertEqual(web.db().execute("SELECT COUNT(*) FROM earnings_credit WHERE order_id=?", (order_id,)).fetchone()[0], 1)
+            self.assertEqual(web.db().execute("SELECT COUNT(*) FROM market_photos WHERE order_id=?", (order_id,)).fetchone()[0], 1)
+        self.assertEqual(buyer.get(order_url).status_code, 200)
+        self.assertEqual(buyer.get("/operator").status_code, 403)
+        self.assertEqual(weaver.get("/operator").status_code, 403)
+
+    def test_uae_delivery_lifecycle_and_duplicate_delivery_event(self):
+        buyer = web.app.test_client()
+        weaver = web.app.test_client()
+        with web.app.app_context(), s.write(web.db()):
+            web.db().execute("UPDATE makers SET paused = 1")
+        buyer_token = self.register(buyer)
+        maker_token = self.register(weaver, role="maker")
+        with weaver.session_transaction() as session:
+            maker_id = session["account"]
+        with web.app.app_context(), s.write(web.db()):
+            web.db().execute("UPDATE makers SET paused = 1")
+            web.db().execute("UPDATE makers SET paused = 0 WHERE id=?", (maker_id,))
+        submitted = buyer.post("/api/quote-requests", json={
+            "recipe": starter(self.rules(), "scarf"), "route": "uae",
+        }, headers={"X-CSRF-Token": buyer_token})
+        self.assertEqual(submitted.status_code, 200, submitted.get_data(as_text=True))
+        order_id = submitted.json["url"].rsplit("/", 1)[-1]
+        with web.app.app_context():
+            offer = s.live_offer(web.db(), order_id)
+        self.assertEqual(weaver.post(f"/orders/{order_id}/accept", data={
+            "csrf": maker_token, "offer": offer["id"],
+        }).status_code, 302)
+        approval = buyer.post(f"/orders/{order_id}/checkout", json={
+            "route": "uae", "address": "Al Dhafra, Abu Dhabi", "payment_result": "success",
+        }, headers={"X-CSRF-Token": buyer_token})
+        self.assertEqual(approval.json["state"], "approval_required")
+        purchase = buyer.post(f"/orders/{order_id}/checkout", json={
+            "route": "uae", "address": "Al Dhafra, Abu Dhabi", "payment_result": "success",
+            "quote": approval.json["quote"], "approved_total": approval.json["total"],
+        }, headers={"X-CSRF-Token": buyer_token})
+        self.assertEqual(purchase.json["state"], "paid")
+        self.assertEqual(weaver.post(f"/orders/{order_id}/start", data={"csrf": maker_token}).status_code, 302)
+        from io import BytesIO
+        from PIL import Image
+        image = BytesIO()
+        Image.new("RGB", (24, 24), "#8a4d32").save(image, "PNG")
+        image.seek(0)
+        self.assertEqual(weaver.post(f"/orders/{order_id}/photo", data={
+            "csrf": maker_token, "photo": (image, "finished.png")
+        }, content_type="multipart/form-data").status_code, 303)
+        checks = {key: "yes" for key in ("check_colors", "check_dimensions", "check_personalization", "check_finish")}
+        self.assertEqual(weaver.post(f"/orders/{order_id}/finish", data={
+            "csrf": maker_token, **checks,
+        }).status_code, 302)
+        self.assertEqual(weaver.post(f"/orders/{order_id}/handover", data={"csrf": maker_token}).status_code, 302)
+        with web.app.app_context():
+            row = s.order_row(web.db(), order_id)
+            self.assertEqual(row["state"], "dispatched")
+            self.assertTrue(row["shipment_reference"].startswith("DEMO-"))
+        delivered = buyer.post(f"/orders/{order_id}/confirm_delivery", data={"csrf": buyer_token})
+        self.assertEqual(delivered.status_code, 302)
+        self.assertEqual(buyer.post(f"/orders/{order_id}/confirm_delivery", data={"csrf": buyer_token}).status_code, 409)
+        with web.app.app_context():
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "delivered")
+            self.assertEqual(web.db().execute("SELECT COUNT(*) FROM earnings_credit WHERE order_id=?", (order_id,)).fetchone()[0], 1)
+        self.assertEqual(buyer.get("/operator").status_code, 403)
 
 
 if __name__ == "__main__":
