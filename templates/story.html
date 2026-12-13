@@ -5,14 +5,22 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}">
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 {% endblock %}
+{% block opening %}
+<div class="loom-opening" aria-hidden="true">
+  <div>{{ icon('logo',46) }}{{ tr('Sadu Studio','استوديو السدو') }}</div>
+</div>
+<script src="{{ url_for('static',filename='opening.js') }}"></script>
+{% endblock %}
 {% block content %}
 <section class="market-hero" aria-labelledby="shop-hero-title">
-  <script type="application/json" id="shop-hero-design">{{ {'recipe': samples.scarf, 'colors': colors}|tojson }}</script>
-  <div class="market-hero-cloth" aria-hidden="true" data-weave="shop-hero-design" data-weave-fit data-weave-detail></div>
   <div class="market-hero-copy">
-    <h1 id="shop-hero-title">{{ tr('Woven with intention.', 'سدو على ذوقك.') }}</h1>
-    <p>{{ tr('Customize textiles inspired by Al Sadu in Al Dhafra.', 'صمّم منسوجات مستوحاة من سدو الظفرة.') }}</p>
-    <a class="button market-cta" href="#shop">{{ tr('Explore the collection','تصفّح المجموعة') }}{{ icon('arrow-down',19) }}</a>
+    <div class="place-name">{{ tr('Liwa · Al Dhafra','ليوا · الظفرة') }}</div>
+    <h1 id="shop-hero-title">{{ tr('The art of Al Sadu','فن السدو') }}</h1>
+    <p>{{ tr('Meet a weaving tradition passed down by the women of Liwa. Make it your own, thread by thread.', 'تعرّف على حرفة توارثتها نساء ليوا وصمّم قطعتك خيطاً بخيط.') }}</p>
+    <div class="hero-paths">
+      <a class="button market-cta" href="#shop">{{ tr('Design your piece','صمّم قطعتك') }}{{ icon('arrow',19) }}</a>
+      <a href="#heritage">{{ tr('Discover the craft','اكتشف الحرفة') }}{{ icon('arrow-down',17) }}</a>
+    </div>
   </div>
 </section>
 <nav class="market-category-nav" aria-label="{{ tr('Shop by textile','تسوّق حسب القطعة') }}">
@@ -21,7 +29,7 @@
   {% endfor %}
 </nav>
 
-<section class="heritage-intro" aria-labelledby="heritage-title">
+<section id="heritage" class="heritage-intro" aria-labelledby="heritage-title">
   <div class="heritage-image"><img src="{{ url_for('static', filename='sadu-loom.webp') }}" alt="{{ tr('A ground loom and woven threads','نول أرضي وخيوط منسوجة') }}" loading="lazy"></div>
   <div class="heritage-copy">
     <p class="heritage-kicker">{{ tr('THE ART OF AL SADU','فن السدو') }}</p>

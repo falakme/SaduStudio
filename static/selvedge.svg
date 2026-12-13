@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96">
+  <defs>
+    <pattern id="thread" width="3" height="4" patternUnits="userSpaceOnUse">
+      <path stroke="#120909" opacity=".25" d="M0 0h3M1 0v4"/>
+      <path stroke="#fff6d7" opacity=".18" d="M2 1v2"/>
+    </pattern>
+    <pattern id="teeth" width="20" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#f2ce94" d="M0 0h20L10 10Z"/>
+      <path fill="#211b1d" d="M5 0h10l-5 5Z"/>
+    </pattern>
+    <g id="edge">
+      <path fill="#d69b59" d="M0 2h160v2H0zM0 21h160v2H0z"/>
+      <path fill="url(#teeth)" d="M0 12h160v10H0z"/>
+      <path stroke="#ffebc3" stroke-width="2" d="M0 9h160M0 27h160"/>
+    </g>
+    <g id="eye">
+      <path fill="#f8e2b9" d="M-28 0l28-19L28 0 0 19Z"/>
+      <path fill="#8e252f" d="M-19 0 0-14 19 0 0 14Z"/>
+      <path fill="#e6ad69" d="M-12 0 0-9 12 0 0 9Z"/>
+      <path fill="#25191c" d="M-6 0 0-5 6 0 0 5Z"/>
+    </g>
+  </defs>
+  <path fill="#912530" d="M0 0h160v96H0z"/>
+  <path fill="#241b1c" d="M0 30h160v36H0z"/>
+  <use href="#edge"/><use href="#edge" transform="translate(0 96) scale(1 -1)"/>
+  <use href="#eye" x="40" y="48"/><use href="#eye" x="120" y="48"/>
+  <path fill="none" stroke="#d99955" stroke-width="4" d="M-12 33 7 48-12 63M12 33-7 48l19 15M68 33l19 15-19 15M92 33 73 48l19 15M148 33l19 15-19 15M172 33l-19 15 19 15"/>
+  <path fill="url(#thread)" d="M0 0h160v96H0z"/>
+</svg>

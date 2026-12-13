@@ -30,13 +30,15 @@
     <div class="panel-head">
       <div><h2 id="preview-title"><span id="product-name">{{ tr(product.name, product.ar) }}</span></h2><p> <bdi id="product-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></p><p id="preview-state" class="preview-state" aria-live="polite">{{ tr('Your current design','تصميمك الحالي') }}</p></div>
       <div class="segmented" role="group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
-        <button id="flat-mode" aria-pressed="true">{{ icon('image', 15) }}<span>{{ tr('Product view','عرض القطعة') }}</span></button>
-        <button id="mock-mode" aria-pressed="false">{{ icon('grid', 15) }}<span>{{ tr('Fabric detail','تفاصيل النسيج') }}</span></button>
+        <button id="model-mode" aria-pressed="false" hidden>{{ tr('On model','على العارضة') }}</button>
+        <button id="flat-mode" aria-pressed="true">{{ icon('image', 15) }}<span>{{ tr('Product','القطعة') }}</span></button>
+        <button id="mock-mode" aria-pressed="false">{{ icon('grid', 15) }}<span>{{ tr('Detail','التفاصيل') }}</span></button>
         <button id="compare-mode" aria-pressed="false" aria-label="{{ tr('Compare with starter','قارن بالتصميم الأولي') }}">{{ tr('Compare','قارن') }}</button>
       </div>
     </div>
     <div class="preview-surface">
       <div id="weave" class="weave"></div>
+      <button type="button" id="inspect-text" hidden>{{ icon('zoom-in', 16) }}{{ tr('See lettering','تكبير الكتابة') }}</button>
       <div class="preview-zoom" role="group" aria-label="{{ tr('Zoom preview','تكبير المعاينة') }}">
         <button type="button" id="zoom-out" class="zoom-control" aria-label="{{ tr('Zoom out','تصغير') }}" title="{{ tr('Zoom out','تصغير') }}">{{ icon('zoom-out', 16) }}</button>
         <button type="button" id="zoom-reset" class="zoom-control zoom-readout" aria-label="{{ tr('Fit product to view','ملاءمة القطعة للعرض') }}" title="{{ tr('Fit to view','ملاءمة للعرض') }}">{{ icon('focus', 16) }}<span id="zoom-level">100%</span></button>

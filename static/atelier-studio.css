@@ -39,7 +39,7 @@ body.page-studio {
 .page-studio .segmented button[aria-pressed=true]{background:#f4efe6;color:#211f1c;box-shadow:none}
 .page-studio .preview-surface{position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;overflow:hidden;min-height:clamp(390px,47vw,620px);height:clamp(390px,47vw,620px);margin:0;border:1px solid #d8ccbb;border-radius:3px;background:#f4efe6;background-image:radial-gradient(ellipse at center,#fffdf8 0,#f4efe6 74%);direction:ltr}
 .page-studio .preview-surface>.weave{position:absolute;inset:0;display:block;box-sizing:border-box;width:auto;height:auto;max-width:none;padding:20px;line-height:0;transform:none}
-.page-studio .preview-surface>.weave>canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;transform:scale(var(--weave-zoom,1));transform-origin:center;transition:transform .16s ease}
+.page-studio .preview-surface>.weave>canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;transform:none}
 .page-studio .preview-zoom{position:absolute;inset-inline-end:12px;top:12px;z-index:1;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid #d7cec1;border-radius:4px;background:#fbf8f2eF;box-shadow:0 2px 8px #211f1c14}
 .page-studio .zoom-control{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:30px;min-height:30px;padding:3px 5px;border-radius:2px;color:#4d453d}
 .page-studio .zoom-control:hover:not(:disabled){background:#e9e2d8;color:#211f1c}

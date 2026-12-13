@@ -5,6 +5,7 @@
 {% block content %}
 <div class="account-page messages-page">
   <header class="settings-heading"><h1>{{ tr('Messages','الرسائل') }}</h1><p>{{ tr('Conversations about your orders.','محادثات حول طلباتك.') }}</p></header>
+  {% if page == 'thread' %}<a class="chat-back" href="{{ url_for('market.inbox') }}">{{ icon('arrow',16) }} {{ tr('All conversations','كل المحادثات') }}</a>{% endif %}
   <div class="settings-layout messages-layout">
     <nav class="settings-nav message-nav" aria-label="{{ tr('Conversations','المحادثات') }}">
       <h2>{{ tr('Conversations','المحادثات') }}</h2>

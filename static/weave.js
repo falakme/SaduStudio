@@ -25,6 +25,7 @@
   let weaveTile;
   const maps = new Map();
   const renders = new WeakMap();
+  const zoomTextures = new WeakMap();
 
   function canvas(width, height) {
     const result = document.createElement("canvas");
@@ -54,6 +55,110 @@
       v[pixel] = Math.max(0, Math.min(2047, data[pixel * 4 + 1] * 8 + blue - id));
     }
     return {width, height, data, surface, v};
+  }
+
+  // Coordinates in the two 1122 × 1402 studio portraits. The turquoise
+  // yarn isolates just the textile, including shadows and uneven selvages.
+  function modelMap(photo, product) {
+    const {width, height} = photo;
+    const ctx = canvas(width, height).getContext("2d");
+    ctx.drawImage(photo, 0, 0);
+    const image = ctx.getImageData(0, 0, width, height).data;
+    const data = new Uint8ClampedArray(image.length);
+    const surface = new Uint8Array(width * height);
+    const v = new Uint16Array(width * height);
+    const dress = product === "dress";
+    const clamp = x => Math.max(0, Math.min(1, x));
+    // The two arcs trace the visible creases of the scarf loop. Each fold
+    // gets its own weave direction, distinct from the vertical ends below.
+    const folds = [
+      [325,340,396],[360,340,442],[388,366,465],[420,399,481],
+      [465,426,495],[510,442,503],[560,454,505],[600,458,502],
+      [640,451,498],[680,410,491],[710,365,483],[750,355,460],[791,360,422]
+    ];
+    for (let x = dress ? 318 : 283; x < (dress ? 781 : 810); x++) {
+      let i = 1;
+      while (i < folds.length - 1 && x > folds[i][0]) i++;
+      const a = folds[i-1], b = folds[i];
+      const t = clamp((x - a[0]) / (b[0] - a[0]));
+      const inner = a[1] + t * (b[1] - a[1]);
+      const outer = a[2] + t * (b[2] - a[2]);
+      for (let y = 258; y < (dress ? 1360 : 1250); y++) {
+        const pixel = y * width + x;
+        const p = pixel * 4;
+        const teal = Math.min(image[p+1], image[p+2]) - image[p];
+        if (teal <= 6) continue;
+        let across, down, section;
+        if (dress) {
+          if (x < 460 || x > 650) {
+            // Wrap the braid horizontally around the curved cuffs.
+            const wrist = x < 460 ? x - 348 : 750 - x;
+            across = (y - 664 - .0019 * wrist * wrist) / 48;
+            down = .12 + (wrist + 35) / 2165;
+            section = 60;
+          } else {
+            const left = x < 555;
+            const edge = left ? 513 + 5 * clamp((y-260)/420) : 564 + 2 * clamp((y-470)/480);
+            across = (x - edge) / 33;
+            if (left) across = 1 - across;
+            down = (y-264)/1090;
+            section = 100;
+          }
+        } else if (y <= outer) {
+          const fold = y > inner;
+          const depth = fold ? (y - inner) / (outer - inner) : 1 - (inner-y)/87;
+          across = (fold ? .39 : .02) + depth * .42;
+          down = .1 + (x-325) / 708;
+          section = fold ? 60 : 80;
+        } else {
+          const left = x < 542;
+          const drop = clamp((y-450) / (left ? 589 : 793));
+          const edge = left ? 289 + 70 * (1-drop)**1.56 : 573 + 18 * (1-drop)**4;
+          const end = left ? 510 + 5 * Math.sin(Math.PI*drop) : 804 - 58 * (1-drop)**2;
+          across = (x - edge) / (end - edge);
+          across += .014 * Math.sin(10*across + 2*drop) * Math.sin(Math.PI*across);
+          down = left ? .20 + .8*drop : drop;
+          section = left ? 80 : 100;
+        }
+        data[p] = 255 * clamp(across);
+        data[p+3] = 255 * clamp((teal - 6)/23);
+        surface[pixel] = section;
+        v[pixel] = Math.round(2047 * clamp(down));
+      }
+    }
+    return {width, height, data, surface, v, model:true};
+  }
+
+  // Fit wide screens without cropping the head or hem. Continue just the
+  // soft light from the studio wall into the margins, at low resolution.
+  function framePortrait(display, portrait, viewport) {
+    const {width, height} = portrait;
+    const aspect = Math.max(width / height, viewport.width / viewport.height);
+    display.height = Math.min(height, Math.floor(Math.sqrt(maxPreviewPixels / aspect)));
+    display.width = Math.round(display.height * aspect);
+    const ctx = display.getContext("2d");
+    const w = Math.round(width * display.height / height);
+    const x = Math.round((display.width - w) / 2);
+    if (x > 0) {
+      const wall = canvas(6, 12);
+      const light = wall.getContext("2d");
+      light.imageSmoothingQuality = "high";
+      const margin = x + Math.ceil(.12*w);
+      for (const left of [true,false]) {
+        light.drawImage(portrait, left ? 0 : width-125, 0, 125, height, 0, 0, wall.width, wall.height);
+        ctx.drawImage(wall, left ? 0 : display.width-margin, 0, margin, display.height);
+      }
+      const layer = portrait.getContext("2d");
+      const fade = layer.createLinearGradient(0,0,width,0);
+      fade.addColorStop(0,"transparent");
+      fade.addColorStop(.115,"black");
+      fade.addColorStop(.885,"black");
+      fade.addColorStop(1,"transparent");
+      layer.globalCompositeOperation = "destination-in";
+      layer.fillStyle = fade;
+      layer.fillRect(0,0,width,height);
+    }
+    ctx.drawImage(portrait, x, 0, w, display.height);
   }
 
   function motifPainter(ctx, yarn, scale) {
@@ -118,17 +223,18 @@
     if (leftTrim) ctx.scale(-1, 1);
   }
 
-  function drawBandText(ctx, text, {x, y, length, depth, ink, vertical = false, leftTrim = false}) {
+  function drawBandText(ctx, text, {x, y, length, depth, ink, vertical = false, leftTrim = false, aspect = 1}) {
     ctx.save();
     ctx.translate(x, y);
     if (vertical) orientVerticalText(ctx, leftTrim);
+    ctx.scale(aspect, 1);
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.direction = /[؀-ۿ]/.test(text) ? "rtl" : "ltr";
     const initialSize = depth * .92;
     ctx.font = `600 ${initialSize}px sans-serif`;
     const metrics = ctx.measureText(text);
-    const fit = Math.min(1, length / Math.max(1, metrics.width),
+    const fit = Math.min(1, length / Math.max(1, metrics.width * aspect),
       depth / Math.max(1, metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent));
     const size = initialSize * fit;
     ctx.font = `600 ${size}px sans-serif`;
@@ -174,8 +280,11 @@
     return sample;
   }
 
-  function artwork(product, recipe, colors, text, scale, leftTrim = false) {
+  function artwork(product, recipe, colors, text, scale, leftTrim = false, model = false) {
     const [width,height] = products[product].size;
+    // Undo the difference between the flat artwork's aspect ratio and the
+    // 33 × 1090 px trim in the portrait before projecting the letters.
+    const aspect = model && product === "dress" ? (height / width) * (33 / 1090) : 1;
     const piece = canvas(width * scale, height * scale);
     const ctx = piece.getContext("2d");
     ctx.scale(scale, scale);
@@ -215,9 +324,9 @@
         const start = position.start * height;
         const length = position.length * height;
         const ink = yarn[bands[letteringBand].color];
-        fill(width * .17, start, width * .53, length, letteringGround(yarn, ink));
-        drawBandText(ctx, text, {x: width * .435, y: start + length / 2, length: length * .94,
-          depth: width * .47, ink, vertical: true, leftTrim});
+        fill(width * .115, start, width * .765, length, letteringGround(yarn, ink));
+        drawBandText(ctx, text, {x: width * .50, y: start + length / 2, length: length * .94,
+          depth: width * .68, ink, vertical: true, leftTrim, aspect});
       }
     } else if (product==="pillow") {
       // Horizontal registers span the square, with broad plain-weave intervals.
@@ -263,21 +372,31 @@
       // Keep short names legible on narrow pieces instead of relying on
       // CanvasRenderingContext2D.fillText(maxWidth), which can silently
       // squeeze long text into an unreadable strip.
-      const size=product==="dress"?5:product==="pillow"?11:product==="bookmark"?5.6:8;
+      const size=product==="dress"?6:product==="pillow"?11:product==="bookmark"?5.6:8;
       const limit=product==="dress"?48:width*.81;
       ctx.font="600 "+size+"px sans-serif";
-      const measured=ctx.measureText(text).width;
+      const measured=ctx.measureText(text).width * aspect;
       const fit=Math.min(1,limit/measured);
       const span=Math.min(measured*fit,limit);
       // Leave a short field of the base yarn between motif picks for the lettering.
       fill(-span/2-2,-size*.62,span+4,size*1.24,base);
       ctx.fillStyle = contrastingYarn(yarn, base);
-      ctx.scale(fit,1);
+      ctx.scale(fit * aspect,fit);
       ctx.fillText(text,0,0);
       ctx.restore();
     }
     drawWeave(ctx, 0, 0, width, height, yarnPitch[product]);
-    return ctx.getImageData(0,0,piece.width,piece.height);
+    return piece;
+  }
+
+  function texture(recipe, colors, leftTrim = false) {
+    const scale = recipe.product === "dress" ? 8 : 5;
+    return artwork(recipe.product, recipe, colors, (recipe.inscription || "").trim(), scale, leftTrim);
+  }
+
+  function pixels(...args) {
+    const piece = artwork(...args);
+    return piece.getContext("2d").getImageData(0,0,piece.width,piece.height);
   }
 
   function noise(seed) {
@@ -448,11 +567,11 @@
     ctx.restore();
   }
 
-  function previewScale({width, height}, viewport, zoom) {
+  function previewScale({width, height}, viewport) {
     if (!viewport) return 1;
     const fit = Math.min(viewport.width / width, viewport.height / height);
     const deviceScale = window.devicePixelRatio || 1;
-    return Math.min(Math.max(1, fit * zoom * deviceScale), Math.sqrt(maxPreviewPixels / (width * height)));
+    return Math.min(Math.max(1, fit * deviceScale), Math.sqrt(maxPreviewPixels / (width * height)));
   }
 
   function sampleAxis(start, span, count, sourceSize) {
@@ -481,12 +600,16 @@
     const corners = new Uint32Array(4);
     const weights = new Float32Array(4);
     const white = product === "pillow" ? 209 : 199;
+    const modelWhite = product === "dress" ? 141 : 129;
 
     for (let row = 0; row < height; row++) {
       const top = y.base[row] * map.width;
       const bottom = y.next[row] * map.width;
       const fy = y.fraction[row];
       for (let col = 0; col < width; col++) {
+        // Skip portrait pixels outside the textile before interpolation.
+        if (map.model && !map.surface[top + x.base[col]] && !map.surface[top + x.next[col]]
+            && !map.surface[bottom + x.base[col]] && !map.surface[bottom + x.next[col]]) continue;
         const fx = x.fraction[col];
         corners[0] = top + x.base[col];
         corners[1] = top + x.next[col];
@@ -531,7 +654,8 @@
         const below = topRow < texture.height - 1 ? texture.width * 4 : 0;
         const index = (row * width + col) * 4;
         const lum = output[index] * .299 + output[index + 1] * .587 + output[index + 2] * .114;
-        const shade = product === "dress" ? .64 + lum / 110 : Math.pow(lum / white, 1.37);
+        const shade = map.model ? Math.pow(output[index + 1] / modelWhite, .88)
+          : product === "dress" ? .64 + lum / 110 : Math.pow(lum / white, 1.37);
         const alpha = coverage / 255;
         for (let channel = 0; channel < 3; channel++) {
           const sample = start + channel;
@@ -542,9 +666,9 @@
         }
       }
     }
-    if (fringeRegions[product]) sharpenFringe(output, width, height, crop, fringeRegions[product]);
+    if (!map.model && fringeRegions[product]) sharpenFringe(output, width, height, crop, fringeRegions[product]);
     ctx.putImageData(result, 0, 0);
-    finishTextile(ctx, width, height, crop, product);
+    if (!map.model) finishTextile(ctx, width, height, crop, product);
   }
 
   function detailCrop(product, recipe, text) {
@@ -564,47 +688,98 @@
     return product === "scarf" ? [.34, .31, .58, .56] : [.31, .20, .40, .55];
   }
 
+  // Crop in source pixels, then project the pattern at screen resolution.
+  // The zoomed name stays sharp even when the photo itself is magnified.
+  function previewCrop(bounds, recipe, {viewport, zoom = 1, pan, model}) {
+    if (!viewport || zoom === 1) return bounds;
+    const {width, height} = bounds;
+    const fit = Math.min(viewport.width/width, viewport.height/height) * zoom;
+    const w = Math.min(width, viewport.width/fit);
+    const h = Math.min(height, viewport.height/fit);
+    let cx = width/2, cy = height/2;
+    if (model && recipe.inscription?.trim()) {
+      const index = recipe.inscription_band;
+      const band = recipe.bands[index];
+      if (recipe.product === "dress") {
+        const run = band && dressBandPosition(recipe.bands, index);
+        cx = 557;
+        cy = 264 + 1090 * (run ? run.start + run.length/2 : .30);
+      } else {
+        const u = band ? .09 + .82 * (index + .5) / recipe.bands.length : .5;
+        cx = 574 + 222*u;
+        cy = 450 + 793 * (band ? .5 : .935);
+      }
+    }
+    const clamp = (value, max) => Math.max(0, Math.min(max, value));
+    const x = clamp((pan?.x ?? cx/width) * width - w/2, width-w);
+    const y = clamp((pan?.y ?? cy/height) * height - h/2, height-h);
+    return {x: bounds.x + x, y: bounds.y + y, width:w, height:h};
+  }
+
   async function paint(target, recipe, colors, options = {}) {
     const product = recipe.product || "bookmark";
     const config = products[product];
     const token = {};
     renders.set(target, token);
     target.classList.add("sample-preview");
-    if (!maps.has(product)) {
-      const assets = Promise.all([
-        loadImage(config.photo + ".webp"),
-        loadImage(product + "-warp.png").then(readMap),
-      ]);
-      maps.set(product, assets.catch(error => {
-        maps.delete(product);
+    const key = options.model ? product + "-model" : product;
+    if (!maps.has(key)) {
+      const assets = options.model
+        ? loadImage(key + ".webp").then(photo => [photo, modelMap(photo, product)])
+        : Promise.all([
+            loadImage(config.photo + ".webp"),
+            loadImage(product + "-warp.png").then(readMap),
+          ]);
+      maps.set(key, assets.catch(error => {
+        maps.delete(key);
         throw error;
       }));
     }
-    const [photo, map] = await maps.get(product);
+    const [photo, map] = await maps.get(key);
     if (renders.get(target) !== token) return;
     const text = (recipe.inscription || "").trim();
     const [x, y, w, h] = options.detail ? detailCrop(product, recipe, text) : [0, 0, 1, 1];
-    const crop = {x: x * photo.width, y: y * photo.height, width: w * photo.width, height: h * photo.height};
-    const scale = previewScale(crop, options.viewport, options.zoom || 1);
+    const bounds = {x: x * photo.width, y: y * photo.height, width: w * photo.width, height: h * photo.height};
+    const crop = previewCrop(bounds, recipe, options);
+    const scale = previewScale(crop, options.viewport);
     // Rasterize the yarn pattern densely enough to resolve edges after projection.
-    const textureScale = Math.max(4, Math.min(10, Math.ceil(scale * 2)));
-    const plain = artwork(product, recipe, colors, "", textureScale);
-    const named = text ? artwork(product, recipe, colors, text, textureScale) : plain;
-    const leftTrim = text && product === "dress"
-      ? artwork(product, recipe, colors, text, textureScale, true)
-      : null;
+    const textureScale = map.model && product === "dress" ? 12 : Math.max(4, Math.min(8, Math.ceil(scale * 2)));
+    // During a drag only the crop changes. Reuse the current yarn artwork
+    // without retaining textures for older edits or for the small swatches.
+    const signature = JSON.stringify([key, recipe, textureScale]);
+    let textures = zoomTextures.get(target);
+    if (textures?.signature !== signature || textures.colors !== colors) {
+      const plain = pixels(product, recipe, colors, "", textureScale);
+      const named = text ? pixels(product, recipe, colors, text, textureScale, false, map.model) : plain;
+      const leftTrim = text && product === "dress"
+        ? pixels(product, recipe, colors, text, textureScale, true, map.model)
+        : null;
+      textures = {signature, colors, plain, named, leftTrim};
+    }
+    if (options.zoom > 1) zoomTextures.set(target, textures);
+    else zoomTextures.delete(target);
+    const {plain, named, leftTrim} = textures;
     const width = Math.ceil(crop.width * scale);
     const height = Math.ceil(crop.height * scale);
     const current = target.querySelector(":scope > canvas");
     const display = current || canvas(width, height);
-    if (display.width !== width) display.width = width;
-    if (display.height !== height) display.height = height;
-    project(display, photo, map, crop, product, plain, named, leftTrim);
+    const extend = map.model && crop.width === photo.width && options.viewport.width / options.viewport.height > width / height;
+    const layer = extend ? canvas(width, height) : display;
+    if (layer.width !== width) layer.width = width;
+    if (layer.height !== height) layer.height = height;
+    project(layer, photo, map, crop, product, plain, named, leftTrim);
+    if (extend) framePortrait(display, layer, options.viewport);
+    display.classList.toggle("model-photo", !!map.model);
     display.setAttribute("role", "img");
     display.setAttribute("aria-label", options.label || "Woven " + product);
     if (!current) target.replaceChildren(display);
+    return {
+      x: (crop.x - bounds.x + crop.width/2) / bounds.width,
+      y: (crop.y - bounds.y + crop.height/2) / bounds.height,
+      width: crop.width / bounds.width, height: crop.height / bounds.height
+    };
   }
-  window.SaduWeave={paint, bandSwatch};
+  window.SaduWeave={paint, bandSwatch, texture, cancel: target => renders.delete(target)};
   document.querySelectorAll("[data-weave]").forEach(target => {
     const data = JSON.parse(document.getElementById(target.dataset.weave).textContent);
     const options = {label: target.dataset.label, detail: target.hasAttribute("data-weave-detail")};

@@ -18,7 +18,12 @@
   let back = [];
   let forward = [];
   let detail = false;
+  let modelView = true;
+  const hasModel = () => ["scarf", "dress"].includes(recipe.product);
   let zoom = 1;
+  let pan, lastFrame, lastFocus;
+  const zoomSteps = [1, 1.5, 2, 3, 4, 6, 8, 10, 12];
+  const zoomLimit = () => modelView && hasModel() ? 12 : 4;
   let compareStarter = false;
   let busy = false;
   let fallbackSubmissionKey = null;
@@ -487,7 +492,10 @@
     $("save-status").lastElementChild.textContent = status;
     $("undo").disabled = back.length === 0;
     $("redo").disabled = forward.length === 0;
-    $("flat-mode").setAttribute("aria-pressed", String(!detail));
+    $("model-mode").hidden = !hasModel();
+    const onModel = modelView && hasModel();
+    $("model-mode").setAttribute("aria-pressed", String(onModel));
+    $("flat-mode").setAttribute("aria-pressed", String(!detail && !onModel));
     $("mock-mode").setAttribute("aria-pressed", String(detail));
     $("compare-mode").setAttribute("aria-pressed",String(compareStarter));
     $("compare-mode").textContent = compareStarter ? t("My design","تصميمي") : t("Compare","قارن");
@@ -500,14 +508,21 @@
   let previewViewport;
   let previewRender = 0;
   function paintCurrentPreview() {
-    if (!previewViewport) return;
+    if (!previewViewport?.width || !previewViewport.height) return;
     const target = previewTarget;
     const displayedRecipe = compareStarter ? data.starters[recipe.product] : recipe;
     const product = products[recipe.product];
     const productName = t(product.name, product.ar);
-    const label = compareStarter
+    const model = modelView && hasModel();
+    const personalized = model && !!displayedRecipe.inscription?.trim();
+    $("inspect-text").hidden = !personalized || zoom !== 1;
+    const focus = [productName, model, detail, personalized, displayedRecipe.inscription_band].join("/");
+    if (lastFocus !== focus || zoom === 1) pan = null;
+    lastFocus = focus;
+    const designLabel = compareStarter
       ? t(`Starter ${productName.toLowerCase()} design`,`معاينة التصميم الأولي: ${productName}`)
       : t(`Live ${productName.toLowerCase()} design`,`معاينة تصميم ${productName}`);
+    const label = model ? designLabel + t(" on a model", " على العارضة") : designLabel;
     const ticket = ++previewRender;
     target.setAttribute("aria-busy","true");
     target.setAttribute("aria-label",label);
@@ -519,9 +534,10 @@
     } else {
       target.append(el("span",{class:"preview-message preview-message-overlay",text:t("Updating textile preview…","جارٍ تحديث معاينة النسيج…")}));
     }
-    const options = {detail, label, zoom, viewport: previewViewport};
-    window.SaduWeave.paint(target, displayedRecipe, colors, options).then(() => {
+    const options = {detail, model, label, zoom, pan, viewport: previewViewport};
+    window.SaduWeave.paint(target, displayedRecipe, colors, options).then(frame => {
       if (ticket !== previewRender) return;
+      lastFrame = frame;
       target.querySelector(".preview-message")?.remove();
       target.setAttribute("aria-busy","false");
       target.classList.remove("preview-error");
@@ -541,18 +557,54 @@
   }
 
   function updateZoom() {
-    $("weave").style.setProperty("--weave-zoom",zoom);
+    zoom = Math.min(zoom, zoomLimit());
+    previewTarget.classList.toggle("zoomed", zoom > 1);
     $("zoom-level").textContent = `${Math.round(zoom*100)}%`;
     $("zoom-out").disabled = zoom <= 1;
-    $("zoom-in").disabled = zoom >= 1.6;
+    $("zoom-in").disabled = zoom >= zoomLimit();
   }
 
   function setZoom(level) {
+    level = Math.max(1, Math.min(zoomLimit(), level));
     if (level === zoom) return;
     zoom = level;
     updateZoom();
     paintCurrentPreview();
   }
+
+  // Keep the center in image coordinates when dragging a magnified preview.
+  const pointers = new Map();
+  let pendingFrame;
+  previewTarget.onpointerdown = event => {
+    if (event.target.tagName !== "CANVAS" || event.button !== 0) return;
+    if (zoom === 1 && event.pointerType !== "touch") return;
+    previewTarget.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, event);
+  };
+  previewTarget.onlostpointercapture = event => pointers.delete(event.pointerId);
+  previewTarget.onpointermove = event => {
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    pointers.set(event.pointerId, event);
+    const other = [...pointers.values()].find(point => point.pointerId !== event.pointerId);
+    if (other) {
+      const distance = point => Math.hypot(point.clientX-other.clientX, point.clientY-other.clientY);
+      if (distance(previous) > 0) setZoom(zoom * distance(event) / distance(previous));
+      return;
+    }
+    if (zoom === 1) return;
+    const dx = event.clientX - previous.clientX, dy = event.clientY - previous.clientY;
+    const {width, height} = previewViewport;
+    if (lastFrame) {
+      const move = (value, delta, span) => Math.max(span/2, Math.min(1-span/2, value - delta*span));
+      const start = pan || lastFrame;
+      pan = {x: move(start.x, dx/width, lastFrame.width), y: move(start.y, dy/height, lastFrame.height)};
+      if (!pendingFrame) pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = null;
+        paintCurrentPreview();
+      });
+    }
+  };
 
   function draw() {
     const focus = document.activeElement?.id;
@@ -669,12 +721,19 @@
 
   $("undo").onclick = () => swapHistory(back,forward);
   $("redo").onclick = () => swapHistory(forward,back);
-  $("flat-mode").onclick = () => { detail = false; updatePreview(); };
-  $("mock-mode").onclick = () => { detail = true; updatePreview(); };
+  for (const mode of ["model","flat","mock"]) {
+    $(mode+"-mode").onclick = () => {
+      modelView = mode === "model";
+      detail = mode === "mock";
+      zoom = 1;
+      updatePreview();
+    };
+  }
   $("compare-mode").onclick = () => { compareStarter = !compareStarter; updatePreview(); };
-  $("zoom-in").onclick = () => setZoom(Math.min(1.6, +(zoom + .2).toFixed(1)));
-  $("zoom-out").onclick = () => setZoom(Math.max(1, +(zoom - .2).toFixed(1)));
+  $("zoom-in").onclick = () => setZoom(zoomSteps.find(step => step > zoom) ?? zoomLimit());
+  $("zoom-out").onclick = () => setZoom(zoomSteps.findLast(step => step < zoom) ?? 1);
   $("zoom-reset").onclick = () => setZoom(1);
+  $("inspect-text").onclick = () => setZoom(recipe.product === "dress" ? 6 : 4);
   const editorTabs = [...$("editor-steps").querySelectorAll('[role="tab"]')];
   const editorPanels = editorTabs.map(tab => $(tab.getAttribute("aria-controls")));
   const nextSteps = [
@@ -711,6 +770,16 @@
 
   const mobileEditorLayout = matchMedia("(max-width: 600px)");
   const isMobileEditorOpen = () => document.body.classList.contains("mobile-editor-open");
+  function sizeEditor() {
+    if (!isMobileEditorOpen() || !window.visualViewport) return;
+    const {height,offsetTop} = window.visualViewport;
+    const style = document.body.style;
+    style.setProperty("--visible-height", height+"px");
+    style.setProperty("--visible-top", offsetTop+"px");
+    style.setProperty("--stage-height", Math.max(0,Math.min(height*.38,height-330))+"px");
+  }
+  window.visualViewport?.addEventListener("resize",sizeEditor);
+  window.visualViewport?.addEventListener("scroll",sizeEditor);
   function closeMobileEditor() {
     document.body.classList.remove("mobile-editor-open");
     $("mobile-editor-backdrop").hidden = true;
@@ -722,6 +791,7 @@
   }
   $("mobile-editor-open").onclick = () => {
     document.body.classList.add("mobile-editor-open");
+    sizeEditor();
     $("mobile-editor-backdrop").hidden = false;
     $("mobile-editor-open").setAttribute("aria-expanded","true");
     $("atelier-editor").setAttribute("role","dialog");
@@ -760,6 +830,7 @@
     const button = event.target.closest("[data-product]");
     if (!button) return;
     detail = false;
+    modelView = true;
     zoom = 1;
     const product = button.dataset.product;
     if (product === recipe.product) {

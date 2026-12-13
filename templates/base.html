@@ -19,8 +19,10 @@
   {% if account and not public and ((role != 'operator' and account_role != 'operator') or (role == 'operator' and account_role == 'operator')) %}<script src="{{ url_for('static', filename='nav-unread.js') }}" defer></script>{% endif %}
   {% block head %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='loom.css') }}">
 </head>
 <body class="page-{{ page|default('public') }} role-{{ role|default('public') }}">
+  {% block opening %}{% endblock %}
   <a class="skip" href="#main">{{ tr('Skip to content','تخطّ إلى المحتوى') }}</a>
   <header class="top">
     <div class="top-inner">
@@ -40,14 +42,15 @@
           <a class="nav-link" href="{{ url_for('orders') }}">{{ tr('My orders','طلباتي') }}</a>
           {% endif %}
         {% elif role == 'maker' %}
-          <a class="nav-link" href="{{ url_for('seller') }}">{{ tr('My work','أعمالي') }}</a>
+          <a class="nav-link" href="{{ url_for('seller') }}" {% if request.endpoint in ['seller','order','work_order'] %}aria-current="page"{% endif %}>{{ icon('layers') }}{{ tr('My work','أعمالي') }}</a>
+          <a class="nav-link pocket-earnings" href="{{ url_for('maker_earnings') }}" {% if request.endpoint == 'maker_earnings' %}aria-current="page"{% endif %}>{{ icon('wallet') }}{{ tr('Earnings','الأرباح') }}</a>
         {% else %}
           <a class="nav-link" href="{{ url_for('operator') }}">{{ tr('Marketplace management','إدارة السوق') }}</a>
           <a class="nav-link nav-messages" href="{{ url_for('market.support_queue') }}" data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}">{{ tr('Support requests','طلبات الدعم') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread support activity','تحديثات دعم غير مقروءة') }}</span></a>
         {% endif %}
         {% if account and role != 'operator' %}
-          <a class="nav-link nav-messages" href="{{ url_for('market.inbox') }}" data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}">{{ tr('Messages','الرسائل') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread messages','رسائل غير مقروءة') }}</span></a>
-          <a class="nav-link" href="{{ url_for('market.notifications') }}">{{ tr('Updates','التنبيهات') }}</a>
+          <a class="nav-link nav-messages" href="{{ url_for('market.inbox') }}" {% if page in ["messages","thread","support-thread"] %}aria-current="page"{% endif %} data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}"> {% if role == 'maker' %}{{ icon('chat') }}{% endif %}{{ tr('Messages','الرسائل') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread messages','رسائل غير مقروءة') }}</span></a>
+          <a class="nav-link" href="{{ url_for('market.notifications') }}" {% if page == "notifications" %}aria-current="page"{% endif %}> {% if role == 'maker' %}{{ icon('bell') }}{% endif %}{{ tr('Updates','التنبيهات') }}</a>
         {% endif %}
       </nav>
       {% endif %}

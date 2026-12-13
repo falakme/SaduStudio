@@ -84,14 +84,14 @@ def check_fabric_zoom(browser, base_url, evidence):
                             device_scale_factor=2, reduced_motion="reduce")
     page.goto(base_url + "/studio?product=scarf")
     preview = page.locator("#weave")
-    detail = page.get_by_role("button", name="Fabric detail")
+    detail = page.get_by_role("button", name="Detail", exact=True)
     detail.click()
     expect(preview).to_have_attribute("aria-busy", "false")
     original_width = preview.locator("canvas").evaluate("(canvas) => canvas.width")
     zoom_in = page.get_by_role("button", name="Zoom in")
     for _ in range(3):
         zoom_in.click()
-    expect(page.locator("#zoom-level")).to_have_text("160%")
+    expect(page.locator("#zoom-level")).to_have_text("300%")
     expect(preview).to_have_attribute("aria-busy", "false")
     assert preview.locator("canvas").evaluate("""
         (canvas, originalWidth) => {
@@ -100,7 +100,7 @@ def check_fabric_zoom(browser, base_url, evidence):
             return canvas.width > originalWidth && fit * devicePixelRatio <= 1.01;
         }
     """, original_width), "Zoomed fabric should render at the display's pixel density"
-    page.locator(".preview-surface").screenshot(path=evidence / "scarf-detail-160.png")
+    page.locator(".preview-surface").screenshot(path=evidence / "scarf-detail-300.png")
     page.get_by_role("button", name="Fit product to view").click()
     expect(page.locator("#zoom-level")).to_have_text("100%")
     expect(preview).to_have_attribute("aria-busy", "false")
@@ -123,7 +123,7 @@ def check_preview_retry(browser, base_url, evidence):
             route.continue_()
 
     page.route("**/bookmark-sample.webp", load_artwork)
-    page.goto(base_url + "/studio")
+    page.goto(base_url + "/studio?product=bookmark")
     retry = page.get_by_role("button", name="Try preview again")
     expect(retry).to_be_visible()
     page.screenshot(path=evidence / "preview-error-en.png")
@@ -131,6 +131,46 @@ def check_preview_retry(browser, base_url, evidence):
     expect(page.locator("#weave canvas")).to_be_visible()
     expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
     assert requests >= 2 and not failures, failures
+    page.close()
+
+
+def check_model_photos(browser, base_url, evidence):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    page.goto(base_url + "/studio?product=scarf")
+    preview = page.locator("#weave")
+    model = page.locator("#model-mode")
+    for item in ("scarf", "bookmark", "dress", "pillow"):
+        page.locator(f"[data-product='{item}']").click()
+        expect(preview).to_have_attribute("aria-busy", "false")
+        if item in ("bookmark", "pillow"):
+            expect(model).to_be_hidden()
+            expect(preview.locator(".model-photo")).to_have_count(0)
+            continue
+        expect(model).to_have_attribute("aria-pressed", "true")
+        expect(preview.locator(".model-photo")).to_be_visible()
+        page.locator(".preview-surface").screenshot(path=evidence / f"{item}-model.png")
+        page.locator("#flat-mode").click()
+        expect(preview).to_have_attribute("aria-busy", "false")
+        expect(preview.locator(".model-photo")).to_have_count(0)
+        model.click()
+        expect(preview.locator(".model-photo")).to_be_visible()
+        if item == "dress":
+            page.locator("#mobile-editor-open").click()
+            page.locator("#editor-tab-lettering").click()
+            page.locator("#inscription").fill("Amna Al Hasan")
+            page.locator("#lettering-full-band").click()
+            page.locator("#inspect-text").click()
+            expect(page.locator("#zoom-level")).to_have_text("600%")
+            expect(preview).to_have_attribute("aria-busy", "false")
+            page.locator(".preview-surface").screenshot(path=evidence / "dress-lettering.png")
+            for _ in range(3):
+                page.locator("#zoom-in").click()
+            expect(page.locator("#zoom-level")).to_have_text("1200%")
+            expect(page.locator("#zoom-in")).to_be_disabled()
+            page.locator("#zoom-reset").click()
+            expect(page.locator("#zoom-level")).to_have_text("100%")
+            page.locator("#mobile-editor-close").click()
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r => r.name.endsWith('.mesh'))")
     page.close()
 
 
@@ -144,8 +184,8 @@ def run(base_url, evidence):
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         page.goto(base_url, wait_until="networkidle")
-        expect(page.get_by_role("heading", name="Woven with intention.")).to_be_visible()
-        make = page.get_by_role("link", name="Explore the collection")
+        expect(page.get_by_role("heading", name="The art of Al Sadu")).to_be_visible()
+        make = page.get_by_role("link", name="Design your piece")
         expect(make).to_be_visible()
         page.screenshot(path=evidence / "home-en.png", full_page=True, animations="disabled")
         make.click()
@@ -223,6 +263,7 @@ def run(base_url, evidence):
         check_workbench(page, evidence, "maker-ar")
         assert not errors, errors
         check_editor_flow(browser, base_url, evidence)
+        check_model_photos(browser, base_url, evidence)
         check_preview_retry(browser, base_url, evidence)
         check_fabric_zoom(browser, base_url, evidence)
 
