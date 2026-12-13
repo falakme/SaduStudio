@@ -1,5 +1,8 @@
 *
 !requirements.txt
+!vendor/
+!vendor/wheels/
+!vendor/wheels/**
 !app.py
 !design.py
 !store.py
