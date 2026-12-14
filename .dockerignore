@@ -8,6 +8,7 @@
 !store.py
 !locales.py
 !marketplace_services.py
+!inspection.py
 !templates/
 !templates/**
 !static/

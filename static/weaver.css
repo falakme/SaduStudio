@@ -217,3 +217,39 @@
 
 .weaver-work-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .finish-photo-error { margin: 8px 0 16px; padding: 12px 14px; border-radius: 8px; background: #f7e5e1; color: #8b2e32; font-size: 14px; line-height: 1.5; }
+
+/* Photo comparison belongs to the weaver, alongside the manual checks. */
+.inspection {
+  margin-block: 24px;
+  padding: clamp(16px, 3vw, 30px);
+  border: 1px solid var(--wv-line);
+  border-radius: 18px;
+  background: var(--wv-white);
+  scroll-margin-top: calc(14px + var(--safe-top, 0px));
+}
+.inspection header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.inspection h2 { margin: 5px 0 0; font: 400 clamp(30px, 4vw, 38px)/1.15 var(--serif); }
+.inspection-result { padding: 7px 13px; border-radius: 20px; font-size: 14px; font-weight: 650; background: #eaf0e9; color: #355b41; }
+.inspection-result.attention { background: #faedd9; color: #794215; }
+.inspection-body { display: grid; grid-template-columns: minmax(130px, 28%) minmax(0, 1fr); gap: 24px; align-items: center; margin-top: 20px; }
+.inspection-photo { display: grid; gap: 8px; justify-items: center; font-size: 14px; color: var(--wv-accent); font-weight: 650; }
+.inspection-photo img { max-width: 100%; max-height: 218px; border-radius: 10px; object-fit: contain; }
+.inspection dl { margin: 0; font-size: 16px; }
+.inspection dl div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 12px; padding-block: 10px; }
+.inspection dl div + div { border-top: 1px solid #eee4d9; }
+.inspection dd { margin: 0; color: var(--wv-muted); font-weight: 650; font-size: 14px; }
+.inspection .finding-consistent { color: #376448; }
+.inspection .finding-review, .inspection .finding-unclear { color: #884916; }
+.inspection-notes { margin-top: 20px; border-radius: 12px; background: #f7f0e7; padding: 16px 18px; }
+.inspection-notes h3 { font-size: 17px; }
+.inspection-notes p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.inspection-notes strong { display: block; color: var(--wv-accent); font-size: 13px; }
+.inspection-advice, .inspection [role=status] { color: var(--wv-muted); line-height: 1.6; font-size: 15px; }
+.inspection-advice { margin: 18px 0 0; }
+.inspection:has([role=status]) .inspection-photo img { max-height: 100px; }
+@media (max-width: 600px) {
+  .inspection-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .inspection-photo { display: flex; gap: 14px; align-items: center; }
+  .inspection-photo img { max-height: 94px; max-width: 45%; }
+  .inspection dl { font-size: 15px; }
+}

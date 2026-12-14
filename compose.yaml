@@ -7,6 +7,7 @@ services:
         SADU_RELEASE: ${SADU_RELEASE:-development}
     environment:
       SADU_PUBLIC_ORIGIN: ${SADU_PUBLIC_ORIGIN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     ports:
       - "${SADU_BIND:-0.0.0.0}:${SADU_PORT:-3000}:3000"
     volumes:

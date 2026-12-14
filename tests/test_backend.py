@@ -11,12 +11,14 @@ _data = tempfile.TemporaryDirectory(prefix="sadu-backend-test-")
 os.environ["SADU_DATA_DIR"] = _data.name
 
 import app as web  # noqa: E402
+import inspection  # noqa: E402
 import store as s  # noqa: E402
 from design import encode, starter  # noqa: E402
 
 
 class BackendTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"OPENAI_API_KEY": ""}))
         web.app.config.update(TESTING=True)
         self.client = web.app.test_client()
 
@@ -622,6 +624,75 @@ class BackendTests(unittest.TestCase):
             self.assertIsNone(web.db().execute('SELECT resolved FROM market_cases WHERE id=?', (number,)).fetchone()[0])
         self.assertTrue(admin.get('/messages/unread').json['unread'])
 
+    def test_weaver_inspection_is_private_advisory_and_tracks_latest_photo(self):
+        from io import BytesIO
+        from PIL import Image
+
+        self.register()
+        weaver = web.app.test_client()
+        token = self.register(weaver, role="maker")
+        other = web.app.test_client()
+        self.register(other, role="maker")
+        with self.client.session_transaction() as session:
+            buyer_id = session["buyer"]
+        with weaver.session_transaction() as session:
+            maker_id = session["account"]
+        with web.app.app_context(), s.write(web.db()):
+            c = web.db()
+            order_id = self.add_eligible_order(c, buyer_id)
+            design = s.order_row(c, order_id)["design"]
+            c.execute("INSERT INTO revisions VALUES (?, 2, ?)", (design, encode(starter(self.rules(), "dress"))))
+            c.execute("UPDATE orders SET state='weaving', marketplace=1 WHERE id=?", (order_id,))
+            c.execute("INSERT INTO offers VALUES (?, ?, ?, 1, 'accepted', ?, ?, 4, 10000)",
+                      (s.uid(), order_id, maker_id, s.now(), s.now() + 3600))
+        url = f"/orders/{order_id}"
+        panel = url + "/inspection"
+
+        def upload(colour):
+            image = BytesIO()
+            Image.new("RGB", (24, 24), colour).save(image, "PNG")
+            image.seek(0)
+            response = weaver.post(url + "/photo", data={"csrf": token, "photo": (image, "piece.png")})
+            self.assertEqual(response.status_code, 303)
+
+        start_job = inspection.start
+
+        def run_job(call, result):
+            with patch("inspection.threading.Thread") as thread, patch("inspection.compare", side_effect=result):
+                start_job(*call.args)
+                thread.call_args.kwargs["target"]()
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}), patch("inspection.start") as launch:
+            upload("green")
+            upload("green")
+            self.assertEqual(launch.call_count, 1)
+            upload("red")
+            old, current = launch.call_args_list
+            self.assertEqual(current.args[4]["product"], "bookmark")
+            run_job(old, TimeoutError())
+            self.assertIn(b'data-poll=', weaver.get(panel).data)
+            run_job(current, TimeoutError())
+            self.assertIn(b'AI comparison is unavailable', weaver.get(panel).data)
+            self.assertEqual(weaver.get(url + "/photo").status_code, 200)
+            upload("red")
+            self.assertEqual(launch.call_count, 3)
+            findings = {key: dict(status="consistent", en="", ar="") for key in inspection.CHECKS}
+            findings["edges"] = dict(status="review", en="Check the lower edge.", ar="تحققي من الحافة.")
+            run_job(launch.call_args, [findings])
+            upload("red")
+            self.assertEqual(launch.call_count, 3)
+        self.assertIn(b"Check the lower edge.", weaver.get(panel).data)
+        self.assertIn(b"Review suggested", weaver.get(url).data)
+        self.assertEqual(self.client.get(panel).status_code, 403)
+        self.assertEqual(other.get(panel).status_code, 404)
+        self.assertNotIn(b"Check the lower edge.", self.client.get(url).data)
+        with web.app.app_context():
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "weaving")
+        checks = {key: "yes" for key in ("check_colors", "check_dimensions", "check_personalization", "check_finish")}
+        weaver.post(url + "/finish", data={"csrf": token, **checks})
+        with web.app.app_context():
+            self.assertEqual(s.order_row(web.db(), order_id)["state"], "ready_handover")
+
     def test_pickup_lifecycle_needs_no_operations_and_is_idempotent(self):
         """Exercise request, maker acceptance, demo purchase, completion and pickup."""
         buyer = web.app.test_client()
@@ -711,6 +782,7 @@ class BackendTests(unittest.TestCase):
         }, content_type="multipart/form-data")
         self.assertEqual(uploaded.status_code, 303)
         self.assertEqual(weaver.get(f"/orders/{order_id}/photo").status_code, 200)
+        self.assertIn(b"AI comparison is unavailable", weaver.get(order_url).data)
         checks = {key: "yes" for key in ("check_colors", "check_dimensions", "check_personalization", "check_finish")}
         finished = weaver.post(f"/orders/{order_id}/finish", data={"csrf": maker_token, **checks})
         self.assertEqual(finished.status_code, 302, finished.get_data(as_text=True))

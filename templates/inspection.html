@@ -1,0 +1,52 @@
+{% from "components.html" import icon %}
+{% set checking = inspection.status == 'pending' %}
+{% set ready = inspection.status == 'ready' %}
+{% set unavailable = tr('The photo is saved. AI comparison is unavailable, so please check the piece by hand.', 'تم حفظ الصورة. المقارنة بالذكاء الاصطناعي غير متاحة، لذا تحقّقي من القطعة يدوياً.') %}
+<section id="textile-inspection" class="inspection" aria-labelledby="inspection-title"
+  {% if checking %}data-poll="{{ url_for('market.inspection_panel', order_id=row.id) }}" data-timeout="{{ unavailable }}"{% endif %}>
+  <header>
+    <div>
+      <p class="weaver-eyebrow">{{ tr('AI ASSISTED · DESIGN', 'بمساعدة الذكاء الاصطناعي · التصميم') }} <bdi>r{{ row.revision }}</bdi></p>
+      <h2 id="inspection-title">{{ tr('Textile inspection', 'فحص القطعة') }}</h2>
+    </div>
+    {% if ready %}
+      <span class="inspection-result{% if inspection.review or inspection.unclear %} attention{% endif %}">
+        {% if inspection.review %}{{ tr('Review suggested', 'يُنصح بالمراجعة') }}
+        {% elif inspection.unclear %}{{ tr('Check by hand', 'تحقّقي يدوياً') }}
+        {% else %}{{ tr('No concerns flagged', 'لم تظهر ملاحظات') }}{% endif %}
+      </span>
+    {% endif %}
+  </header>
+  <div class="inspection-body">
+    <a class="inspection-photo" href="{{ url_for('market.photo', order_id=row.id) }}" target="_blank" rel="noopener">
+      <img src="{{ url_for('market.photo', order_id=row.id) }}" alt="{{ tr('Finished textile', 'صورة القطعة المكتملة') }}">
+      <span>{{ tr('View photo', 'عرض الصورة') }} {{ icon('arrow-up-right',15) }}</span>
+    </a>
+    {% if ready %}
+    <dl>
+      {% for key, label in inspection.labels.items() %}
+        {% set check = inspection.checks[key] %}
+        <div><dt>{{ tr(*label) }}</dt>
+          <dd class="finding-{{ check.status }}">{{ tr(*inspection.states[check.status]) }}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+    {% else %}
+    <p role="status">{{ tr('Comparing your photo with the approved design…', 'جارٍ مقارنة الصورة بالتصميم المعتمد…') if checking else unavailable }}</p>
+    {% endif %}
+  </div>
+  {% if ready %}
+    {% if inspection.review or inspection.unclear %}
+    <div class="inspection-notes">
+      <h3>{{ tr('AI observations', 'ملاحظات الذكاء الاصطناعي') }}</h3>
+      {% for key, label in inspection.labels.items() %}
+        {% set check = inspection.checks[key] %}
+        {% if check.status in ['review','unclear'] %}
+          <p><strong>{{ tr(*label) }}</strong> {{ tr(check.en, check.ar) or tr('Check this in person.', 'تحقّقي من هذه النقطة يدوياً.') }}</p>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    <p class="inspection-advice">{{ tr('A photo can miss details. Check the piece in person and make the final decision. This comparison cannot verify authenticity.', 'قد لا تُظهر الصورة كل التفاصيل. افحصي القطعة بنفسك واتخذي القرار النهائي. لا تثبت هذه المقارنة أصالة القطعة.') }}</p>
+  {% endif %}
+</section>

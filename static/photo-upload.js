@@ -6,6 +6,21 @@
   const preview = document.getElementById('photo-preview');
   const image = document.getElementById('photo-preview-image');
   const button = form.querySelector('button[type=submit]');
+  // Use the same locked product view as the worksheet, without the model.
+  async function renderReference() {
+    const design = document.getElementById('inspection-design');
+    if (!design || !window.SaduWeave) return null;
+    const {recipe, colors} = JSON.parse(design.textContent);
+    const frame = document.createElement('div');
+    await window.SaduWeave.paint(frame, recipe, colors);
+    const canvas = frame.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#fffaf2';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .92));
+  }
+  const reference = renderReference().catch(() => null);
   let objectUrl;
   function showError(message) { error.textContent = message; error.hidden = false; input.setAttribute('aria-invalid', 'true'); }
   input.addEventListener('invalid', event => { event.preventDefault(); showError(form.dataset.empty); });
@@ -26,13 +41,20 @@
     error.hidden = true;
     button.disabled = true;
     try {
-      const response = await fetch(form.action, {method:'POST', body:new FormData(form)});
+      const body = new FormData(form);
+      const design = await Promise.race([reference, new Promise(resolve => setTimeout(resolve, 2000))]);
+      if (design && design.size < 800 * 1024) body.set('design_preview', design, 'design.jpg');
+      const response = await fetch(form.action, {method:'POST', body});
       if (response.ok && response.redirected && new URL(response.url).pathname !== new URL(form.action).pathname) {
-        location.assign(response.url);
+        const destination = new URL(response.url);
+        if (destination.pathname === new URL(form.action).pathname.replace(/\/photo$/, '')) {
+          destination.hash = 'textile-inspection';
+        }
+        location.assign(destination);
         return;
       }
-      const body = new DOMParser().parseFromString(await response.text(), 'text/html');
-      showError(body.querySelector('#photo-error')?.textContent.trim() || form.dataset.failed);
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      showError(page.querySelector('#photo-error')?.textContent.trim() || form.dataset.failed);
     } catch { showError(form.dataset.failed); }
     finally { button.disabled = false; }
   });

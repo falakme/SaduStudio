@@ -16,6 +16,16 @@ On a fresh database, set the password for `admin@falak.me` with `docker compose 
 
 `docker compose down` stops the app and keeps the data. To test with a fresh database while keeping existing data, run `SADU_PORT=3001 docker compose -p sadu-test up -d --wait` after the first build. Stop that project with `docker compose -p sadu-test down`.
 
+## Weaver photo inspection
+
+Set `OPENAI_API_KEY` in the server's runtime environment and restart the app. For Compose, put the variable in the local, ignored `.env` file and run `docker compose up --build -d --wait`. For Coolify, use a runtime secret. Keep the key out of client code and build arguments.
+
+Saving a finished photo automatically requests an English and Arabic comparison from [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) via the OpenAI Responses API. The request uses `store: false` and includes the resized photo, the order's locked design specification (including any personalised text), and a rendered design reference when the browser can generate one. Account and delivery fields are excluded. The upload page explains this before the weaver saves the photo.
+
+Only the assigned weaver sees the report. The latest report is stored with the order in SQLite. Replacing the photo invalidates earlier findings. Suggestions never change the order, certify authenticity or replace the weaver's finishing checks.
+
+Each worker runs up to three comparisons in the background. If the key is missing, the service is busy or the request fails, the photo remains saved and manual checks stay available. A pending check expires on screen after a minute. Saving the photo again while weaving retries an unavailable check.
+
 ## Demo walkthrough
 
 Create a customer account and a weaver account in separate browser profiles. Use the administrator account for support and exception management.

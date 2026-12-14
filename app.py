@@ -18,6 +18,7 @@ from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import inspection
 import store as s
 from design import (COLORS, DEFAULT_PRODUCT, MOTIFS, POLICY, PRODUCTS, ROUTES, SHIPPING_BASE, shipping_fee,
                     DesignError, draft_recipe, encode, product_for, starter, studio_products,
@@ -216,7 +217,7 @@ def session_and_expiry():
 def headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+        "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
         "script-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
     )
     if request.endpoint != "static":
@@ -949,8 +950,10 @@ def order(order_id):
     quote = s.latest_quote(db(), order_id)
     record = db().execute("SELECT * FROM records WHERE order_id = ?", (order_id,)).fetchone()
     if session.get("role") == "maker":
+        report = (inspection.report_for(db(), row)
+                  if g.account_role == "maker" and offer and offer["state"] in ("accepted", "complete") else None)
         return render_template("weaver_order.html", page="commission", row=row, events=events, offer=offer, quote=quote,
-                               record=record, recipe=recipe, product=product, item=product["item"],
+                               record=record, recipe=recipe, product=product, item=product["item"], inspection=report,
                                delivery=s.draft_delivery(row), photo_available=marketplace_services.has_photo(db(), order_id))
     delivery_estimate = shipping_fee(row["route"], item=product["item"], region=row["shipping_region"] or "world")
     return render_template("order.html", page="commission", row=row, events=events, offer=offer, quote=quote,

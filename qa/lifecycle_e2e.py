@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
-from uuid import uuid4
+from auth import register
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
@@ -30,17 +30,6 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 def snap(page, name):
     page.screenshot(path=str(OUT / f"{args.route}-{name}.png"), full_page=True, animations="disabled")
-
-
-def register(page, role):
-    email = f"{role.lower()}-{uuid4().hex[:10]}@example.test"
-    page.goto(f"{BASE}/register?next=%2Faccount")
-    page.locator("#account-email").fill(email)
-    page.locator("#account-password").fill("market-demo-password")
-    page.locator(f'input[name="role"][value="{role}"]').check()
-    page.locator(".auth-form button").click()
-    page.wait_for_load_state("networkidle")
-    return email
 
 
 def click_order_link(page, order_id):
@@ -67,14 +56,17 @@ def main():
         customer.on("pageerror", lambda error: failures.append(str(error)))
         weaver.on("pageerror", lambda error: failures.append(str(error)))
 
-        register(customer, "buyer")
-        register(weaver, "maker")
+        register(customer, BASE, role="Buyer")
+        register(weaver, BASE, role="Weaver")
 
         customer.goto(f"{BASE}/studio?product=bookmark")
         customer.locator("#editor-tab-lettering").click()
         customer.locator("#inscription").fill("Amna")
         customer.locator("#show-request").click()
         expect(customer.locator("#request-dialog")).to_be_visible()
+        customer.locator("#request-route").select_option(args.route, force=True)
+        if args.route == "uae":
+            customer.locator("#request-address").fill("Al Dhafra, Abu Dhabi")
         snap(customer, "request")
         customer.locator("#request-form button[type=submit]").click()
         customer.wait_for_url("**/orders/**")
@@ -88,54 +80,34 @@ def main():
         expect(weaver.locator("h1")).to_have_text("Bookmark")
         snap(weaver, "offer-mobile")
 
+        weaver.get_by_role("button", name="Accept request").click()
+        weaver.wait_for_url(f"**/orders/{order_id}")
         weaver.get_by_role("link", name="Message customer").click()
-        weaver.wait_for_url(f"**/orders/{order_id}/messages")
+        weaver.wait_for_url(f"**/orders/{order_id}/messages*")
         weaver.locator("#message").fill("I can weave this bookmark in the selected colors.")
         weaver.get_by_role("button", name="Send message").click()
-        weaver.wait_for_load_state("networkidle")
+        expect(weaver.locator("#chat-timeline")).to_contain_text("I can weave this bookmark")
         snap(weaver, "message")
 
         customer.goto(f"{BASE}/orders/{order_id}")
         customer.get_by_role("link", name="Message your weaver").click()
-        customer.wait_for_url(f"**/orders/{order_id}/messages")
-        expect(customer.get_by_text("I can weave this bookmark in the selected colors.")).to_be_visible()
+        customer.wait_for_url(f"**/orders/{order_id}/messages*")
+        expect(customer.locator("#chat-timeline").get_by_text("I can weave this bookmark in the selected colors.")).to_be_visible()
         customer.locator("#message").fill("Thank you. Please go ahead.")
         customer.get_by_role("button", name="Send message").click()
-        customer.wait_for_load_state("networkidle")
+        expect(customer.locator("#chat-timeline")).to_contain_text("Please go ahead.")
         snap(customer, "message-reply")
 
-        weaver.goto(f"{BASE}/maker")
-        click_order_link(weaver, order_id)
-        weaver.get_by_role("button", name="Accept request").click()
-        weaver.wait_for_url(f"**/orders/{order_id}")
         customer.goto(f"{BASE}/orders/{order_id}")
         expect(customer.locator(".customer-checkout")).to_be_visible()
         checkout = customer.locator(".customer-checkout")
-        if args.route == "uae":
-            checkout.locator("#checkout-route").select_option("uae")
-            customer.locator("#checkout-address").fill("Al Dhafra, Abu Dhabi")
-        else:
-            checkout.locator("#checkout-route").select_option("pickup")
-        # Exercise the retry path before confirming the successful demo payment.
-        checkout.get_by_role("button", name="Simulate payment failure").click()
-        customer.wait_for_url(f"**/orders/{order_id}")
-        reprice_notice = customer.get_by_text("Your delivery choice changed the total.")
-        if reprice_notice.count():
-            # Selecting a different route issues a fresh quote; make the failed
-            # attempt only after reviewing that newly displayed total.
-            customer.locator(".customer-checkout").get_by_role("button", name="Simulate payment failure").click()
-            customer.wait_for_url(f"**/orders/{order_id}")
-        expect(customer.get_by_text("The last demo payment did not complete.")).to_be_visible()
+        expect(checkout.locator("#checkout-route")).to_have_value(args.route)
+        checkout.locator(".checkout-testing summary").click()
+        checkout.get_by_role("button", name="Simulate a failed payment").click()
+        expect(checkout.locator(".checkout-failed")).to_be_visible()
         snap(customer, "payment-retry")
-        checkout = customer.locator(".customer-checkout")
-        if args.route == "uae":
-            checkout.locator("#checkout-route").select_option("uae")
-            customer.locator("#checkout-address").fill("Al Dhafra, Abu Dhabi")
-        else:
-            checkout.locator("#checkout-route").select_option("pickup")
-        checkout.get_by_role("button", name="Confirm demo purchase").click()
-        customer.wait_for_url(f"**/orders/{order_id}")
-        expect(customer.get_by_text("Purchase confirmed.")).to_be_visible()
+        checkout.get_by_role("button", name="Confirm test payment").click()
+        expect(customer.locator(".payment-confirmation")).to_contain_text("Order confirmed")
         snap(customer, "paid")
 
         weaver.goto(f"{BASE}/maker")
@@ -151,7 +123,8 @@ def main():
         Image.new("RGB", (48, 48), "#a34d36").save(image_path)
         weaver.locator("#photo").set_input_files(str(image_path))
         weaver.get_by_role("button", name="Save photograph").click()
-        weaver.wait_for_url(f"**/orders/{order_id}")
+        weaver.wait_for_url(f"**/orders/{order_id}#textile-inspection")
+        expect(weaver.locator("#textile-inspection")).to_be_visible()
         for name in ("check_dimensions", "check_colors", "check_personalization", "check_finish"):
             weaver.locator(f'input[name="{name}"]').check()
         weaver.get_by_role("button", name="Mark weaving complete").click()
@@ -176,7 +149,7 @@ def main():
         passport.click()
         customer.wait_for_url("**/verify/**")
         expect(customer.locator("h1")).to_be_visible()
-        expect(customer.get_by_text("Valid demo record")).to_be_visible()
+        expect(customer.get_by_text("Valid record")).to_be_visible()
         snap(customer, "passport")
 
         # Switch the customer account to Arabic and verify a real RTL order page.

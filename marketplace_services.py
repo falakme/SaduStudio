@@ -1,12 +1,14 @@
 """Private marketplace conversations, activity, and finished-textile photos."""
 
 from io import BytesIO
+import json
 import time
 
 from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, send_file, session, stream_with_context, url_for
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 
+import inspection
 import store
 
 
@@ -70,7 +72,7 @@ ACTIVITY = {
 
 
 def initialize(connection):
-    connection.executescript(SCHEMA)
+    connection.executescript(SCHEMA + inspection.SCHEMA)
 
 
 def has_photo(connection, order_id):
@@ -324,15 +326,32 @@ def register(app, db, scoped_order):
             return redirect(url_for("market.thread", order_id=order_id, maker=message["maker"]), code=303)
         return redirect(url_for("order", order_id=order_id), code=303)
 
+    def approved_design(row):
+        return json.loads(store.revision(db(), row["design"], row["revision"])["recipe"])
+
+    def photo_page(row, error=None):
+        return render_template("market_activity.html", page="photo", row=row, photo_error=error,
+                               inspection_recipe=approved_design(row) if inspection.enabled() else None,
+                               saved_photo=has_photo(db(), row["id"]))
+
+    @market.get("/orders/<order_id>/inspection")
+    def inspection_panel(order_id):
+        if g.account_role != "maker":
+            abort(403)
+        row, _ = active_participants(order_id)
+        report = inspection.report_for(db(), row)
+        if not report:
+            abort(404)
+        return render_template("inspection.html", row=row, inspection=report)
+
     @market.get("/orders/<order_id>/photo/edit")
     def photo_form(order_id):
         if g.account_role != "maker":
             abort(403)
-        row = scoped_order(order_id)
+        row, _ = active_participants(order_id)
         if row["state"] != "weaving":
             abort(409, "You can add the photograph while weaving.")
-        return render_template("market_activity.html", page="photo", row=row,
-                               saved_photo=has_photo(db(), order_id))
+        return photo_page(row)
 
     @market.route("/orders/<order_id>/photo", methods=["GET", "POST"])
     def photo(order_id):
@@ -340,7 +359,7 @@ def register(app, db, scoped_order):
         if request.method == "POST":
             if g.account_role != "maker":
                 abort(403)
-            row = scoped_order(order_id)
+            row, _ = active_participants(order_id)
             if row["state"] != "weaving":
                 abort(409, "Upload the photograph before marking the textile ready.")
             try:
@@ -349,17 +368,24 @@ def register(app, db, scoped_order):
                 if error.code not in (400, 413):
                     raise
                 from locales import translate_error
-                return render_template("market_activity.html", page="photo", row=row,
-                                       saved_photo=has_photo(connection, order_id),
-                                       photo_error=translate_error(error.description, session.get("locale", "en"), error.code)), error.code
+                return photo_page(row, translate_error(error.description, session.get("locale", "en"), error.code)), error.code
+            reference = None
+            if inspection.enabled() and request.files.get("design_preview"):
+                try:
+                    reference = normalized_photo(request.files["design_preview"])
+                except HTTPException:
+                    pass  # The server's locked specification is sufficient without a rendering.
             with store.write(connection):
-                row = scoped_order(order_id)
+                row, _ = active_participants(order_id)
                 if row["state"] != "weaving":
                     abort(409, "Upload the photograph before marking the textile ready.")
                 connection.execute("""INSERT INTO market_photos VALUES (?, ?, 'image/jpeg', ?)
                     ON CONFLICT(order_id) DO UPDATE SET content=excluded.content, uploaded=excluded.uploaded""",
                     (order_id, contents, store.now()))
-            return redirect(url_for("order", order_id=order_id), code=303)
+                job = inspection.schedule(connection, row, contents)
+            if job:
+                inspection.start(app, db, order_id, job, approved_design(row), contents, reference)
+            return redirect(url_for("order", order_id=order_id, _anchor="textile-inspection"), code=303)
         scoped_order(order_id)
         saved = connection.execute("SELECT content, mime FROM market_photos WHERE order_id=?", (order_id,)).fetchone()
         if not saved:

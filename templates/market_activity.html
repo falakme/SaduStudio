@@ -1,7 +1,15 @@
 {% extends 'base.html' %}
 {% from 'components.html' import icon %}
-{% block title %}{{ tr('Messages','الرسائل') if page != 'notifications' else tr('Notifications','التنبيهات') }} · Sadu Studio{% endblock %}
-{% block head %}{% if page == 'photo' %}<script src="{{ url_for('static', filename='photo-upload.js') }}" defer></script>{% endif %}{% endblock %}
+{% block title %}{% if page == 'photo' %}{{ tr('Photo of the finished piece','صورة القطعة المكتملة') }}{% elif page == 'notifications' %}{{ tr('Notifications','التنبيهات') }}{% else %}{{ tr('Messages','الرسائل') }}{% endif %} · Sadu Studio{% endblock %}
+{% block head %}
+{% if page == 'photo' %}
+  {% if inspection_recipe %}
+    <script id="inspection-design" type="application/json">{{ {'recipe':inspection_recipe,'colors':colors}|tojson }}</script>
+    <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
+  {% endif %}
+  <script src="{{ url_for('static', filename='photo-upload.js') }}" defer></script>
+{% endif %}
+{% endblock %}
 {% block content %}
 <section class="market-reading">
 {% if page == "thread" %}
@@ -46,7 +54,10 @@
 {% elif page == "photo" %}
   <a href="{{ url_for('order', order_id=row.id) }}">{{ tr('Back to your work','العودة إلى العمل') }}</a>
   <h1>{{ tr('Photo of the finished piece','صورة القطعة المكتملة') }}</h1>
-  <p>{{ tr('Show the finished textile in a clear, well-lit photo.','أضيفي صورة واضحة ومضاءة للقطعة المكتملة.') }}</p>
+  <p>{{ tr('Show the whole piece in even light, including the edges and any lettering. Keep faces and private details out of the frame.', 'صوّري القطعة كاملة بإضاءة متساوية تُظهر الحواف وأي كتابة. تجنّبي إظهار الوجوه والبيانات الخاصة.') }}</p>
+  {% if inspection_recipe %}
+  <p class="photo-disclosure">{{ tr('Saving sends the photo and approved design, including any woven text, to OpenAI for a private visual comparison. You decide whether the piece is ready.', 'عند الحفظ تُرسل الصورة والتصميم المعتمد وأي كتابة منسوجة إلى OpenAI للمقارنة البصرية. نتائج المقارنة خاصة بكِ وأنتِ من تقرّرين جاهزية القطعة.') }}</p>
+  {% endif %}
   <form method="post" enctype="multipart/form-data" action="{{ url_for('market.photo',order_id=row.id) }}" class="market-message-form photo-form" id="photo-form" data-empty="{{ tr('Choose a photo before saving.','اختاري صورة قبل الحفظ.') }}" data-failed="{{ tr('Could not save the photo. Please try again.','تعذر حفظ الصورة. حاولي مجدداً.') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="photo-preview" id="photo-preview" {% if not saved_photo %}hidden{% endif %}><img id="photo-preview-image" {% if saved_photo %}src="{{ url_for('market.photo',order_id=row.id) }}"{% endif %} alt="{{ tr('Selected photo of the finished textile','الصورة المختارة للقطعة المكتملة') }}"></div>
