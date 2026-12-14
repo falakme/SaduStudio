@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components.html" import icon %}
+{% from "components.html" import icon, reference_images %}
 {% block title %}{{ tr('Design a textile · Sadu Studio','صمّم قطعة منسوجة · استوديو السدو') }}{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-studio.css') }}">
@@ -37,6 +37,10 @@
     </div>
     <div class="preview-surface">
       <div id="weave" class="weave"></div>
+      <div class="preview-reference">
+        <img src="{{ url_for('static',filename=reference_images[boot.recipe.product]) }}" alt="{{ tr(product.name,product.ar) }}" loading="lazy">
+        <a href="{{ request.full_path.rstrip('?') }}">{{ tr('Reference photo · Reload live preview','صورة مرجعية · إعادة تحميل المعاينة') }}</a>
+      </div>
       <button type="button" id="inspect-text" hidden>{{ icon('zoom-in', 16) }}{{ tr('See lettering','تكبير الكتابة') }}</button>
       <div class="preview-zoom" role="group" aria-label="{{ tr('Zoom preview','تكبير المعاينة') }}">
         <button type="button" id="zoom-out" class="zoom-control" aria-label="{{ tr('Zoom out','تصغير') }}">{{ icon('minus', 21) }}</button>

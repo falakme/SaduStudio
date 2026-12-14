@@ -3,13 +3,22 @@
 {% block title %}{{ tr('Account settings','إعدادات الحساب') }} · Sadu Studio{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='account.css') }}">{% endblock %}
 {% block content %}
-<div class="account-page settings-page">
-  <header class="settings-heading"><h1>{{ tr('Account settings','إعدادات الحساب') }}</h1><p>{{ tr('Manage your details and preferences.','إدارة بياناتك وتفضيلاتك.') }}</p></header>
+{% set detail = 'section' in request.args %}
+{% set title = tr('Account settings','إعدادات الحساب') %}
+<div class="account-page settings-page{% if detail %} settings-detail{% endif %}">
+  <header class="settings-heading">
+    <h1><span>{{ title }}</span>
+      {% if detail %}<a class="settings-back" href="{{ url_for('account_page') }}">{{ icon('chevron',20) }}{{ title }}</a>{% endif %}
+    </h1>
+    <p>{{ tr('Manage your details and preferences.','إدارة بياناتك وتفضيلاتك.') }}</p>
+  </header>
   <div class="settings-layout">
     <nav class="settings-nav" aria-label="{{ tr('Account sections','أقسام الحساب') }}">
-      {% for key, en, ar in [('profile','Account settings','إعدادات الحساب'), ('security','Security','الأمان'), ('payouts','Payout settings','إعدادات الدفع'), ('support','Support','الدعم'), ('delete','Delete account','حذف الحساب')] %}
+      {% for key, symbol, en, ar in [('profile','model','Your details','بياناتك'), ('security','lock','Security','الأمان'), ('payouts','wallet','Payout settings','إعدادات الدفع'), ('support','chat','Support','الدعم'), ('delete','trash','Delete account','حذف الحساب')] %}
       {% if (key != 'payouts' or account_role == 'maker') and (key != 'delete' or account_role != 'operator') %}
-      <a href="{{ url_for('account_page', section=key) }}" {% if section == key %}aria-current="page"{% endif %}>{{ tr(en,ar) }} {{ icon('arrow',16) }}</a>
+      <a href="{{ url_for('account_page', section=key) }}" {% if detail and section == key %}aria-current="page"{% endif %}>
+        <span class="settings-symbol">{{ icon(symbol,19) }}</span>{{ tr(en,ar) }} {{ icon('arrow',16) }}
+      </a>
       {% endif %}
       {% endfor %}
       <form method="post" action="{{ url_for('sign_out') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ tr('Sign out','تسجيل الخروج') }}</button></form>

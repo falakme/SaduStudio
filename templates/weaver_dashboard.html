@@ -1,9 +1,8 @@
 {% extends "base.html" %}
-{% from "components.html" import icon, product_media, view_form with context %}
+{% from "components.html" import icon, product_media, view_form, reference_images with context %}
 {% block title %}{{ tr('My work','أعمالي') }} · Sadu Studio{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='weaver.css') }}"><script src="{{ url_for('static',filename='weave.js') }}" defer></script>{% endblock %}
 {% block content %}
-{% set reference_images = {'bookmark':'bookmark-sample.webp','scarf':'scarf-sample.webp','dress':'hooded-dress.webp','pillow':'pillow-rounded.webp'} %}
 <div class="weaver-page">
   {% set offers = rows|selectattr('offer_state','equalto','open')|list %}{% set active = rows|selectattr('offer_state','equalto','accepted')|list %}{% set done = rows|selectattr('offer_state','equalto','complete')|list %}
   <header class="weaver-welcome"><div><h1>{{ tr('Welcome','مرحباً') }}{% if account_role != 'maker' or account.name %}, {{ maker.name }}{% endif %}</h1>{% if offers %}<p>{{ tr('Requests awaiting your reply','طلبات بانتظار ردك') }} · {{ offers|length }}</p>{% elif active %}<p>{{ tr('Work in progress','أعمال قيد التنفيذ') }} · {{ active|length }}</p>{% endif %}</div>

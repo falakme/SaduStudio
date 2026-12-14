@@ -1,6 +1,7 @@
 import hmac
 import io
 import json
+import mimetypes
 import os
 import re
 import secrets
@@ -22,6 +23,9 @@ from design import (COLORS, DEFAULT_PRODUCT, MOTIFS, POLICY, PRODUCTS, ROUTES, S
                     DesignError, draft_recipe, encode, product_for, starter, studio_products,
                     validate, worksheet)
 
+# The slim deployment image doesn't include a system MIME database.
+mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 app = Flask(__name__)
 public_origin = os.environ.get("SADU_PUBLIC_ORIGIN", "").rstrip("/")
 if public_origin:
@@ -96,9 +100,14 @@ def date(stamp):
 
 
 @app.url_defaults
-def version_renderer(endpoint, values):
-    if endpoint == "static" and values.get("filename") == "weave.js":
-        values["v"] = (Path(app.static_folder) / "weave.js").stat().st_mtime_ns
+def version_assets(endpoint, values):
+    if endpoint != "static":
+        return
+    filename = values.get("filename", "")
+    if filename.endswith((".css", ".js", ".webp")):
+        # Keep reference images and the renderer on the same cache revision.
+        source = "weave.js" if filename.endswith(".webp") else filename
+        values["v"] = (Path(app.static_folder) / source).stat().st_mtime_ns
 
 
 @app.context_processor

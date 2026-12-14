@@ -15,7 +15,7 @@
 .foot::before { top: -10px; height: 10px; }
 .page-story .top::after { height: 32px; }
 .market-hero {
-  background: #752b22 url("liwa-dunes.webp") center 57% / cover;
+  background: #752b22 url("liwa-dunes.webp?v=2") center 57% / cover;
   min-height: clamp(480px,65svh,780px);
   padding-bottom: 100px;
 }
@@ -160,7 +160,7 @@
   border: 0;
   border-radius: 14px;
 }
-.page-studio .preview-surface #weave:has(.model-photo) { padding: 0; }
+.page-studio .preview-surface #weave.on-model { padding: 0; }
 .page-studio .preview-surface::before { display: none; }
 .page-studio #weave > canvas.model-photo { mix-blend-mode: normal; }
 .page-studio #weave > canvas { touch-action: pan-y; }
@@ -287,16 +287,20 @@
   .page-studio .preview-tools .save-status { grid-column: 1/-1; grid-row: 3; font-size: 12px; }
   .page-studio .preview-tools :is(.history button,#save-design) { min-height: 42px; min-width: 40px; font-size: 12px; }
   .page-studio .preview-note { font-size: 11px; line-height: 1.4; }
+  .page-studio.mobile-editor-open {
+    --editor-split: max(var(--safe-top), var(--stage-height, 38dvh));
+  }
   .page-studio.mobile-editor-open .preview-surface {
     position: fixed;
     inset: 0 0 auto;
-    height: var(--stage-height,38dvh); top: var(--visible-top,0px);
+    height: calc(var(--editor-split) - var(--safe-top));
+    top: calc(var(--visible-top, 0px) + var(--safe-top));
     z-index: 29;
     border-radius: 0;
   }
   .page-studio.mobile-editor-open #atelier-editor {
-    height: calc(var(--visible-height,100dvh) - var(--stage-height,38dvh));
-    top: calc(var(--visible-top,0px) + var(--stage-height,38dvh)); bottom: auto;
+    height: calc(var(--visible-height,100dvh) - var(--editor-split));
+    top: calc(var(--visible-top,0px) + var(--editor-split)); bottom: auto;
     max-height: none;
     display: flex;
     flex-direction: column;

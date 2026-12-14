@@ -120,6 +120,36 @@ def check_fabric_zoom(browser, base_url, evidence):
     page.close()
 
 
+def check_phone_preview(browser, base_url):
+    page = browser.new_page(viewport={"width": 393, "height": 852}, is_mobile=True,
+                            has_touch=True, device_scale_factor=3, reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    # First paint must not depend on a resize or an image.decode() promise.
+    page.add_init_script("""window.ResizeObserver = class { observe() {} };
+        HTMLImageElement.prototype.decode = () => Promise.reject(new Error('Decode failed'));""")
+    page.goto(base_url + "/studio?product=scarf")
+    preview = page.locator("#weave")
+    expect(preview.locator(".model-photo")).to_be_visible()
+    expect(preview).to_have_attribute("aria-busy", "false")
+    canvas = preview.locator("canvas")
+    assert canvas.evaluate("""c => {
+        const ctx = c.getContext('2d');
+        return ctx.getImageData(c.width/2, c.height/2, 1, 1).data[3] > 0;
+    }""")
+    page.route("**/dress-model.webp*", lambda route: route.abort())
+    page.locator('[data-product="dress"]').click()
+    expect(page.locator("#flat-mode")).to_have_attribute("aria-pressed", "true")
+    expect(preview).to_have_attribute("aria-busy", "false")
+    expect(canvas).to_be_visible()
+    assert not errors, errors
+    page.route("**/weave.js*", lambda route: route.abort())
+    page.goto(base_url + "/studio?product=pillow")
+    expect(page.locator(".preview-reference img")).to_be_visible()
+    expect(page.locator(".preview-reference a")).to_be_visible()
+    page.close()
+
+
 def check_preview_retry(browser, base_url, evidence):
     page = browser.new_page()
     failures = []
@@ -134,7 +164,7 @@ def check_preview_retry(browser, base_url, evidence):
         else:
             route.continue_()
 
-    page.route("**/bookmark-sample.webp", load_artwork)
+    page.route("**/bookmark-sample.webp*", load_artwork)
     page.goto(base_url + "/studio?product=bookmark")
     retry = page.get_by_role("button", name="Try preview again")
     expect(retry).to_be_visible()
@@ -303,6 +333,7 @@ def run(base_url, evidence):
         assert not errors, errors
         check_editor_flow(browser, base_url, evidence)
         check_model_photos(browser, base_url, evidence)
+        check_phone_preview(browser, base_url)
         check_preview_retry(browser, base_url, evidence)
         check_pillow_alignment(browser, base_url, evidence)
         check_fabric_zoom(browser, base_url, evidence)

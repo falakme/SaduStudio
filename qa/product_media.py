@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from urllib.parse import urljoin
 from playwright.sync_api import expect, sync_playwright
 
 BASE_URL = os.environ.get("SADU_BASE_URL", "http://127.0.0.1:3000")
@@ -32,6 +33,33 @@ def media_bounds(page):
 def assert_no_horizontal_overflow(page, width, locale):
     metrics = page.evaluate("""() => ({doc:document.documentElement.scrollWidth,body:document.body.scrollWidth, viewport:innerWidth})""")
     assert metrics["doc"] <= width and metrics["body"] <= width, f"{locale} {width}px horizontal overflow: {metrics}"
+
+
+def check_app_manifest(page):
+    url = page.locator('link[rel="manifest"]').evaluate("link => link.href")
+    response = page.request.get(url)
+    assert response.ok and response.headers["content-type"].startswith("application/manifest+json")
+    manifest = response.json()
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == manifest["scope"] == "/"
+    theme = manifest["theme_color"]
+    expect(page.locator('meta[name="theme-color"]')).to_have_attribute("content", theme)
+    color = "rgb(%d, %d, %d)" % tuple(bytes.fromhex(theme.lstrip("#")))
+    expect(page.locator(".top")).to_have_css("background-color", color)
+    expect(page.locator("html")).to_have_css("background-color", color)
+    expect(page.locator("body")).to_have_css("background-color", color)
+
+    icons = [(urljoin(url, item["src"]), item["sizes"]) for item in manifest["icons"]]
+    assert {"192x192", "512x512"} <= {size for _, size in icons}
+    icons.append((page.locator('link[rel="apple-touch-icon"]').evaluate("link => link.href"), "180x180"))
+    for src, size in icons:
+        actual = page.evaluate("""async src => {
+            const image = new Image();
+            image.src = src;
+            await image.decode();
+            return image.naturalWidth + "x" + image.naturalHeight;
+        }""", src)
+        assert actual == size, (src, size, actual)
 
 
 def check_opening(browser):
@@ -84,6 +112,8 @@ def check_locale(browser, locale):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(BASE_URL, wait_until="networkidle")
+    if locale == "en":
+        check_app_manifest(page)
     expect(page.locator(".loom-opening")).to_have_count(0)
     expect(page.locator(".market-hero-copy")).to_have_css("animation-name", "none")
     if locale == "ar":
@@ -123,7 +153,7 @@ def check_fallback(browser):
     errors = []
     page.on("pageerror",lambda error: errors.append(str(error)))
     # Fail the scarf warp while keeping its reference photograph available.
-    page.route("**/scarf-warp.png", lambda route: route.abort())
+    page.route("**/scarf-warp.png*", lambda route: route.abort())
     page.goto(BASE_URL,wait_until="networkidle")
     frame = page.locator('[data-weave="shop-scarf"]')
     expect(frame.locator("[role=status]")).to_contain_text("Showing the reference image.")
@@ -132,7 +162,7 @@ def check_fallback(browser):
     scarf = media_bounds(page)[0]
     assert scarf["insideFrame"] and scarf["insideOuter"], scarf
     page.screenshot(path=EVIDENCE / "fallback-en.png",full_page=True,animations="disabled")
-    page.route("**/scarf-sample.webp", lambda route: route.abort())
+    page.route("**/scarf-sample.webp*", lambda route: route.abort())
     page.reload(wait_until="networkidle")
     expect(frame.locator(".product-media-unavailable")).to_have_text("Preview unavailable")
     assert_no_horizontal_overflow(page, 390, "en")

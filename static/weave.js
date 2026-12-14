@@ -20,7 +20,8 @@
     {width: .33, color: "rgba(255, 250, 234, .27)"},
     {width: .19, color: "rgba(255, 251, 238, .25)"},
   ];
-  const maxPreviewPixels = 4_000_000;
+  const maxPreviewPixels = matchMedia("(pointer: coarse)").matches ? 1_800_000 : 4_000_000;
+  const assetRevision = new URL(document.currentScript.src).searchParams.get("v");
   const fringePaths = new Map();
   let weaveTile;
   const maps = new Map();
@@ -34,11 +35,31 @@
     return result;
   }
 
-  async function loadImage(file) {
-    const image = new Image();
-    image.src = "/static/" + file;
-    await image.decode();
-    return image;
+  function loadImage(file) {
+    const url = new URL("/static/" + file, location.origin);
+    if (assetRevision) url.searchParams.set("v", assetRevision);
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Could not load " + file));
+      image.src = url.href;
+    });
+  }
+
+  // Release the backing store as soon as the pixels have been copied. On
+  // phones a series of edits can exhaust the canvas budget before GC runs.
+  function readPixels(source) {
+    try {
+      return source.getContext("2d").getImageData(0, 0, source.width, source.height);
+    } finally {
+      source.width = 0;
+    }
+  }
+
+  function photoPixels(image) {
+    const surface = canvas(image.naturalWidth, image.naturalHeight);
+    surface.getContext("2d").drawImage(image, 0, 0);
+    return readPixels(surface);
   }
 
   async function loadMappedPhoto(photoName, mapName) {
@@ -57,10 +78,7 @@
   }
 
   function readMap(image) {
-    const {width, height} = image;
-    const ctx = canvas(width, height).getContext("2d");
-    ctx.drawImage(image, 0, 0);
-    const {data} = ctx.getImageData(0, 0, width, height);
+    const {width, height, data} = photoPixels(image);
     const surface = new Uint8Array(width * height);
     const v = new Uint16Array(width * height);
     for (let pixel = 0; pixel < surface.length; pixel++) {
@@ -75,10 +93,7 @@
   // Coordinates in the two 1122 × 1402 studio portraits. The turquoise
   // yarn isolates just the textile, including shadows and uneven selvages.
   function modelMap(photo, product) {
-    const {width, height} = photo;
-    const ctx = canvas(width, height).getContext("2d");
-    ctx.drawImage(photo, 0, 0);
-    const image = ctx.getImageData(0, 0, width, height).data;
+    const {width, height, data: image} = photoPixels(photo);
     const data = new Uint8ClampedArray(image.length);
     const surface = new Uint8Array(width * height);
     const v = new Uint16Array(width * height);
@@ -413,6 +428,7 @@
     ctx.translate(0, swatch.height);
     ctx.rotate(-Math.PI / 2);
     ctx.drawImage(cloth, 0, 0);
+    cloth.width = 0;
     return swatch;
   }
 
@@ -422,8 +438,7 @@
   }
 
   function pixels(...args) {
-    const piece = artwork(...args);
-    return piece.getContext("2d").getImageData(0,0,piece.width,piece.height);
+    return readPixels(artwork(...args));
   }
 
   function noise(seed) {
@@ -793,7 +808,10 @@
     if (layer.width !== width) layer.width = width;
     if (layer.height !== height) layer.height = height;
     project(layer, photo, map, crop, product, plain, named, leftTrim);
-    if (extend) framePortrait(display, layer, options.viewport);
+    if (extend) {
+      framePortrait(display, layer, options.viewport);
+      layer.width = 0;
+    }
     display.classList.toggle("model-photo", !!map.model);
     display.setAttribute("role", "img");
     display.setAttribute("aria-label", options.label || "Woven " + product);

@@ -1,9 +1,11 @@
 (() => {
+  if (!window.SaduWeave) return; // Leave the server-rendered reference and reload link available.
   const data = JSON.parse(document.getElementById("studio-data").textContent);
   const {rules, colors, motifs, products} = data;
   const $ = id => document.getElementById(id);
   const t = (en, ar) => data.locale === "ar" ? ar : en;
-  const clone = value => structuredClone(value);
+  const clone = value => typeof structuredClone === "function"
+    ? structuredClone(value) : JSON.parse(JSON.stringify(value));
   const legacyDraftKey = () => `sadu-draft:${design || "starter"}:${data.order || ""}`;
   const databaseDrafts = data.drafts;
   const pendingDrafts = new Map();
@@ -464,13 +466,27 @@
   let previewViewport;
   let previewRender = 0;
   let lastPreviewView;
+  function measurePreview() {
+    const styles = getComputedStyle(previewTarget);
+    const width = previewTarget.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
+    const height = previewTarget.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom);
+    if (width <= 0 || height <= 0) return false;
+    if (previewViewport?.width === width && previewViewport.height === height) return false;
+    previewViewport = {width, height};
+    return true;
+  }
   function paintCurrentPreview() {
-    if (!previewViewport?.width || !previewViewport.height) return;
     const target = previewTarget;
     const displayedRecipe = recipe;
     const product = products[recipe.product];
     const productName = t(product.name, product.ar);
     const model = modelView && hasModel();
+    // Set final padding before measuring, so the first paint does not require
+    // a second resize notification when the portrait is inserted.
+    const wasModel = target.classList.contains("on-model");
+    target.classList.toggle("on-model", model);
+    if (!previewViewport || wasModel !== model) measurePreview();
+    if (!previewViewport) return;
     const personalized = model && !!displayedRecipe.inscription?.trim();
     $("inspect-text").hidden = !personalized || zoom !== 1;
     const view = [displayedRecipe.product, model, detail].join("/");
@@ -503,10 +519,19 @@
       target.classList.remove("preview-error");
     }).catch(() => {
       if (ticket !== previewRender) return;
+      if (model) {
+        // Keep the design editable if the larger portrait cannot be loaded.
+        modelView = false;
+        zoom = 1;
+        updatePreview();
+        $("preview-state").textContent = t("Showing product view. Try On model again.", "نعرض القطعة. يمكنك تجربة العرض على العارضة مجدداً.");
+        return;
+      }
       target.setAttribute("aria-busy","false");
       target.setAttribute("role","group");
       target.removeAttribute("aria-label");
       target.classList.add("preview-error");
+      target.querySelector("canvas")?.remove();
       target.querySelector(".preview-message")?.remove();
       const failure = el("div",{class:"preview-failure"},[
         el("p",{role:"alert",text:t("The textile preview could not load.","تعذّر تحميل معاينة النسيج.")}),
@@ -920,10 +945,17 @@
     }
   };
 
-  new ResizeObserver(([entry]) => {
-    previewViewport = entry.contentRect;
-    paintCurrentPreview();
-  }).observe(previewTarget);
+  // Safari can restore a page with a cleared canvas but unchanged dimensions.
+  function resizePreview() {
+    if (measurePreview()) paintCurrentPreview();
+  }
+  if (window.ResizeObserver) new ResizeObserver(resizePreview).observe(previewTarget);
+  else window.addEventListener("resize", resizePreview);
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) paintCurrentPreview();
+    else resizePreview();
+  });
+  previewTarget.addEventListener("contextrestored", paintCurrentPreview, true);
 
   window.addEventListener("pagehide", () => {
     clearTimeout(draftTimer);
