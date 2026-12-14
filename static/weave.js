@@ -1,9 +1,9 @@
 (() => {
   const products = {
     scarf: {photo:"scarf-sample", size:[120,397], zoom:[.35,.47,.53,.35], nameZoom:[.12,.67,.76,.28]},
-    pillow: {photo:"pillow-sample", size:[245,225], zoom:[.18,.26,.65,.49], nameZoom:[.15,.55,.70,.40]},
+    pillow: {photo:"pillow-rounded", warp:"pillow-rounded", size:[245,225], zoom:[.18,.26,.65,.49], nameZoom:[.15,.55,.70,.40]},
     bookmark: {photo:"bookmark-sample", size:[68,277], zoom:[.32,.35,.38,.27], nameZoom:[.22,.68,.56,.30]},
-    dress: {photo:"hooded-dress", size:[10,451], zoom:[.30,.02,.40,.30], nameZoom:[.35,.16,.30,.28]},
+    dress: {photo:"hooded-dress", shopPhoto:"dress-shop", size:[10,451], zoom:[.30,.02,.40,.30], nameZoom:[.35,.16,.30,.28]},
   };
   const yarnPitch = {bookmark: .88, scarf: .97, pillow: 1.08, dress: .39};
   // Coordinates in the original photographs, ordered from the top edge to the tips.
@@ -39,6 +39,21 @@
     image.src = "/static/" + file;
     await image.decode();
     return image;
+  }
+
+  async function loadMappedPhoto(photoName, mapName) {
+    // The map stores one coordinate per photo pixel. Retry a stale pair once
+    // with fresh URLs before handing off to the existing preview fallback.
+    for (const suffix of ["", "?reload=" + Date.now()]) {
+      const [photo, warp] = await Promise.all([
+        loadImage(photoName + ".webp" + suffix),
+        loadImage(mapName + "-warp.png" + suffix),
+      ]);
+      if (photo.naturalWidth === warp.naturalWidth && photo.naturalHeight === warp.naturalHeight) {
+        return [photo, readMap(warp)];
+      }
+    }
+    throw new Error(`Mismatched preview dimensions for ${photoName} and ${mapName}-warp`);
   }
 
   function readMap(image) {
@@ -161,8 +176,8 @@
     ctx.drawImage(portrait, x, 0, w, display.height);
   }
 
-  function motifPainter(ctx, yarn, scale) {
-    const [base, accent, ground = base, light = accent] = yarn;
+  function motifPainter(ctx, yarn, scale, ground = yarn[2] || yarn[0]) {
+    const [, accent, , light = accent] = yarn;
     function fill(x, y, w, h, color) {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -259,17 +274,15 @@
     const ctx = sample.getContext("2d");
     ctx.scale(scale, scale);
     const yarn = palette.map(key => colors[key][2]);
-    const ground = yarn[2] || yarn[0];
-    // Use the base yarn for contrast when the shape matches the ground yarn.
-    const swatchYarn = [...yarn];
-    if (yarn[band.color] === ground) swatchYarn[2] = yarn[0];
+    // Keep the chosen ink even when the swatch needs a contrasting background.
     const ink = yarn[band.color];
-    ctx.fillStyle = text ? letteringGround(yarn, ink) : (swatchYarn[2] || yarn[0]);
+    const ground = letteringGround(yarn, ink);
+    ctx.fillStyle = ground;
     ctx.fillRect(0, 0, width, height);
     if (text) {
       drawBandText(ctx, text, {x: width / 2, y: height / 2, length: 82, depth: 36, ink});
     } else {
-      const motif = motifPainter(ctx, swatchYarn, scale);
+      const motif = motifPainter(ctx, yarn, scale, ground);
       const count = band.motif === "diamond" ? 3 : 1;
       const step = 78 / count;
       for (let index = 0; index < count; index++) {
@@ -317,7 +330,7 @@
       fill(width*.88,0,width*.12,height,ground);
       fill(width*.76,0,width*.045,height,accent);
       const sequence=bands.flatMap(b=>Array(b.repeat).fill(b));
-      const count=Math.max(sequence.length,Math.round(height/7/sequence.length)*sequence.length);
+      const count=sequence.length ? Math.max(sequence.length,Math.round(height/7/sequence.length)*sequence.length) : 0;
       for(let i=0;i<count;i++) motif(sequence[i%sequence.length],width*.18,i*height/count,width*.52,height/count);
       if (bands[letteringBand]) {
         const position = dressBandPosition(bands, letteringBand);
@@ -387,6 +400,20 @@
     }
     drawWeave(ctx, 0, 0, width, height, yarnPitch[product]);
     return piece;
+  }
+
+  // Show a close-up of the actual weave, independent of the product photo.
+  function patternSwatch(recipe, colors) {
+    const dress = recipe.product === "dress";
+    const cloth = artwork(recipe.product, recipe, colors, "", dress ? 14 : 4);
+    if (!dress) return cloth;
+    // Lay the narrow dress trim across the tile so a full motif sequence fits.
+    const swatch = canvas(cloth.width * 4, cloth.width);
+    const ctx = swatch.getContext("2d");
+    ctx.translate(0, swatch.height);
+    ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(cloth, 0, 0);
+    return swatch;
   }
 
   function texture(recipe, colors, leftTrim = false) {
@@ -722,14 +749,12 @@
     const token = {};
     renders.set(target, token);
     target.classList.add("sample-preview");
-    const key = options.model ? product + "-model" : product;
+    const shopPhoto = options.shop && config.shopPhoto;
+    const key = options.model ? product + "-model" : shopPhoto || config.warp || product;
     if (!maps.has(key)) {
       const assets = options.model
         ? loadImage(key + ".webp").then(photo => [photo, modelMap(photo, product)])
-        : Promise.all([
-            loadImage(config.photo + ".webp"),
-            loadImage(product + "-warp.png").then(readMap),
-          ]);
+        : loadMappedPhoto(shopPhoto || config.photo, key);
       maps.set(key, assets.catch(error => {
         maps.delete(key);
         throw error;
@@ -779,10 +804,11 @@
       width: crop.width / bounds.width, height: crop.height / bounds.height
     };
   }
-  window.SaduWeave={paint, bandSwatch, texture, cancel: target => renders.delete(target)};
+  window.SaduWeave={paint, bandSwatch, patternSwatch, texture, cancel: target => renders.delete(target)};
   document.querySelectorAll("[data-weave]").forEach(target => {
     const data = JSON.parse(document.getElementById(target.dataset.weave).textContent);
-    const options = {label: target.dataset.label, detail: target.hasAttribute("data-weave-detail")};
+    const options = {label: target.dataset.label, detail: target.hasAttribute("data-weave-detail"),
+      shop: target.dataset.weave.startsWith("shop-")};
     if (!target.hasAttribute("data-weave-fit")) {
       paint(target, data.recipe, data.colors, options);
       return;

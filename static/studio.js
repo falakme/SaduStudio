@@ -253,8 +253,7 @@
     const presetRoot = $("pattern-presets");
     const signature = list => JSON.stringify(list.map(({motif, repeat, color, mirror}) => ({motif, repeat, color, mirror})));
     const renderKey = `${recipe.product}:${recipe.palette.join(",")}`;
-    $("pattern-library").hidden = presets.length === 0;
-    if (!presets.length) $("band-editor").open = true;
+    presetRoot.hidden = presets.length === 0;
     if (presetRoot.dataset.renderKey !== renderKey) {
       presetRoot.replaceChildren(...presets.map(([key, label, bands]) => {
         const control = button("", () => patch(next => {
@@ -262,9 +261,7 @@
         }), "pattern-preset", {id: `pattern-${key}`, "aria-label": label, "data-preset": key});
         const thumbnail = el("span", {class: "pattern-thumb", "aria-hidden": "true"});
         control.append(thumbnail, el("span", {class: "pattern-name", text: label}));
-        window.SaduWeave.paint(thumbnail, {...recipe, bands, inscription: ""}, colors, {detail:true, label}).catch(() => {
-          thumbnail.replaceChildren(el("span", {class: "pattern-thumb-unavailable", text: t("Preview unavailable", "المعاينة غير متاحة")}));
-        });
+        thumbnail.append(window.SaduWeave.patternSwatch({...recipe, bands}, colors));
         return control;
       }));
       presetRoot.dataset.renderKey = renderKey;
@@ -301,18 +298,17 @@
   function renderBandEditor() {
     const count = recipe.bands.length;
     selected = Math.max(0, Math.min(selected, count - 1));
-    $("band-count").textContent = count === 1 ? t("1 band", "شريط واحد") : t(`${count} bands`, `${count} أشرطة`);
     $("band-add").disabled = count >= rules.max_bands;
-    $("band-add").onclick = () => insertBand(false);
+    $("band-restore").hidden = count > 0 || !back.at(-1)?.bands.length;
     $("band-selectors").replaceChildren(...recipe.bands.map((band, index) => {
       const text = textOnBand(index);
       const description = text ? t("Woven text", "كتابة منسوجة") : shapeName(band.motif);
       const label = t(`Band ${index + 1}, ${description}`, `الشريط ${index + 1}، ${description}`);
-      const tile = button("", () => {
+      const tile = button(String(index + 1), () => {
         selected = index;
         renderBandEditor();
         focusSelectedBand();
-      }, "band-select", {
+      }, "band-tab", {
         id: `select-band-${index}`,
         "aria-label": label,
         "aria-pressed": String(index === selected),
@@ -327,18 +323,19 @@
     if (!band) return;
 
     const lettering = Boolean(textOnBand(selected));
-    $("band-shape-field").hidden = lettering;
+    $("band-shapes").hidden = lettering;
     $("edit-band-lettering").hidden = !lettering || !rules.allow_text;
-    const shapes = [...new Set([...rules.motifs, band.motif])];
-    $("band-shapes").replaceChildren(...shapes.map(key => {
+    for (const tile of $("band-shapes").children) {
+      const key = tile.dataset.motif;
       const current = key === band.motif;
-      const tile = button("", () => {
+      tile.hidden = !current && !rules.motifs.includes(key);
+      tile.setAttribute("aria-pressed", String(current));
+      tile.classList.toggle("mirrored", current && band.mirror);
+      tile.querySelector("span").textContent = shapeName(key);
+      tile.onclick = () => {
         if (!current) patch(next => { next.bands[selected] = {...band, motif: key, mirror: false}; });
-      }, "band-shape", {id: `band-shape-${key}`, "aria-pressed": String(current)});
-      const sample = window.SaduWeave.bandSwatch({...band, motif: key, mirror: current && band.mirror}, recipe.palette, colors);
-      tile.append(sample, el("span", {text: shapeName(key)}));
-      return tile;
-    }));
+      };
+    }
 
     const currentColor = colors[recipe.palette[band.color]];
     $("band-color-name").textContent = t(currentColor[0], currentColor[1]);
@@ -351,70 +348,38 @@
   }
 
   function renderBandOptions(band, lettering) {
-    const step = (id, symbol, label, offset, disabled) => {
-      const control = button(symbol, () => {
-        patch(next => { next.bands[selected].repeat += offset; });
-        if ($(id).disabled) $(offset < 0 ? "repeat-more" : "repeat-less").focus();
-      }, "band-step-button", {id, "aria-label": label});
-      control.disabled = disabled;
-      return control;
-    };
-    const repeat = el("div", {class: "band-option-row"}, [
-      el("span", {class: "editor-label", id: "repeat-label", text: t("Repeat", "التكرار")}),
-      el("div", {class: "band-stepper", role: "group", "aria-labelledby": "repeat-label"}, [
-        step("repeat-less", "−", t("Decrease repeats", "قلّل التكرار"), -1, band.repeat <= 1),
-        el("output", {id: "repeat", text: band.repeat}),
-        step("repeat-more", "+", t("Increase repeats", "زد التكرار"), 1, band.repeat >= rules.max_repeat),
-      ]),
-    ]);
-    const advanced = $("band-advanced");
-    advanced.replaceChildren();
-    if (!lettering || recipe.product === "dress") advanced.append(repeat);
-    if (!lettering && motifs[band.motif].mirror) {
-      const flip = el("input", {type: "checkbox", id: "mirror"});
-      flip.checked = band.mirror;
-      flip.addEventListener("change", () => patch(next => { next.bands[selected].mirror = flip.checked; }));
-      advanced.append(el("label", {class: "band-option-row band-flip", for: "mirror"}, [
-        el("span", {class: "editor-label", text: t("Flip the shape", "اعكس الشكل")}), flip,
-      ]));
-    }
+    $("band-options").hidden = lettering && recipe.product !== "dress";
+    $("repeat").textContent = band.repeat;
+    $("repeat-less").disabled = band.repeat <= 1;
+    $("repeat-more").disabled = band.repeat >= rules.max_repeat;
+    $("band-flip").hidden = lettering;
+    $("mirror").disabled = !motifs[band.motif].mirror;
+    $("mirror").checked = band.mirror;
+    $("band-earlier").disabled = selected === 0;
+    $("band-later").disabled = selected === recipe.bands.length - 1;
+    $("band-copy").disabled = recipe.bands.length >= rules.max_bands;
+    $("band-remove").disabled = recipe.bands.length === 1;
+  }
 
-    function move(offset, id) {
-      const from = selected;
-      const previous = recipe;
-      selected += offset;
-      patch(next => {
-        [next.bands[from], next.bands[selected]] = [next.bands[selected], next.bands[from]];
-        if (next.inscription_band === from) next.inscription_band = selected;
-        else if (next.inscription_band === selected) next.inscription_band = from;
-      });
-      // Identical neighbors still move the selection even though the design stays the same.
-      if (recipe === previous) renderBandEditor();
-      const target = $(id).disabled ? $(offset < 0 ? "band-later" : "band-earlier") : $(id);
-      target.focus();
-    }
+  function adjustRepeat(offset) {
+    patch(next => { next.bands[selected].repeat += offset; });
+    const control = $(offset < 0 ? "repeat-less" : "repeat-more");
+    if (control.disabled) $(offset < 0 ? "repeat-more" : "repeat-less").focus();
+  }
 
-    const actions = [
-      ["band-earlier", t("Move earlier", "انقل للأمام"), () => move(-1, "band-earlier"), selected === 0],
-      ["band-later", t("Move later", "انقل للخلف"), () => move(1, "band-later"), selected === recipe.bands.length - 1],
-      ["band-copy", t("Duplicate band", "كرّر الشريط"), () => insertBand(true), recipe.bands.length >= rules.max_bands],
-      ["band-remove", t("Remove band", "احذف الشريط"), () => {
-        patch(next => {
-          next.bands.splice(selected, 1);
-          if (next.inscription_band > selected) next.inscription_band--;
-        });
-        focusSelectedBand();
-      }, recipe.bands.length === 1],
-    ];
-    advanced.append(el("div", {class: "band-actions"}, actions.map(([id, label, action, disabled]) => {
-      const control = button(label, action, "band-action", {id});
-      control.disabled = disabled;
-      return control;
-    })));
-    advanced.append(button(t("Clear all bands", "امسح جميع الأشرطة"), () => {
-      patch(next => { next.bands = []; });
-      focusSelectedBand();
-    }, "band-clear"));
+  function moveBand(offset, id) {
+    const from = selected;
+    const previous = recipe;
+    selected += offset;
+    patch(next => {
+      [next.bands[from], next.bands[selected]] = [next.bands[selected], next.bands[from]];
+      if (next.inscription_band === from) next.inscription_band = selected;
+      else if (next.inscription_band === selected) next.inscription_band = from;
+    });
+    // Identical neighbors still move the selection even though the design stays the same.
+    if (recipe === previous) renderBandEditor();
+    const target = $(id).disabled ? $(offset < 0 ? "band-later" : "band-earlier") : $(id);
+    target.focus();
   }
 
   function textOnBand(index) {
@@ -829,6 +794,28 @@
     if (Number.isInteger(recipe.inscription_band)) return;
     patch(next => { next.inscription_band = Math.floor(next.bands.length / 2); });
   });
+  $("repeat-less").onclick = () => adjustRepeat(-1);
+  $("repeat-more").onclick = () => adjustRepeat(1);
+  $("mirror").onchange = () => patch(next => { next.bands[selected].mirror = $("mirror").checked; });
+  $("band-earlier").onclick = () => moveBand(-1, "band-earlier");
+  $("band-later").onclick = () => moveBand(1, "band-later");
+  $("band-add").onclick = () => insertBand(false);
+  $("band-restore").onclick = () => {
+    swapHistory(back, forward);
+    focusSelectedBand();
+  };
+  $("band-copy").onclick = () => insertBand(true);
+  $("band-remove").onclick = () => {
+    patch(next => {
+      next.bands.splice(selected, 1);
+      if (next.inscription_band > selected) next.inscription_band--;
+    });
+    focusSelectedBand();
+  };
+  $("band-clear").onclick = () => {
+    patch(next => { next.bands = []; });
+    focusSelectedBand();
+  };
   $("edit-band-lettering").onclick = () => openEditorStep(2, true);
   $("inscription").addEventListener("input",event => {
     change({...recipe,inscription:event.target.value},false);

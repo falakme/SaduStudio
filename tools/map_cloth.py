@@ -15,7 +15,8 @@ def curve(axis, knots):
 
 
 def bake(product, width, height):
-    photo = Image.open(STATIC / ("hooded-dress.webp" if product == "dress" else f"{product}-sample.webp"))
+    photos = {"dress": "hooded-dress", "dress-shop": "dress-shop", "pillow": "pillow-rounded"}
+    photo = Image.open(STATIC / (photos.get(product, f"{product}-sample") + ".webp"))
     w, h = photo.size
     yy, xx = np.indices((h, w))
     x, y = (xx + .5) * width / w, (yy + .5) * height / h
@@ -31,17 +32,38 @@ def bake(product, width, height):
             result[:, :, i][mask] = np.broadcast_to(val, x.shape)[mask].round().astype('uint8')
 
     if product == 'pillow':
-        left = curve(y, [(28,30),(38,26),(85,36),(145,43),(168,42),(222,35),(250,22),(264,23)])
-        right = curve(y, [(28,276),(38,282),(91,268),(132,261),(147,258),(164,262),(221,267),(251,283),(264,283)])
-        u = (x-left)/(right-left)
-        top = curve(x, [(22,38),(34,28),(91,42),(146,49),(157,58),(174,48),(224,38),(272,27),(284,38)])
-        bottom = curve(x, [(21,262),(29,266),(98,259),(156,256),(212,259),(272,266),(284,262)])
-        depth = (y-top)/(bottom-top)
-        # The stuffed face rounds away toward the piping on all four sides.
-        warp = u + .031*np.sin(2*np.pi*u)*np.sin(np.pi*depth) + .008*np.sin(y/16)*(2*u-1)**4
-        v = depth + .028*np.sin(2*np.pi*depth)*np.sin(np.pi*u)
-        edge = np.minimum.reduce([x-left,right-x,y-top,bottom-y])
-        put(warp,v,100,np.clip(edge+1,0,1)*np.clip((244-rgb[:,:,2])/18,0,1))
+        # Trace the piping for coverage, but let the bands lie level across the
+        # stuffed face. Only the outer rows follow the curve of the seams.
+        left = curve(y, [(104,128),(122,104),(153,97),(240,115),(360,135),(480,141),
+                         (620,143),(800,139),(920,126),(1000,108),(1093,83),(1120,88),(1137,121)])
+        right = curve(y, [(104,1124),(122,1148),(153,1156),(240,1137),(360,1115),(480,1108),
+                          (620,1107),(800,1111),(920,1124),(1000,1143),(1093,1171),(1120,1161),(1137,1129)])
+        top = curve(x, [(97,141),(113,110),(149,103),(310,127),(500,138),(627,140),
+                        (802,137),(950,129),(1105,103),(1140,112),(1156,141)])
+        bottom = curve(x, [(83,1095),(100,1130),(140,1137),(300,1120),(500,1110),(627,1109),
+                           (800,1110),(960,1120),(1110,1137),(1150,1130),(1171,1095)])
+        edge = np.minimum.reduce([x-left, right-x, y-top, bottom-y])
+        # Keep the photographic seam soft without punching holes in light yarns.
+        coverage = np.where(edge > 6, 1, np.clip((244-rgb[:,:,2])/14,0,1))
+        u = np.clip((x-left)/(right-left), 0, 1)
+        depth = np.clip((y-140)/969, 0, 1)
+        warp = u + .012*np.sin(2*np.pi*u)*np.sin(np.pi*depth)
+        v = (y-140 + (2*u-1)**2 * (45*(1-depth)**3 - 34*depth**3))/969
+        put(warp, np.clip(v,0,.9999), 100, np.clip((edge+3)/3,0,1)*coverage)
+    elif product == 'dress-shop':
+        # The shop flat lay has a round neckline. Its two straight tapes and
+        # angled cuffs are independent of the hooded flat view in the editor.
+        alpha = rgb[:,:,3]/255
+        for side in [-1,1]:
+            offset = (x-493)*side
+            start = 73 - .002*offset**2
+            edge = np.minimum.reduce([offset-8, 45-offset, y-start])
+            put((offset-8)/37, (y-73)/1526, 100, alpha*np.clip(edge+.5,0,1))
+            wrist = (x-492)*side
+            hem = 670 - .47*(wrist-280)
+            along = wrist + .47*(hem-y)/(1+.47**2)
+            edge = np.minimum.reduce([along-280, 415-along, hem-y, y-hem+35])
+            put((hem-y)/35, .12+(along-280)/1850, 60, alpha*np.clip(edge+.5,0,1))
     elif product == 'bookmark':
         left = 72 + .6*np.sin(y/45)
         right = 141 + .4*np.cos(y/42)
@@ -95,9 +117,11 @@ def bake(product, width, height):
             cross = (hem-y)/10
             edge = np.minimum.reduce([along*36,(1-along)*36,hem-y,10-hem+y])
             put(cross,along*.11,60,alpha*np.clip(edge+1,0,1))
-    Image.fromarray(result).save(STATIC / f"{product}-warp.png",optimize=True)
+    # Keep pillow-warp.png paired with pillow-sample.webp for older clients.
+    map_name = photos[product] if product == "pillow" else product
+    Image.fromarray(result).save(STATIC / f"{map_name}-warp.png",optimize=True)
 
 
 if __name__ == '__main__':
-    for args in [('scarf',225,512),('pillow',306,299),('bookmark',208,430),('dress',277,450)]:
+    for args in [('scarf',225,512),('pillow',1254,1254),('dress-shop',984,1598),('bookmark',208,430),('dress',277,450)]:
         bake(*args)

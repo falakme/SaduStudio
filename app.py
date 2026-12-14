@@ -95,6 +95,12 @@ def date(stamp):
     return datetime.fromtimestamp(stamp, tz=uae).strftime("%d %b %Y, %H:%M GST")
 
 
+@app.url_defaults
+def version_renderer(endpoint, values):
+    if endpoint == "static" and values.get("filename") == "weave.js":
+        values["v"] = (Path(app.static_folder) / "weave.js").stat().st_mtime_ns
+
+
 @app.context_processor
 def template_context():
     return {"tr": tr, "lang": session.get("locale", "en"), "role": session.get("role", "buyer"),

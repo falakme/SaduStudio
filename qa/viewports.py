@@ -43,17 +43,17 @@ def check_editor_flow(browser, base_url, evidence):
     page.get_by_role("button", name="Stepped rhythm").click()
     expect(page.get_by_role("button", name="Stepped rhythm")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#pattern-presets canvas")).to_have_count(3)
-    page.get_by_text("Customize the bands", exact=True).click()
     expect(page.locator("#band-selectors canvas")).to_have_count(3)
-    expect(page.get_by_role("group", name="Shape", exact=True).locator("canvas")).to_have_count(4)
-    expect(page.locator("#repeat")).not_to_be_visible()
+    expect(page.get_by_role("group", name="Shape", exact=True).get_by_role("button")).to_have_count(4)
+    expect(page.locator("#repeat")).to_be_visible()
     page.get_by_role("group", name="Shape", exact=True).get_by_role("button", name="Zigzag").click()
     expect(page.locator("#band-shape-chevron")).to_have_attribute("aria-pressed", "true")
     page.get_by_role("group", name="Color", exact=True).get_by_role("button", name="Date black").click()
     expect(page.locator("#band-color-name")).to_have_text("Date black")
     expect(page.get_by_role("button", name="Stepped rhythm")).to_have_attribute("aria-pressed", "false")
     page.screenshot(path=evidence / "editor-bands.png")
-    page.get_by_text("More options", exact=True).click()
+    page.get_by_role("switch", name="Flip").click()
+    expect(page.locator("#mirror")).to_be_checked()
     page.get_by_role("button", name="Increase repeats").click()
     expect(page.locator("#repeat")).to_have_text("3")
     page.get_by_role("button", name="Duplicate band").click()
@@ -62,6 +62,18 @@ def check_editor_flow(browser, base_url, evidence):
     expect(page.locator("#select-band-0")).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name="Remove band").click()
     expect(page.locator("#band-selectors canvas")).to_have_count(3)
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator("#mobile-editor-open").click()
+    expect(page.locator("#band-clear")).to_be_in_viewport(ratio=1)
+    page.screenshot(path=evidence / "editor-bands-mobile.png")
+    page.locator("#band-clear").click()
+    expect(page.locator("#band-controls")).to_be_hidden()
+    page.locator("#band-restore").click()
+    expect(page.locator("#mirror")).to_be_checked()
+    expect(page.locator("#band-selectors canvas")).to_have_count(3)
+    page.locator("#mobile-editor-close").click()
+    page.set_viewport_size({"width": 1440, "height": 950})
 
     page.get_by_role("button", name="Continue to lettering").click()
     page.locator("#inscription").fill("Amna")
@@ -131,6 +143,38 @@ def check_preview_retry(browser, base_url, evidence):
     expect(page.locator("#weave canvas")).to_be_visible()
     expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
     assert requests >= 2 and not failures, failures
+    page.close()
+
+
+def check_pillow_alignment(browser, base_url, evidence):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    # Simulate the previous pillow photo cached alongside the larger map.
+    stale = page.request.get(base_url + "/static/pillow-sample.webp")
+    assert stale.ok
+    requests = []
+
+    def load_pillow(route):
+        requests.append(route.request.url)
+        if len(requests) == 1:
+            route.fulfill(response=stale)
+        else:
+            route.continue_()
+
+    page.route("**/pillow-rounded.webp*", load_pillow)
+    page.goto(base_url + "/studio?product=pillow")
+    preview = page.locator("#weave")
+    expect(preview).to_have_attribute("aria-busy", "false")
+    expect(preview.locator("canvas")).to_be_visible()
+    assert len(set(requests)) == 2, requests
+    assert preview.locator("canvas").evaluate("""canvas => {
+        const ctx = canvas.getContext('2d');
+        // The fabric must end before the right and bottom margins.
+        const clear = (x,y) => ctx.getImageData(x,y,1,1).data[2] > 225;
+        return clear(canvas.width - 2, canvas.height / 2)
+            && clear(canvas.width / 2, canvas.height - 2)
+            && !clear(canvas.width / 2, canvas.height / 2);
+    }"""), "Pillow artwork escaped the silhouette"
+    preview.screenshot(path=evidence / "pillow-recovered.png")
     page.close()
 
 
@@ -260,6 +304,7 @@ def run(base_url, evidence):
         check_editor_flow(browser, base_url, evidence)
         check_model_photos(browser, base_url, evidence)
         check_preview_retry(browser, base_url, evidence)
+        check_pillow_alignment(browser, base_url, evidence)
         check_fabric_zoom(browser, base_url, evidence)
 
     print("Four products rendered in English and Arabic at desktop. Both locales passed seven viewport checks. The guided editor, Arabic mobile commission, preview retry and high-density zoom passed.")

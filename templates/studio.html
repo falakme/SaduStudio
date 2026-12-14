@@ -29,19 +29,19 @@
 </div>
     <div class="panel-head">
       <div><h2 id="preview-title"><span id="product-name">{{ tr(product.name, product.ar) }}</span></h2><p> <bdi id="product-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></p><p id="preview-state" class="preview-state" aria-live="polite">{{ tr('Your current design','تصميمك الحالي') }}</p></div>
-      <div class="segmented" role="group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
-        <button id="model-mode" aria-pressed="false" hidden>{{ tr('On model','على العارضة') }}</button>
-        <button id="flat-mode" aria-pressed="true">{{ icon('image', 15) }}<span>{{ tr('Product','القطعة') }}</span></button>
-        <button id="mock-mode" aria-pressed="false">{{ icon('grid', 15) }}<span>{{ tr('Detail','التفاصيل') }}</span></button>
+      <div class="segmented" role="group" data-refinement="roving-group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
+        <button type="button" id="model-mode" aria-pressed="false" hidden>{{ icon('model', 16) }}<span>{{ tr('On model','على العارضة') }}</span></button>
+        <button type="button" id="flat-mode" aria-pressed="true">{{ icon('image', 16) }}<span>{{ tr('Product','القطعة') }}</span></button>
+        <button type="button" id="mock-mode" aria-pressed="false">{{ icon('grid', 16) }}<span>{{ tr('Detail','التفاصيل') }}</span></button>
       </div>
     </div>
     <div class="preview-surface">
       <div id="weave" class="weave"></div>
       <button type="button" id="inspect-text" hidden>{{ icon('zoom-in', 16) }}{{ tr('See lettering','تكبير الكتابة') }}</button>
       <div class="preview-zoom" role="group" aria-label="{{ tr('Zoom preview','تكبير المعاينة') }}">
-        <button type="button" id="zoom-out" class="zoom-control" aria-label="{{ tr('Zoom out','تصغير') }}" title="{{ tr('Zoom out','تصغير') }}">{{ icon('zoom-out', 16) }}</button>
+        <button type="button" id="zoom-out" class="zoom-control" aria-label="{{ tr('Zoom out','تصغير') }}">{{ icon('minus', 21) }}</button>
         <button type="button" id="zoom-reset" class="zoom-control zoom-readout" aria-label="{{ tr('Fit product to view','ملاءمة القطعة للعرض') }}" title="{{ tr('Fit to view','ملاءمة للعرض') }}">{{ icon('focus', 16) }}<span id="zoom-level">100%</span></button>
-        <button type="button" id="zoom-in" class="zoom-control" aria-label="{{ tr('Zoom in','تكبير') }}" title="{{ tr('Zoom in','تكبير') }}">{{ icon('zoom-in', 16) }}</button>
+        <button type="button" id="zoom-in" class="zoom-control" aria-label="{{ tr('Zoom in','تكبير') }}">{{ icon('plus', 21) }}</button>
       </div>
     </div>
     <div class="preview-tools">
@@ -87,41 +87,64 @@
           </div>
         </section>
         <section id="editor-pattern" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-pattern" hidden>
-          <h3 tabindex="-1">{{ tr('Choose a pattern','اختر زخرفة') }}</h3>
-          <div class="editor-field" id="pattern-library">
-            <p class="editor-label" id="pattern-label">{{ tr('Starting patterns','أنماط البداية') }}</p>
-            <div id="pattern-presets" class="pattern-presets" role="group" aria-labelledby="pattern-label" data-refinement="roving-group"></div>
-          </div>
-          <details id="band-editor" class="band-editor">
-            <summary>{{ icon('sliders-horizontal', 18) }}<span>{{ tr('Customize the bands','خصّص الأشرطة') }}</span><span id="band-count" class="band-count"></span>{{ icon('chevron', 15) }}</summary>
-            <div class="band-editor-body">
-              <div class="band-editor-section">
-                <div class="band-editor-heading">
-                  <p class="editor-label" id="band-picker-label">{{ tr('Choose a band','اختر شريطاً') }}</p>
-                  <button class="band-add" type="button" id="band-add">{{ icon('plus', 15) }}{{ tr('Add band','أضف شريطاً') }}</button>
-                </div>
-                <div id="band-selectors" class="band-selectors" role="group" aria-labelledby="band-picker-label" data-refinement="roving-group"></div>
+          <h3 id="pattern-label" tabindex="-1">{{ tr('Choose a pattern','اختر زخرفة') }}</h3>
+          <div id="pattern-presets" class="pattern-presets" role="group" aria-labelledby="pattern-label" data-refinement="roving-group"></div>
+          <div id="band-editor">
+            <div class="band-picker">
+              <div class="band-row">
+                <p id="band-picker-label">{{ tr('Edit band','تعديل الشريط') }}</p>
+                <button class="band-add" type="button" id="band-add">{{ icon('plus', 16) }}<span>{{ tr('Add band','أضف شريطاً') }}</span></button>
               </div>
-              <div id="band-controls">
-                <button id="edit-band-lettering" type="button" class="band-lettering-link" hidden>{{ tr('Edit the text on this band','عدّل النص على هذا الشريط') }}{{ icon('arrow', 15) }}</button>
-                <div class="band-editor-section" id="band-shape-field">
-                  <p class="editor-label" id="band-shape-label">{{ tr('Shape','الشكل') }}</p>
-                  <div id="band-shapes" class="band-shapes" role="group" aria-labelledby="band-shape-label" data-refinement="roving-group"></div>
+              <div id="band-selectors" role="group" aria-labelledby="band-picker-label" data-refinement="roving-group"></div>
+            </div>
+            <button type="button" id="band-restore" class="band-add" hidden>{{ icon('undo', 16) }}{{ tr('Restore bands','استعادة الأشرطة') }}</button>
+            <div id="band-controls">
+              <button id="edit-band-lettering" type="button" class="band-lettering-link" hidden>{{ tr('Edit the text on this band','عدّل النص على هذا الشريط') }}{{ icon('arrow', 15) }}</button>
+              <div id="band-shapes" role="group" aria-label="{{ tr('Shape','الشكل') }}" data-refinement="roving-group">
+                {% for key, path in [
+                  ('diamond', 'M12 1 22 12 12 23 2 12Z M12 6 6.5 12 12 18 17.5 12Z M12 9 15 12 12 15 9 12Z'),
+                  ('chevron', 'M1 3H6L14 12 6 21H1L9 12Z M10 3H15L23 12 15 21H10L18 12Z'),
+                  ('stripe', 'M3 3H7V21H3Z M10 3H12V21H10Z M15 3H21V21H15Z'),
+                  ('step', 'M1 10H6V7H11V4H16V1H22V23H16V20H11V17H6V14H1Z')
+                ] %}
+                <button type="button" class="band-shape" id="band-shape-{{ key }}" data-motif="{{ key }}">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="{{ path }}"/></svg>
+                  <span></span>
+                </button>
+                {% endfor %}
+              </div>
+              <div class="band-row">
+                <div>
+                  <p class="editor-label" id="band-color-label">{{ tr('Color','اللون') }}</p>
+                  <p id="band-color-name" role="status"></p>
                 </div>
-                <div class="band-editor-section">
-                  <div class="band-editor-heading">
-                    <p class="editor-label" id="band-color-label">{{ tr('Color','اللون') }}</p>
-                    <p id="band-color-name" class="band-color-name" role="status"></p>
+                <div id="band-colors" role="group" aria-labelledby="band-color-label" data-refinement="roving-group"></div>
+              </div>
+              <div id="band-options" class="band-row">
+                <div id="band-repeat">
+                  <span class="editor-label" id="repeat-label">{{ tr('Repeat','التكرار') }}</span>
+                  <div class="band-stepper" role="group" aria-labelledby="repeat-label">
+                    <button type="button" id="repeat-less" aria-label="{{ tr('Decrease repeats','قلّل التكرار') }}">−</button>
+                    <output id="repeat"></output>
+                    <button type="button" id="repeat-more" aria-label="{{ tr('Increase repeats','زد التكرار') }}">+</button>
                   </div>
-                  <div id="band-colors" class="yarn-choices band-colors" role="group" aria-labelledby="band-color-label" data-refinement="roving-group"></div>
                 </div>
-                <details id="band-more" class="band-more">
-                  <summary><span>{{ tr('More options','خيارات إضافية') }}</span>{{ icon('chevron', 15) }}</summary>
-                  <div id="band-advanced" class="band-advanced"></div>
-                </details>
+                <label class="band-flip" id="band-flip">
+                  <span class="editor-label">{{ tr('Flip','اعكس') }}</span>
+                  <input type="checkbox" role="switch" id="mirror">
+                </label>
+              </div>
+              <div class="band-actions">
+                <div class="band-move">
+                  <button type="button" id="band-earlier" title="{{ tr('Move earlier','انقل للأمام') }}" aria-label="{{ tr('Move earlier','انقل للأمام') }}">{{ icon('arrow', 19) }}</button>
+                  <button type="button" id="band-later" title="{{ tr('Move later','انقل للخلف') }}" aria-label="{{ tr('Move later','انقل للخلف') }}">{{ icon('arrow', 19) }}</button>
+                </div>
+                <button type="button" id="band-copy" aria-label="{{ tr('Duplicate band','كرّر الشريط') }}">{{ icon('copy', 16) }}{{ tr('Duplicate','كرّر') }}</button>
+                <button type="button" id="band-remove" aria-label="{{ tr('Remove band','احذف الشريط') }}">{{ icon('trash', 16) }}{{ tr('Remove','احذف') }}</button>
+                <button type="button" id="band-clear" aria-label="{{ tr('Clear all bands','امسح جميع الأشرطة') }}">{{ tr('Clear all','مسح الكل') }}</button>
               </div>
             </div>
-          </details>
+          </div>
         </section>
         <section id="editor-lettering" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-lettering" hidden>
           <h3 tabindex="-1">{{ tr('Add woven text','أضف كتابة منسوجة') }}</h3>

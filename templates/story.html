@@ -45,7 +45,7 @@
     <a class="text-link" href="#craft-notes">{{ tr('About Al Sadu','عن السدو') }} {{ icon('arrow-down',16) }}</a>
   </header>
   <div class="market-products">
-    {% for key, image in [('scarf','scarf-sample.webp'),('dress','hooded-dress.webp'),('bookmark','bookmark-sample.webp'),('pillow','pillow-sample.webp')] %}
+    {% for key, image in [('scarf','scarf-sample.webp'),('dress','dress-shop.webp'),('bookmark','bookmark-sample.webp'),('pillow','pillow-rounded.webp')] %}
     {% set product=products[key] %}
     <a class="market-product" href="{{ url_for('studio',product=key) }}">
       {{ product_media('shop-' ~ key, samples[key], image, tr(product.name,product.ar), 'market-product-art') }}
