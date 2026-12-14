@@ -24,7 +24,6 @@
   let pan, lastFrame, lastFocus;
   const zoomSteps = [1, 1.5, 2, 3, 4, 6, 8, 10, 12];
   const zoomLimit = () => modelView && hasModel() ? 12 : 4;
-  let compareStarter = false;
   let busy = false;
   let fallbackSubmissionKey = null;
   let status = data.loaded ? t("Saved revision", "إصدار محفوظ") : t("Starter design", "تصميم أولي");
@@ -155,7 +154,6 @@
       next.inscription_band = Math.max(0, Math.min(next.inscription_band, next.bands.length - 1));
     }
     if (JSON.stringify(recipe) === JSON.stringify(next)) return;
-    compareStarter = false;
     back.push(clone(recipe));
     if (back.length > 80) back.shift();
     forward = [];
@@ -173,7 +171,6 @@
 
   function swapHistory(source, destination) {
     if (source.length === 0) return;
-    compareStarter = false;
     destination.push(recipe);
     recipe = source.pop();
     storeDraft();
@@ -483,9 +480,7 @@
         : version ? t("Unsaved changes · will save a new revision","تعديلات غير محفوظة · سيُحفظ إصدار جديد")
           : t("New design","تصميم جديد");
     }
-    $("preview-state").textContent = compareStarter
-      ? t("Starter design","التصميم الأولي")
-      : t("Your current design","تصميمك الحالي");
+    $("preview-state").textContent = t("Your current design","تصميمك الحالي");
     document.querySelectorAll("[data-product]").forEach(button => {
       button.setAttribute("aria-pressed",String(button.dataset.product === recipe.product));
     });
@@ -497,11 +492,7 @@
     $("model-mode").setAttribute("aria-pressed", String(onModel));
     $("flat-mode").setAttribute("aria-pressed", String(!detail && !onModel));
     $("mock-mode").setAttribute("aria-pressed", String(detail));
-    $("compare-mode").setAttribute("aria-pressed",String(compareStarter));
-    $("compare-mode").textContent = compareStarter ? t("My design","تصميمي") : t("Compare","قارن");
-    $("compare-mode").setAttribute("aria-label",compareStarter
-      ? t("Return to your design","عد إلى تصميمك")
-      : t("Compare with starter","قارن بالتصميم الأولي"));
+
   }
 
   const previewTarget = $("weave");
@@ -510,7 +501,7 @@
   function paintCurrentPreview() {
     if (!previewViewport?.width || !previewViewport.height) return;
     const target = previewTarget;
-    const displayedRecipe = compareStarter ? data.starters[recipe.product] : recipe;
+    const displayedRecipe = recipe;
     const product = products[recipe.product];
     const productName = t(product.name, product.ar);
     const model = modelView && hasModel();
@@ -519,9 +510,7 @@
     const focus = [productName, model, detail, personalized, displayedRecipe.inscription_band].join("/");
     if (lastFocus !== focus || zoom === 1) pan = null;
     lastFocus = focus;
-    const designLabel = compareStarter
-      ? t(`Starter ${productName.toLowerCase()} design`,`معاينة التصميم الأولي: ${productName}`)
-      : t(`Live ${productName.toLowerCase()} design`,`معاينة تصميم ${productName}`);
+    const designLabel = t(`Live ${productName.toLowerCase()} design`,`معاينة تصميم ${productName}`);
     const label = model ? designLabel + t(" on a model", " على العارضة") : designLabel;
     const ticket = ++previewRender;
     target.setAttribute("aria-busy","true");
@@ -683,10 +672,6 @@
   }
 
   async function save(openLink) {
-    if (compareStarter) {
-      compareStarter = false;
-      updatePreview();
-    }
     await flushDrafts();
     const payload = draftPayload();
     const oldScope = draftScope(payload);
@@ -729,7 +714,6 @@
       updatePreview();
     };
   }
-  $("compare-mode").onclick = () => { compareStarter = !compareStarter; updatePreview(); };
   $("zoom-in").onclick = () => setZoom(zoomSteps.find(step => step > zoom) ?? zoomLimit());
   $("zoom-out").onclick = () => setZoom(zoomSteps.findLast(step => step < zoom) ?? 1);
   $("zoom-reset").onclick = () => setZoom(1);
