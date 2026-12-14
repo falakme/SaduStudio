@@ -155,11 +155,14 @@ def check_preview_retry(browser, base_url, evidence):
     failures = []
     page.on("pageerror", lambda error: failures.append(str(error)))
     requests = 0
+    # Layout changes can trigger another paint during the initial page load.
+    # Keep the image offline until the user can actually press Retry.
+    offline = True
 
     def load_artwork(route):
         nonlocal requests
         requests += 1
-        if requests == 1:
+        if offline:
             route.abort()
         else:
             route.continue_()
@@ -169,6 +172,7 @@ def check_preview_retry(browser, base_url, evidence):
     retry = page.get_by_role("button", name="Try preview again")
     expect(retry).to_be_visible()
     page.screenshot(path=evidence / "preview-error-en.png")
+    offline = False
     retry.click()
     expect(page.locator("#weave canvas")).to_be_visible()
     expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
