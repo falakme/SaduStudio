@@ -463,6 +463,7 @@
   const previewTarget = $("weave");
   let previewViewport;
   let previewRender = 0;
+  let lastPreviewView;
   function paintCurrentPreview() {
     if (!previewViewport?.width || !previewViewport.height) return;
     const target = previewTarget;
@@ -472,7 +473,8 @@
     const model = modelView && hasModel();
     const personalized = model && !!displayedRecipe.inscription?.trim();
     $("inspect-text").hidden = !personalized || zoom !== 1;
-    const focus = [productName, model, detail, personalized, displayedRecipe.inscription_band].join("/");
+    const view = [displayedRecipe.product, model, detail].join("/");
+    const focus = [view, personalized, displayedRecipe.inscription_band].join("/");
     if (lastFocus !== focus || zoom === 1) pan = null;
     lastFocus = focus;
     const designLabel = t(`Live ${productName.toLowerCase()} design`,`معاينة تصميم ${productName}`);
@@ -492,6 +494,10 @@
     window.SaduWeave.paint(target, displayedRecipe, colors, options).then(frame => {
       if (ticket !== previewRender) return;
       lastFrame = frame;
+      if (lastPreviewView && lastPreviewView !== view && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+        target.querySelector("canvas")?.animate([{opacity: .55}, {opacity: 1}], {duration: 230, easing: "ease-out"});
+      }
+      lastPreviewView = view;
       target.querySelector(".preview-message")?.remove();
       target.setAttribute("aria-busy","false");
       target.classList.remove("preview-error");

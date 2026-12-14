@@ -34,11 +34,58 @@ def assert_no_horizontal_overflow(page, width, locale):
     assert metrics["doc"] <= width and metrics["body"] <= width, f"{locale} {width}px horizontal overflow: {metrics}"
 
 
+def check_opening(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="no-preference")
+    page.goto(BASE_URL, wait_until="domcontentloaded")
+    opening = page.locator(".loom-opening")
+    expect(opening).to_be_visible()
+    expect(opening.locator("button")).to_have_count(0)
+    # A decorative animation ending must not remove the splash before its fade.
+    page.wait_for_function("""() => {
+        const title = document.querySelector('.loom-place');
+        return title && getComputedStyle(title).opacity === '1';
+    }""", timeout=4000)
+    expect(opening).to_have_css("opacity", "1")
+    page.screenshot(path=EVIDENCE / "opening-mobile.png")
+    page.wait_for_function("""() => {
+        const intro = document.querySelector('.loom-opening');
+        return intro && Number(getComputedStyle(intro).opacity) < 0.8;
+    }""", timeout=4500)
+    expect(opening).to_have_count(0, timeout=2000)
+    expect(page.locator(".product-media-frame canvas")).to_have_count(4)
+    page.reload()
+    expect(opening).to_have_count(0)
+    # Returning to a section should not replay its animation.
+    page.evaluate("""() => {
+        window.reveals = 0;
+        document.querySelector('.market-story').addEventListener('animationstart', event => {
+            if (event.target === event.currentTarget) window.reveals++;
+        });
+    }""")
+    notes = page.locator(".market-story")
+    notes.scroll_into_view_if_needed()
+    page.wait_for_function("() => window.reveals === 1", timeout=2000)
+    notes.evaluate("el => Promise.all(el.getAnimations().map(animation => animation.finished))")
+    page.locator(".market-hero").scroll_into_view_if_needed()
+    expect(notes).not_to_be_in_viewport()
+    notes.scroll_into_view_if_needed()
+    expect(notes).to_be_in_viewport()
+    notes.evaluate("el => Promise.all(el.getAnimations().map(animation => animation.finished))")
+    assert page.evaluate("window.reveals") == 1
+    page.goto(BASE_URL + "/?intro=1")
+    opening.click()
+    expect(opening).to_have_count(0, timeout=1500)
+    expect(page.locator(".product-media-frame canvas")).to_have_count(4)
+    page.close()
+
+
 def check_locale(browser, locale):
     page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(BASE_URL, wait_until="networkidle")
+    expect(page.locator(".loom-opening")).to_have_count(0)
+    expect(page.locator(".market-hero-copy")).to_have_css("animation-name", "none")
     if locale == "ar":
         page.locator('form[action="/language"] button').click()
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
@@ -99,6 +146,7 @@ def run():
         executable=os.environ.get("CHROMIUM_PATH")
         engine = os.environ.get("SADU_BROWSER", "chromium")
         browser = getattr(playwright, engine).launch(executable_path=executable if engine == "chromium" else None)
+        check_opening(browser)
         for locale in LOCALES:
             check_locale(browser,locale)
         check_fallback(browser)

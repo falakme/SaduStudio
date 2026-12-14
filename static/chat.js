@@ -24,9 +24,18 @@
     }
     const nearBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 80;
     if (incoming.innerHTML !== timeline.innerHTML) {
+      const hasNewMessage = Number(incoming.dataset.lastId) > Number(timeline.dataset.lastId);
       timeline.replaceChildren(...incoming.childNodes);
       timeline.dataset.lastId = incoming.dataset.lastId;
-      if (forceScroll || nearBottom) scrollToBottom();
+      if (forceScroll || nearBottom) {
+        scrollToBottom();
+        if (hasNewMessage && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+          timeline.querySelector('.chat-thread li:last-child')?.animate(
+            [{opacity: .3, transform: 'translateY(6px)'}, {opacity: 1, transform: 'translateY(0)'}],
+            {duration: 220, easing: 'ease-out'}
+          );
+        }
+      }
     }
   }
 

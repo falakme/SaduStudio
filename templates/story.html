@@ -2,12 +2,19 @@
 {% from "components.html" import icon, product_media with context %}
 {% block title %}{{ tr('Sadu Studio · Contemporary Al Sadu','استوديو السدو · سدو معاصر') }}{% endblock %}
 {% block head %}
+<link rel="preload" href="{{ url_for('static', filename='fonts/noto-sans-arabic.ttf' if lang == 'ar' else 'fonts/instrument-serif.woff2') }}" as="font" crossorigin>
 <link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}">
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 {% endblock %}
 {% block opening %}
-<div class="loom-opening" aria-hidden="true">
-  <div>{{ icon('logo',46) }}{{ tr('Sadu Studio','استوديو السدو') }}</div>
+<div class="loom-opening" aria-hidden="true" hidden>
+  <div class="loom-band"></div>
+  <div class="loom-signature">
+    <div class="loom-emblem">{{ icon('logo', 58) }}</div>
+    <div class="loom-title">{{ tr('Sadu Studio','استوديو السدو') }}</div>
+    <div class="loom-place">{{ tr('Liwa','ليوا') }}<i></i>{{ tr('Al Dhafra','الظفرة') }}</div>
+  </div>
+  <div class="loom-band loom-band-bottom"></div>
 </div>
 <script src="{{ url_for('static',filename='opening.js') }}"></script>
 {% endblock %}

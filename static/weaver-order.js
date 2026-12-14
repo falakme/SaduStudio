@@ -9,6 +9,6 @@
     event.preventDefault();
     const error = document.getElementById('finish-photo-error');
     error.hidden = false;
-    error.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    error.scrollIntoView({block: 'nearest'});
   });
 })();

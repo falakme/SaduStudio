@@ -44,20 +44,6 @@
 .top .lang-btn { color: var(--nav-ink); }
 .top :focus-visible { outline-color: #e2b897; }
 .foot { border-top-color: var(--atelier-hairline); }
-.button, .icon-btn, .plain-btn, summary, .segmented button {
-  transition: background-color var(--atelier-move), color var(--atelier-move),
-              border-color var(--atelier-move), opacity var(--atelier-move);
-}
-.button:active:not(:disabled), .icon-btn:active:not(:disabled) { translate: 0 1px; }
-dialog[open] { animation: atelier-dialog-in 180ms cubic-bezier(.2,.7,.25,1) both; }
-@keyframes atelier-dialog-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .button, .icon-btn, .plain-btn, .segmented button, .top .nav-link, summary { transition: none; }
-  dialog[open] { animation: none; }
-}
 @media (max-width: 620px) {
   .top .top-inner { gap: 3px 12px; padding-block: 10px 3px; }
   .top .brand { font-size: clamp(22px, 6vw, 27px); }
@@ -70,13 +56,6 @@ dialog[open] { animation: atelier-dialog-in 180ms cubic-bezier(.2,.7,.25,1) both
     gap: 0;
   }
   .top .top-inner nav .nav-link { padding-inline: 5px; font-size: 11px; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .page-studio #main { animation: atelier-arrival 160ms ease-out both; }
-}
-@keyframes atelier-arrival {
-  from { opacity: .84; }
-  to { opacity: 1; }
 }
 .atelier-error {
   display: grid;

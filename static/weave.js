@@ -805,6 +805,10 @@
     };
   }
   window.SaduWeave={paint, bandSwatch, patternSwatch, texture, cancel: target => renders.delete(target)};
+
+  // Project the shop canvases during the still title hold. Skipping the
+  // opening cancels its animations, so both outcomes must start rendering.
+  const entrance = document.querySelector(".loom-place")?.getAnimations()[0];
   document.querySelectorAll("[data-weave]").forEach(target => {
     const data = JSON.parse(document.getElementById(target.dataset.weave).textContent);
     const options = {label: target.dataset.label, detail: target.hasAttribute("data-weave-detail"),
@@ -814,12 +818,15 @@
       return;
     }
     const status = target.querySelector('[role="status"]');
-    new ResizeObserver(([entry]) => {
+    const observer = new ResizeObserver(([entry]) => {
       const viewport = entry.contentRect;
       if (!viewport.width || !viewport.height) return;
       paint(target, data.recipe, data.colors, {...options, viewport}).catch(() => {
         if (status?.isConnected) status.textContent = target.dataset.weaveError;
       });
-    }).observe(target);
+    });
+    const observe = () => observer.observe(target);
+    if (entrance && options.shop) entrance.finished.then(observe, observe);
+    else observe();
   });
 })();
