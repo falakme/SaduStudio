@@ -447,7 +447,8 @@
         : version ? t("Unsaved changes · will save a new revision","تعديلات غير محفوظة · سيُحفظ إصدار جديد")
           : t("New design","تصميم جديد");
     }
-    $("preview-state").textContent = t("Your current design","تصميمك الحالي");
+    $("preview-state").textContent = t(...colors[recipe.palette[0]]) + " · " +
+      t(`${recipe.bands.length} bands`, `${recipe.bands.length} أشرطة`);
     document.querySelectorAll("[data-product]").forEach(button => {
       button.setAttribute("aria-pressed",String(button.dataset.product === recipe.product));
     });
@@ -545,6 +546,7 @@
     zoom = Math.min(zoom, zoomLimit());
     previewTarget.classList.toggle("zoomed", zoom > 1);
     $("zoom-level").textContent = `${Math.round(zoom*100)}%`;
+    $("pan-note").hidden = zoom <= 1;
     $("zoom-out").disabled = zoom <= 1;
     $("zoom-in").disabled = zoom >= zoomLimit();
   }
@@ -579,6 +581,9 @@
     }
     if (zoom === 1) return;
     const dx = event.clientX - previous.clientX, dy = event.clientY - previous.clientY;
+    panBy(dx, dy);
+  };
+  function panBy(dx, dy) {
     const {width, height} = previewViewport;
     if (lastFrame) {
       const move = (value, delta, span) => Math.max(span/2, Math.min(1-span/2, value - delta*span));
@@ -712,6 +717,16 @@
   }
   $("zoom-in").onclick = () => setZoom(zoomSteps.find(step => step > zoom) ?? zoomLimit());
   $("zoom-out").onclick = () => setZoom(zoomSteps.findLast(step => step < zoom) ?? 1);
+  previewTarget.addEventListener("keydown", event => {
+    if (event.target !== previewTarget || event.ctrlKey || event.metaKey || event.altKey) return;
+    const delta = {ArrowLeft:[48,0], ArrowRight:[-48,0], ArrowUp:[0,48], ArrowDown:[0,-48]};
+    if (event.key === "+" || event.key === "=") $("zoom-in").click();
+    else if (event.key === "-") $("zoom-out").click();
+    else if (event.key === "0") setZoom(1);
+    else if (zoom > 1 && delta[event.key]) panBy(...delta[event.key]);
+    else return;
+    event.preventDefault();
+  });
   $("zoom-reset").onclick = () => setZoom(1);
   $("inspect-text").onclick = () => setZoom(recipe.product === "dress" ? 6 : 4);
   const editorTabs = [...$("editor-steps").querySelectorAll('[role="tab"]')];
@@ -884,7 +899,26 @@
     if (isMobileEditorOpen()) closeMobileEditor();
     updateRequestDelivery();
     $("request-error").hidden = true;
+    const preview = $("review-preview");
+    preview.textContent = t("Loading preview…", "جارٍ تحميل المعاينة…");
     $("request-dialog").showModal();
+    $("request-dialog").scrollTop = 0;
+    const label = $("request-product").textContent;
+    window.SaduWeave.paint(preview, recipe, colors, {label, viewport: {
+      width: preview.clientWidth, height: preview.clientHeight
+    }}).catch(() => {
+      preview.textContent = t("Preview unavailable. Reopen to retry.", "المعاينة غير متاحة. أعد الفتح للمحاولة مجدداً.");
+    });
+    const yarnName = index => t(...colors[recipe.palette[index]]);
+    $("review-yarns").replaceChildren(...recipe.palette.map((color, i) => el("li", {}, [
+      el("span", {class: `yarn-chip yarn-${color}`}), t(...yarnLabels[i]), " · ", yarnName(i)
+    ])));
+    $("review-bands").replaceChildren(...recipe.bands.map((band, i) => {
+      const description = textOnBand(i) ? t("Woven text", "كتابة منسوجة")
+        : shapeName(band.motif) + " × " + band.repeat + (band.mirror ? t(" · Flipped", " · معكوس") : "");
+      return el("li", {}, [window.SaduWeave.bandSwatch(band, recipe.palette, colors, textOnBand(i)),
+        description, " · ", yarnName(band.color)]);
+    }));
   }
   const requestRoute = $("request-route"), requestAddress = $("request-address"), requestRegion = $("request-region");
   const deliveryDraftKey = `sadu-delivery:${data.order || "new"}`;
@@ -925,6 +959,9 @@
     busy = true;
     const submit = event.currentTarget.querySelector('button[type="submit"]');
     submit.disabled = true;
+    $("sending").hidden = false;
+    $("sending").textContent = data.authenticated ? t("Sending your design…","جارٍ إرسال تصميمك…")
+      : t("Saving before sign-in…","جارٍ الحفظ قبل تسجيل الدخول…");
     $("request-error").hidden = true;
     try {
       if (!data.authenticated) {
@@ -942,6 +979,7 @@
     } finally {
       busy = false;
       submit.disabled = false;
+      $("sending").hidden = true;
     }
   };
 
@@ -962,10 +1000,49 @@
     // Start the final requests even if an earlier autosave is waiting for its response.
     writeDrafts([...pendingDrafts]);
   });
+  // Wait for server drafts before changing language. Use the current product
+  // and design URL even when the session began with an exact resume link.
+  const languageForm = document.querySelector("form[action='/language']");
+  languageForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    const destination = new URL(data.studioUrl, location.origin);
+    if (data.order) destination.searchParams.set("order", data.order);
+    else if (design) destination.searchParams.set("design", design);
+    else destination.searchParams.set("product", recipe.product);
+    destination.searchParams.set("step", editorStep);
+    destination.searchParams.set("mode", detail ? "detail" : modelView ? "model" : "flat");
+    destination.searchParams.set("zoom", zoom);
+    destination.searchParams.set("band", selected);
+    destination.searchParams.set("yarn", selectedYarn);
+    if (data.exact && location.pathname.startsWith("/resume/") && JSON.stringify(recipe) === savedRecipeFingerprint) {
+      destination.pathname = location.pathname;
+      const revision = new URL(location.href).searchParams.get("r");
+      if (revision) destination.searchParams.set("r", revision);
+      destination.searchParams.delete("product");
+      destination.searchParams.delete("design");
+    }
+    const saved = await flushDrafts();
+    busy = false;
+    if (saved) {
+      languageForm.elements.back.value = destination.pathname + destination.search;
+      languageForm.submit();
+    } else {
+      report(new Error(t("Save failed. Try switching language again.", "تعذّر حفظ التصميم. حاول تغيير اللغة مجدداً.")), "studio-alert");
+    }
+  });
   readDraft();
+  const view = new URLSearchParams(location.search);
+  const position = (name, count) => Math.max(0, Math.min(count - 1, Number(view.get(name)) | 0));
+  selected = position("band", recipe.bands.length);
+  selectedYarn = position("yarn", recipe.palette.length);
+  detail = view.get("mode") === "detail";
+  modelView = !detail && view.get("mode") !== "flat";
+  zoom = Math.max(1, Math.min(zoomLimit(), Number(view.get("zoom")) || 1));
   draw();
-  const requested = new URLSearchParams(location.search);
-  if (data.authenticated && requested.get("review") === "1") {
+  openEditorStep(position("step", editorTabs.length));
+  if (data.authenticated && view.get("review") === "1") {
     reviewDesign();
   }
 })();

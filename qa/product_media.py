@@ -80,6 +80,7 @@ def check_opening(browser):
         return intro && Number(getComputedStyle(intro).opacity) < 0.8;
     }""", timeout=4500)
     expect(opening).to_have_count(0, timeout=2000)
+    page.locator("#sample-mode").click()
     expect(page.locator(".product-media-frame canvas")).to_have_count(4)
     page.reload()
     expect(opening).to_have_count(0)
@@ -103,6 +104,7 @@ def check_opening(browser):
     page.goto(BASE_URL + "/?intro=1")
     opening.click()
     expect(opening).to_have_count(0, timeout=1500)
+    page.locator("#sample-mode").click()
     expect(page.locator(".product-media-frame canvas")).to_have_count(4)
     page.close()
 
@@ -121,6 +123,26 @@ def check_locale(browser, locale):
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
     else:
         expect(page.locator("html")).to_have_attribute("dir", "ltr")
+    # The campaign and the renderer are separate views with independent costs.
+    expect(page.locator(".study-photo")).to_have_count(4)
+    expect(page.locator(".product-media")).to_have_count(0)
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r => /seen.mp4|warp.png|weave.js/.test(r.name))")
+    for width in VIEWPORTS:
+        page.set_viewport_size({"width": width, "height": 900})
+        assert_no_horizontal_overflow(page, width, locale)
+        if width in (390, 768, 1440):
+            page.screenshot(path=EVIDENCE / f"collection-{locale}-{width}.png", full_page=True, animations="disabled")
+    page.locator(".film-link").click()
+    expect(page.locator("#film")).to_be_visible()
+    page.wait_for_function("() => document.querySelector('video').currentTime > 0")
+    page.keyboard.press("Escape")
+    expect(page.locator(".film-link")).to_be_focused()
+    page.wait_for_function("""() => {
+        const v = document.querySelector('video');
+        return v.paused && !v.hasAttribute('src');
+    }""", timeout=2000)
+    page.locator("#sample-mode").click()
+    expect(page.locator("#sample-mode")).to_have_attribute("aria-pressed", "true")
     for width in VIEWPORTS:
         page.set_viewport_size({"width": width, "height": 900})
         page.wait_for_timeout(100)
@@ -155,6 +177,7 @@ def check_fallback(browser):
     # Fail the scarf warp while keeping its reference photograph available.
     page.route("**/scarf-warp.png*", lambda route: route.abort())
     page.goto(BASE_URL,wait_until="networkidle")
+    page.locator("#sample-mode").click()
     frame = page.locator('[data-weave="shop-scarf"]')
     expect(frame.locator("[role=status]")).to_contain_text("Showing the reference image.")
     assert frame.locator("img").evaluate("img => img.complete && img.naturalWidth > 0")
@@ -164,6 +187,7 @@ def check_fallback(browser):
     page.screenshot(path=EVIDENCE / "fallback-en.png",full_page=True,animations="disabled")
     page.route("**/scarf-sample.webp*", lambda route: route.abort())
     page.reload(wait_until="networkidle")
+    page.locator("#sample-mode").click()
     expect(frame.locator(".product-media-unavailable")).to_have_text("Preview unavailable")
     assert_no_horizontal_overflow(page, 390, "en")
     assert not errors, errors

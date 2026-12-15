@@ -16,10 +16,6 @@
   <div class="atelier-title">
     <h1>{{ tr('Design your textile','صمّم قطعتك') }}</h1>
   </div>
-</header>
-<div id="studio-alert" class="warning" role="alert" hidden></div>
-<div class="studio-grid">
-  <section class="panel preview-panel" aria-labelledby="preview-title">
     <div id="product-picker" class="product-picker" role="group" aria-label="{{ tr('Choose what to design','اختر ما تريد تصميمه') }}" data-refinement="roving-group">
   {% for key, option in products.items() %}
   <button type="button" data-product="{{ key }}" aria-pressed="{{ 'true' if boot.recipe.product == key else 'false' }}">
@@ -27,6 +23,10 @@
   </button>
   {% endfor %}
 </div>
+</header>
+<div id="studio-alert" class="warning" role="alert" hidden></div>
+<div class="studio-grid">
+  <section class="panel preview-panel" aria-labelledby="preview-title">
     <div class="panel-head">
       <div><h2 id="preview-title"><span id="product-name">{{ tr(product.name, product.ar) }}</span></h2><p> <bdi id="product-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></p><p id="preview-state" class="preview-state" aria-live="polite">{{ tr('Your current design','تصميمك الحالي') }}</p></div>
       <div class="segmented" role="group" data-refinement="roving-group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
@@ -36,12 +36,14 @@
       </div>
     </div>
     <div class="preview-surface">
-      <div id="weave" class="weave"></div>
+      <div id="weave" class="weave" tabindex="0" aria-describedby="pan-help"></div>
+      <span id="pan-help" class="sr-only">{{ tr('Zoom with plus or minus. Drag or use arrow keys to pan. Press 0 to fit.','كبّر وصغّر بمفتاحي الجمع والطرح. اسحب أو استخدم الأسهم للتنقّل واضغط 0 للعودة للحجم الأصلي.') }}</span>
       <div class="preview-reference">
         <img src="{{ url_for('static',filename=reference_images[boot.recipe.product]) }}" alt="{{ tr(product.name,product.ar) }}" loading="lazy">
         <a href="{{ request.full_path.rstrip('?') }}">{{ tr('Reference photo · Reload live preview','صورة مرجعية · إعادة تحميل المعاينة') }}</a>
       </div>
       <button type="button" id="inspect-text" hidden>{{ icon('zoom-in', 16) }}{{ tr('See lettering','تكبير الكتابة') }}</button>
+      <span id="pan-note" hidden>{{ tr('Drag or use arrows to explore','اسحب أو استخدم الأسهم للتنقل') }}</span>
       <div class="preview-zoom" role="group" aria-label="{{ tr('Zoom preview','تكبير المعاينة') }}">
         <button type="button" id="zoom-out" class="zoom-control" aria-label="{{ tr('Zoom out','تصغير') }}">{{ icon('minus', 21) }}</button>
         <button type="button" id="zoom-reset" class="zoom-control zoom-readout" aria-label="{{ tr('Fit product to view','ملاءمة القطعة للعرض') }}" title="{{ tr('Fit to view','ملاءمة للعرض') }}">{{ icon('focus', 16) }}<span id="zoom-level">100%</span></button>
@@ -210,16 +212,26 @@
   <button id="copy-link" type="button" class="button primary wide">{{ icon('link', 17) }}{{ tr('Copy link','نسخ الرابط') }}</button>
 </dialog>
 
-<dialog id="request-dialog">
-  <div class="dialog-head"><h2>{{ tr('Ask a weaver','اطلب من حرفية') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
+<dialog id="request-dialog" aria-labelledby="review-title">
+  <div class="dialog-head"><h2 id="review-title">{{ tr('Review your commission','راجع طلبك') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
+  <div class="review-layout">
+    <div>
+      <div id="review-preview" role="status"></div>
+      <details class="review-spec">
+        <summary>{{ tr('Yarns & band sequence','الخيوط وترتيب الأشرطة') }}</summary>
+        <ul id="review-yarns"></ul>
+        <ol id="review-bands"></ol>
+      </details>
+    </div>
+    <div>
   <div class="request-summary">
-    <span class="request-summary-label">{{ tr('Your design','تصميمك') }}</span>
+
     <strong id="request-product">{{ tr(product.name, product.ar) }}</strong>
     <span id="request-design-note">{{ tr('Current saved revision will be reviewed with your request.','ستتم مراجعة الإصدار الحالي مع طلبك.') }}</span>
     <dl class="review-facts">
       <div><dt>{{ tr('Dimensions','الأبعاد') }}</dt><dd><bdi id="request-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
-      <div><dt>{{ tr('Price estimate','السعر التقديري') }}</dt><dd id="request-estimate">{{ aed(product.item) }}</dd></div>
-      <div><dt>{{ tr('Making window','مدة النسج') }}</dt><dd id="request-window">{{ product.days|join('–') }} {{ tr('days','يوماً') }}</dd></div>
+      <div class="review-price"><dt>{{ tr('Price estimate','السعر التقديري') }}</dt><dd id="request-estimate">{{ aed(product.item) }}</dd></div>
+      <div class="review-days"><dt>{{ tr('Making window','مدة النسج') }}</dt><dd id="request-window">{{ product.days|join('–') }} {{ tr('days','يوماً') }}</dd></div>
       <div><dt>{{ tr('Personalization','التخصيص') }}</dt><dd><bdi id="request-personalization">{{ tr('None','لا يوجد') }}</bdi> <small id="request-lettering-placement" class="muted" hidden></small></dd></div>
       <div><dt>{{ tr('Design status','حالة التصميم') }}</dt><dd id="request-status">{{ tr('Starter design','تصميم أولي') }}</dd></div>
     </dl>
@@ -233,9 +245,12 @@
       <p class="delivery-note shipping-disclosure" hidden>{{ tr('Estimated base: AED 25 for the Gulf or AED 45 elsewhere, plus 5% of the item price, rounded up to AED 5. Customs duties and taxes are not included. Include the destination country in your address.','السعر التقديري يبدأ من ٢٥ د.إ للخليج أو ٤٥ د.إ لبقية العالم، بالإضافة إلى ٥٪ من سعر القطعة، ويُقرّب لأعلى إلى ٥ د.إ. لا يشمل الرسوم الجمركية والضرائب. أضف بلد الوجهة إلى العنوان.') }}</p>
       <label class="field-label request-address" for="request-address" hidden>{{ tr('Delivery address','عنوان التوصيل') }}<textarea id="request-address" name="address" rows="3" maxlength="500" placeholder="{{ tr('Country, city, street and building','البلد والمدينة والشارع والمبنى') }}"></textarea></label>
     </div>
-    <p class="request-next-step">{{ tr('Send your design · Hear from a weaver · Confirm your order','أرسل التصميم · انتظر رد الحرفية · أكّد طلبك') }}</p>
+    <p class="request-next-step">{{ tr('No payment now. This is a simulated commission.','لا يلزم الدفع الآن. هذا الطلب تجريبي.') }}</p>
     <p id="request-error" class="warning" role="alert" hidden></p>
+    <p id="sending" role="status" hidden></p>
     <button type="submit" class="button primary wide">{{ tr('Send design request','أرسل طلب التصميم') }}{{ icon('arrow', 18) }}</button>
   </form>
+    </div>
+  </div>
 </dialog>
 {% endblock %}

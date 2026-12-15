@@ -6,12 +6,11 @@
 <div class="weaver-page weaver-earnings">
   <a class="weaver-back" href="{{ url_for('seller') }}">{{ icon('arrow',17) }} {{ tr('Back to my work','العودة إلى أعمالي') }}</a>
   <header class="weaver-welcome"><div><p class="weaver-eyebrow">{{ tr('YOUR WEAVING DESK','منضدة النسج') }}</p><h1>{{ tr('Earnings','الأرباح') }}</h1><p>{{ tr('See the compensation attached to your accepted and completed work.', 'اطلعي على المقابل لأعمالك المقبولة والمكتملة.') }}</p></div></header>
-  <nav class="weaver-tabs" aria-label="{{ tr('Weaver pages','صفحات الحرفية') }}"><a href="{{ url_for('seller') }}">{{ tr('My work','أعمالي') }}</a><a class="selected" href="{{ url_for('maker_earnings') }}" aria-current="page">{{ tr('Earnings','الأرباح') }}</a></nav>
   <section class="weaver-earnings-total"><div><p>{{ tr('Completed work','الأعمال المكتملة') }}</p><strong>{{ aed(total) }}</strong></div><div><p>{{ tr('Expected from accepted work','المتوقع من الأعمال المقبولة') }}</p><strong>{{ aed(expected) }}</strong></div><p>{{ tr('No money has been paid.','لم يتم دفع أي أموال.') }}</p></section>
   {% if can_cashout %}
   <section class="weaver-cashout" aria-labelledby="cashout-title">
     <div><h2 id="cashout-title">{{ tr('Cash out','سحب الأرباح') }}</h2>
-    <p>{{ tr('Add your bank details and request a cash out for review. No money is transferred automatically.', 'أضيفي تفاصيلك البنكية وقدّمي طلب سحب للمراجعة. لا يتم تحويل الأموال تلقائياً.') }}</p></div>
+    <p>{{ tr('Use fictional bank details only. Cash out requests are simulated and no money is transferred.', 'استخدمي بيانات بنكية وهمية فقط. طلبات السحب للمحاكاة ولا تُحوّل أي مبالغ.') }}</p></div>
     {% if pending %}
     <p class="cashout-status" role="status">{{ tr('Cash-out request pending','طلب السحب قيد المراجعة') }} · {{ aed(pending.amount) }}</p>
     {% else %}

@@ -14,7 +14,7 @@
       <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('YOUR WEAVING GUIDE','دليل النسج') }}</p>
       <h1>{{ tr(product.name,product.ar) }}</h1>
     </div>
-    <div class="sheet-head-meta"><strong>{{ tr('Commission','الطلب') }} {{ row.id[:8]|upper }}</strong>{{ tr('Design revision','إصدار التصميم') }} r{{ row.revision }}<br>{{ tr('Studio rules','قواعد الاستوديو') }} v{{ recipe.rules_version }}</div>
+    <div class="sheet-head-meta"><strong>{{ tr('Commission','الطلب') }} <bdi>{{ row.id[:8]|upper }}</bdi></strong>{{ tr('Design revision','إصدار التصميم') }} r{{ row.revision }}<br>{{ tr('Studio rules','قواعد الاستوديو') }} v{{ recipe.rules_version }}</div>
   </header>
   <div class="sheet-toolbar">
     <p>{{ tr('Use this guide while weaving. It shows the saved design and the order of pattern bands.', 'استخدمي هذا الدليل أثناء النسج. يعرض التصميم المحفوظ وترتيب أشرطة النقشة.') }}</p>
@@ -32,7 +32,7 @@
           <div><dt>{{ tr('Edge picks','سطور الحافة') }}</dt><dd><bdi dir="ltr">{{ product.edge_picks }} × 2</bdi></dd></div>
         </dl>
         <h2>{{ tr('Yarn palette','ألوان الخيوط') }}</h2>
-        <p class="sheet-palette">{% for color in recipe.palette %}<span><bdi>{{ loop.index }}.</bdi> {{ tr(colors[color][0],colors[color][1]) }}</span>{% endfor %}</p>
+        <p class="sheet-palette">{% for color in recipe.palette %}<span><svg aria-hidden="true" width="18" height="18"><circle cx="9" cy="9" r="8" stroke="#0003" fill="{{ colors[color][2] }}"/></svg> <bdi>{{ loop.index }}.</bdi> {{ tr(colors[color][0],colors[color][1]) }}</span>{% endfor %}</p>
         {% if recipe.inscription %}<p class="sheet-note"><strong>{{ tr('Lettering to verify','تحققي من الكتابة') }}</strong> · <bdi>{{ recipe.inscription }}</bdi> · {% if recipe.inscription_band is defined %}{{ tr('Full band','شريط كامل') }} <bdi>{{ recipe.inscription_band + 1 }}</bdi>{% else %}{{ tr('Small tag','بطاقة صغيرة') }}{% endif %}</p>{% endif %}
       </section>
       <section class="sheet-specs">
@@ -40,9 +40,9 @@
         <p class="weaver-sequence-help">{{ tr('Follow the bands from top to bottom. The pick range shows where each band belongs in the design.', 'اتبعي الأشرطة من الأعلى إلى الأسفل. يوضح نطاق السطور موضع كل شريط في التصميم.') }}</p>
         <div class="table-scroll sheet-sequence">
           <table class="worksheet-table">
-            <thead><tr><th>{{ tr('Band','الشريط') }}</th><th>{{ tr('Motif','الزخرفة') }}</th><th>{{ tr('Repeats','التكرار') }}</th><th>{{ tr('Yarn','الخيط') }}</th><th>{{ tr('Pick range','نطاق السطور') }}</th></tr></thead>
+            <thead><tr><th scope="col">{{ tr('Band','الشريط') }}</th><th scope="col">{{ tr('Motif','الزخرفة') }}</th><th scope="col">{{ tr('Repeats','التكرار') }}</th><th scope="col">{{ tr('Yarn','الخيط') }}</th><th scope="col">{{ tr('Pick range','نطاق السطور') }}</th></tr></thead>
             <tbody>{% for band in bands %}
-              <tr><td data-label="{{ tr('Band','الشريط') }}"><bdi>{{ loop.index }}</bdi></td><td data-label="{{ tr('Motif','الزخرفة') }}">{% if band.lettering %}{{ tr('Text','كتابة') }} · <bdi>{{ band.lettering }}</bdi>{% else %}{{ tr(motifs[band.motif].name,motifs[band.motif].ar) }} v{{ band.motif_version }}{{ ' · ' ~ tr('mirrored','معكوس') if band.mirror }}{% endif %}</td><td data-label="{{ tr('Repeats','التكرار') }}">{% if band.lettering %}{{ tr('Full band','شريط كامل') }}{% else %}<bdi>{{ band.repeat }}</bdi>{% endif %}</td><td data-label="{{ tr('Yarn','الخيط') }}">{{ tr(colors[band.yarn][0],colors[band.yarn][1]) }}</td><td data-label="{{ tr('Pick range','نطاق السطور') }}"><bdi dir="ltr">{{ band.start }}–{{ band.end }}</bdi></td></tr>
+              <tr><td data-label="{{ tr('Band','الشريط') }}"><bdi>{{ loop.index }}</bdi></td><td data-label="{{ tr('Motif','الزخرفة') }}">{% if band.lettering %}{{ tr('Text','كتابة') }} · <bdi>{{ band.lettering }}</bdi>{% else %}{{ tr(motifs[band.motif].name,motifs[band.motif].ar) }} v{{ band.motif_version }}{{ ' · ' ~ tr('mirrored','معكوس') if band.mirror }}{% endif %}</td><td data-label="{{ tr('Repeats','التكرار') }}">{% if band.lettering %}{{ tr('Full band','شريط كامل') }}{% else %}<bdi>{{ band.repeat }}</bdi>{% endif %}</td><td data-label="{{ tr('Yarn','الخيط') }}"><svg aria-hidden="true" width="18" height="18"><circle cx="9" cy="9" r="8" stroke="#0003" fill="{{ colors[band.yarn][2] }}"/></svg> {{ tr(colors[band.yarn][0],colors[band.yarn][1]) }}</td><td data-label="{{ tr('Pick range','نطاق السطور') }}"><bdi dir="ltr">{{ band.start }}–{{ band.end }}</bdi></td></tr>
             {% endfor %}</tbody>
           </table>
         </div>

@@ -3,68 +3,79 @@
 {% block title %}{{ tr('Sadu Studio · Contemporary Al Sadu','استوديو السدو · سدو معاصر') }}{% endblock %}
 {% block head %}
 <link rel="preload" href="{{ url_for('static', filename='fonts/noto-sans-arabic.ttf' if lang == 'ar' else 'fonts/instrument-serif.woff2') }}" as="font" crossorigin>
-<link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}">
-<script src="{{ url_for('static', filename='weave.js') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='collection.css') }}">
+
 {% endblock %}
 {% block opening %}
 <div class="loom-opening" aria-hidden="true" hidden>
-  <div class="loom-band"></div>
+
   <div class="loom-signature">
-    <div class="loom-emblem">{{ icon('logo', 58) }}</div>
-    <div class="loom-title">{{ tr('Sadu Studio','استوديو السدو') }}</div>
+    <img class="loom-emblem" src="{{ url_for('static',filename='brand/Primary.svg') }}" width="255" height="143" alt="">
     <div class="loom-place">{{ tr('Liwa','ليوا') }}<i></i>{{ tr('Al Dhafra','الظفرة') }}</div>
   </div>
-  <div class="loom-band loom-band-bottom"></div>
+
 </div>
 <script src="{{ url_for('static',filename='opening.js') }}"></script>
 {% endblock %}
 {% block content %}
+<script defer src="{{ url_for('static', filename='collection.js') }}"></script>
 <section class="market-hero" aria-labelledby="shop-hero-title">
   <div class="market-hero-copy">
-    <div class="place-name">{{ tr('Liwa · Al Dhafra','ليوا · الظفرة') }}</div>
     <h1 id="shop-hero-title">{{ tr('The art of Al Sadu','فن السدو') }}</h1>
-    <p>{{ tr('Meet a weaving tradition passed down by the women of Liwa. Make it your own, thread by thread.', 'تعرّف على حرفة توارثتها نساء ليوا وصمّم قطعتك خيطاً بخيط.') }}</p>
+    <p>{{ tr('Choose your colours, compose a pattern and weave in a name. Design a personal textile to commission from a weaver in Liwa.', 'اختر ألوانك ونسّق نقوشك وأضف اسماً إلى النسيج. صمّم قطعة خاصة بك واطلب نسجها من حرفية في ليوا.') }}</p>
     <div class="hero-paths">
-      <a class="button market-cta" href="#shop">{{ tr('Design your piece','صمّم قطعتك') }}{{ icon('arrow',19) }}</a>
-      <a href="#heritage">{{ tr('Discover the craft','اكتشف الحرفة') }}{{ icon('arrow-down',17) }}</a>
+      <a class="button primary" href="#shop">{{ tr('Design your piece','صمّم قطعتك') }} {{ icon('arrow-down',18) }}</a>
+      <a class="film-link" href="{{ url_for('static', filename='collection/seen.mp4') }}" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor"/><path d="M8 6.5 14 10 8 13.5Z" fill="currentColor"/></svg>{{ tr('Watch film','شاهد الفيلم') }} <bdi>2:10</bdi></a>
     </div>
   </div>
+  <img class="hero-thread" alt="{{ tr('Burgundy folds with ivory diamonds and knotted fringe','ثنيات عنابية بنقوش معيّنة عاجية وأهداب معقودة') }}" width="1536" height="1024" fetchpriority="high"
+    src="{{ url_for('static',filename='collection/thread-1200.webp') }}"
+    srcset="{% for w in [720,1200,1536] %}{{ url_for('static',filename='collection/thread-' ~ w ~ '.webp') }} {{ w }}w{{ ', ' if not loop.last }}{% endfor %}" sizes="(max-width: 790px) 100vw, 56vw">
 </section>
-<nav class="market-category-nav" aria-label="{{ tr('Shop by textile','تسوّق حسب القطعة') }}">
-  {% for key in ('scarf','bookmark','dress','pillow') %}
-  <a href="{{ url_for('studio',product=key) }}">{{ tr(products[key].name,products[key].ar) }}</a>
-  {% endfor %}
-</nav>
-
-<section id="heritage" class="heritage-intro" aria-labelledby="heritage-title">
-  <div class="heritage-image"><img src="{{ url_for('static', filename='sadu-loom.webp') }}" alt="{{ tr('A ground loom and woven threads','نول أرضي وخيوط منسوجة') }}" loading="lazy"></div>
-  <div class="heritage-copy">
-    <p class="heritage-kicker">{{ tr('THE ART OF AL SADU','فن السدو') }}</p>
-    <h2 id="heritage-title">{{ tr('A story carried in every thread.','حكاية تحملها كل خيط.') }}</h2>
-    <p>{{ tr('Al Sadu is a traditional Bedouin weaving practice, shaped by the rhythms of desert life. On a ground loom, skilled hands transform natural fibres into strong, beautifully patterned textiles.', 'السدو فن نسج بدوي تقليدي تشكّل على إيقاع الحياة في الصحراء. وعلى النول الأرضي، تحوّل الأيدي الماهرة الألياف الطبيعية إلى منسوجات متينة غنية بالنقوش.') }}</p>
-    <a href="#craft-notes">{{ tr('Explore the craft','اكتشف الحرفة') }} {{ icon('arrow-down',16) }}</a>
-  </div>
-</section>
+<dialog id="film" aria-labelledby="film-title">
+  <form method="dialog"><strong id="film-title">{{ tr('Sadu Studio · English film','استوديو السدو · فيلم باللغة الإنجليزية') }}</strong>
+    <button autofocus>{{ tr('Close','إغلاق') }} ×</button>
+  </form>
+  <video controls playsinline preload="none"></video>
+</dialog>
 
 <section class="market-shop" id="shop" aria-labelledby="shop-title">
   <header>
     <h2 id="shop-title">{{ tr('Choose your textile','اختر قطعتك') }}</h2>
-    <a class="text-link" href="#craft-notes">{{ tr('About Al Sadu','عن السدو') }} {{ icon('arrow-down',16) }}</a>
+    <button id="sample-mode" data-renderer="{{ url_for('static',filename='weave.js') }}" aria-pressed="false" aria-controls="collection" hidden>{{ icon('layers',17) }}{{ tr('Studio previews','معاينات الاستوديو') }}</button>
   </header>
-  <div class="market-products">
-    {% for key, image in [('scarf','scarf-sample.webp'),('dress','dress-shop.webp'),('bookmark','bookmark-sample.webp'),('pillow','pillow-rounded.webp')] %}
+  {% set descriptions = {
+    'scarf': tr('Long bands, finished with fringe','شرائط طويلة وأهداب ناعمة'),
+    'pillow': tr('A square canvas for bold repeats','مساحة مربّعة لتكرار النقوش'),
+    'dress': tr('A woven panel down the front','شريط منسوج يمتد على الجهة الأمامية'),
+    'bookmark': tr('A name between the pages','اسم بين صفحات الكتاب')
+  } %}
+  <div class="market-products" id="collection">
+    {% for key, image in [('scarf','scarf-sample.webp'),('pillow','pillow-rounded.webp'),('dress','dress-shop.webp'),('bookmark','bookmark-sample.webp')] %}
     {% set product=products[key] %}
     <a class="market-product" href="{{ url_for('studio',product=key) }}">
-      {{ product_media('shop-' ~ key, samples[key], image, tr(product.name,product.ar), 'market-product-art') }}
+      <span class="study" aria-hidden="true">
+        <template>{{ product_media('shop-' ~ key, samples[key], image, tr(product.name,product.ar), 'market-product-art') }}</template>
+        <img class="study-photo" src="{{ url_for('static',filename='collection/study-' ~ loop.index0 ~ '.webp') }}" alt="" width="551" height="689" loading="lazy">
+      </span>
       <span class="market-product-info">
-        <span><strong>{{ tr(product.name,product.ar) }}</strong><small>{{ tr('From','ابتداءً من') }} {{ aed(product.item) }}</small></span>
-        <span class="market-product-action">{{ tr('Customize','خصّص') }} {{ icon('arrow-up-right',18) }}</span>
+        <strong>{{ tr(product.name,product.ar) }}</strong>{{ icon('arrow-up-right',22) }}
+        <span>{{ descriptions[key] }}</span>
+        <small>{{ tr('From','ابتداءً من') }} <bdi>{{ aed(product.item) }}</bdi></small>
       </span>
     </a>
     {% endfor %}
   </div>
+  <p class="disclosure">{{ tr('Illustrative imagery. This demo simulates commissions, payment and delivery.', 'الصور توضيحية. تحاكي هذه التجربة طلب القطع والدفع والتوصيل.') }}</p>
 </section>
-
+<section id="heritage" class="heritage-intro" aria-labelledby="heritage-title">
+  <div class="heritage-image"><img src="{{ url_for('static', filename='sadu-loom.webp') }}" alt="{{ tr('Illustration of a weaver at a ground loom','صورة توضيحية لحرفية تعمل على نول أرضي') }}" width="1536" height="1024" loading="lazy"></div>
+  <div class="heritage-copy">
+    <h2 id="heritage-title">{{ tr('From your hands to the loom','من يديك إلى النول') }}</h2>
+    <p>{{ tr('Your design starts a conversation. A weaver reviews the pattern, the lettering and the time it will take. You can review any changes before you confirm the price.', 'يبدأ الحوار بتصميمك. تراجع الحرفية النقوش والكتابة والوقت اللازم للنسج، ويمكنك مراجعة أي تغييرات قبل تأكيد السعر.') }}</p>
+    <a href="{{ url_for('studio', product='bookmark') }}">{{ tr('Design a bookmark','صمّم علامة كتاب') }} {{ icon('arrow',18) }}</a>
+  </div>
+</section>
 <section class="market-story" id="craft-notes" aria-labelledby="craft-title">
   <h2 id="craft-title">{{ tr('Al Sadu in Al Dhafra','السدو في الظفرة') }}</h2>
   <div>

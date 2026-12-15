@@ -4,13 +4,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#251e21">
+  <meta name="theme-color" content="#fbf8f2">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Sadu Studio">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>{% block title %}Sadu Studio{% endblock %}</title>
-  <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}" type="image/svg+xml">
+  {% if request.endpoint == 'story' %}
+  <meta name="description" content="{{ tr('Design an Al Sadu-inspired textile and explore a simulated commission with a weaver in Liwa.', 'صمّم قطعة مستوحاة من السدو وجرّب طلب نسجها من حرفية في ليوا في تجربة محاكاة.') }}">
+  <meta property="og:title" content="{{ tr('Sadu Studio · Contemporary Al Sadu','استوديو السدو · سدو معاصر') }}">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="{{ brand_origin }}/static/collection/thread-1200.webp">
+  <link rel="canonical" href="{{ brand_origin }}/">
+  {% else %}
+  <meta name="robots" content="noindex, nofollow">
+  {% endif %}
+  <link rel="icon" href="{{ url_for('static',filename='brand/favicon.ico') }}">
+  <link rel="icon" href="{{ url_for('static', filename='brand/Favicon.svg') }}" type="image/svg+xml">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='studio.css') }}">
@@ -27,35 +37,50 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='loom.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
+  {% set styles = {
+    'studio': ['studio'], 'orders': ['orders'], 'commission': ['maker' if role == 'maker' else 'orders'],
+    'maker': ['maker'], 'maker_earnings': ['maker'], 'photo': ['maker','chat'],
+    'operator': ['ops'], 'auth': ['ops'], 'account': ['ops'],
+    'messages': ['chat'], 'thread': ['chat'], 'notifications': ['chat'],
+    'support': ['chat'], 'support-thread': ['chat'], 'support-queue': ['chat','ops']
+  } %}
+  {% for sheet in styles.get(page, [] if public else ['maker'] if request.endpoint == 'work_order' else []) %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='v2-' ~ sheet ~ '.css') }}">
+  {% endfor %}
 </head>
 <body class="page-{{ page|default('public') }} role-{{ role|default('public') }}">
   {% block opening %}{% endblock %}
   <a class="skip" href="#main">{{ tr('Skip to content','تخطّ إلى المحتوى') }}</a>
+  {% set wordmark %}<img src="{{ url_for('static',filename='brand/Arabic.svg' if lang == 'ar' else 'brand/Horizontal.svg') }}" width="186" height="{{ 50 if lang == 'ar' else 43 }}" alt="{{ tr('Sadu Studio','استوديو السدو') }}">{% endset %}
   <header class="top">
     <div class="top-inner">
       {% if role == 'buyer' or public or account_role != 'operator' %}
-        <a href="{{ url_for('story') }}" class="brand">{{ icon('logo', 30) }} <span>{{ tr('Sadu Studio','استوديو السدو') }}</span></a>
+        <a href="{{ url_for('story') }}" class="brand">{{ wordmark }}</a>
       {% else %}
         <form method="post" action="{{ url_for('change_view', view='buyer') }}">
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button class="brand">{{ icon('logo', 30) }} <span>{{ tr('Sadu Studio','استوديو السدو') }}</span></button>
+          <button class="brand">{{ wordmark }}</button>
         </form>
       {% endif %}
       {% if not public %}
       <nav aria-label="{{ tr('Main navigation','القائمة الرئيسية') }}">
         {% if role == 'buyer' %}
-          <a class="nav-link" href="{{ url_for('story') }}">{{ tr('Shop','تسوّق') }}</a>
+          <a class="nav-link" href="{{ url_for('story') }}#shop">{{ tr('Shop','تسوّق') }}</a>
+          {% if not account or page == 'story' %}
+          <a class="nav-link" href="{{ url_for('studio', product='scarf') }}" {% if page == 'studio' %}aria-current="page"{% endif %}>{{ tr('Design studio','استوديو التصميم') }}</a>
+          {% endif %}
+          {% if not account %}<a class="nav-link" href="{{ url_for('story') }}#heritage">{{ tr('Al Sadu','السدو') }}</a>{% endif %}
           {% if account %}
-          <a class="nav-link" href="{{ url_for('orders') }}">{{ tr('My orders','طلباتي') }}</a>
+          <a class="nav-link" href="{{ url_for('orders') }}" {% if page in ['orders','commission'] %}aria-current="page"{% endif %}>{{ tr('My orders','طلباتي') }}</a>
           {% endif %}
         {% elif role == 'maker' %}
           <a class="nav-link" href="{{ url_for('seller') }}" {% if request.endpoint in ['seller','order','work_order'] %}aria-current="page"{% endif %}>{{ icon('layers') }}{{ tr('My work','أعمالي') }}</a>
-          <a class="nav-link pocket-earnings" href="{{ url_for('maker_earnings') }}" {% if request.endpoint == 'maker_earnings' %}aria-current="page"{% endif %}>{{ icon('wallet') }}{{ tr('Earnings','الأرباح') }}</a>
+          <a class="nav-link" href="{{ url_for('maker_earnings') }}" {% if request.endpoint == 'maker_earnings' %}aria-current="page"{% endif %}>{{ icon('wallet') }}{{ tr('Earnings','الأرباح') }}</a>
         {% else %}
-          <a class="nav-link" href="{{ url_for('operator') }}">{{ tr('Marketplace management','إدارة السوق') }}</a>
-          <a class="nav-link nav-messages" href="{{ url_for('market.support_queue') }}" data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}">{{ tr('Support requests','طلبات الدعم') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread support activity','تحديثات دعم غير مقروءة') }}</span></a>
+          <a class="nav-link" href="{{ url_for('operator') }}" {% if page == "operator" %}aria-current="page"{% endif %}>{{ tr('Marketplace management','إدارة السوق') }}</a>
+          <a class="nav-link nav-messages" href="{{ url_for('market.support_queue') }}" {% if page in ["support-queue","support-thread"] %}aria-current="page"{% endif %} data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}">{{ tr('Support requests','طلبات الدعم') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread support activity','تحديثات دعم غير مقروءة') }}</span></a>
         {% endif %}
-        {% if account and role != 'operator' %}
+        {% if account and role != 'operator' and account_role != 'operator' %}
           <a class="nav-link nav-messages" href="{{ url_for('market.inbox') }}" {% if page in ["messages","thread","support-thread"] %}aria-current="page"{% endif %} data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}"> {% if role == 'maker' %}{{ icon('chat') }}{% endif %}{{ tr('Messages','الرسائل') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread messages','رسائل غير مقروءة') }}</span></a>
           <a class="nav-link" href="{{ url_for('market.notifications') }}" {% if page == "notifications" %}aria-current="page"{% endif %}> {% if role == 'maker' %}{{ icon('bell') }}{% endif %}{{ tr('Updates','التنبيهات') }}</a>
         {% endif %}
@@ -64,7 +89,19 @@
       <div class="top-tools{{ ' top-tools-account' if not public }}">
         {% if not public %}
         {% if account %}
+        {% if account_role == 'operator' %}
+        <details class="role-menu">
+          <summary>{{ tr('Demo views','العرض التجريبي') }} {{ icon('chevron',14) }}</summary>
+          <div>
+            <a href="{{ url_for('account_page') }}">{{ tr('Account','الحساب') }}</a>
+            {{ view_form('operator',tr('Operations','العمليات'),active=role == 'operator') }}
+            {{ view_form('buyer',tr('Customer','العميل'),active=role == 'buyer') }}
+            {{ view_form('maker',tr('Weaver','الحرفية'),session.get('maker','b'),role == 'maker') }}
+          </div>
+        </details>
+        {% else %}
         <a class="top-account" href="{{ url_for('account_page') }}"{% if page == 'account' %} aria-current="page"{% endif %}>{{ tr('Account','الحساب') }}</a>
+        {% endif %}
         {% else %}
         <a class="top-account top-sign-in" href="{{ url_for('sign_in', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign in','دخول') }}</a>
         <a class="top-account top-sign-up" href="{{ url_for('register', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign up','إنشاء حساب') }}</a>
@@ -82,8 +119,15 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="foot">
-    <span>{{ icon('logo', 15) }} Sadu Studio</span>
-    <span><a href="https://falak.me">Falak.me</a> · {{ tr('Tatweer Hackathon','هاكاثون تطوير') }}</span>
+    <div class="foot-signature">{{ wordmark }}</div>
+    {% if page == 'story' %}
+    <div class="foot-links">
+      <a href="#shop">{{ tr('Collection','المجموعة') }}</a>
+      <a href="#craft-notes">{{ tr('Cultural sources','المصادر الثقافية') }}</a>
+      <a href="{{ url_for('market.inbox') if account else url_for('sign_in') }}">{{ tr('Contact your weaver' if account else 'Member sign in','راسِل الحرفية' if account else 'دخول الأعضاء') }}</a>
+    </div>
+    {% endif %}
+    <div>{{ tr('Liwa, Al Dhafra','ليوا، الظفرة') }} · <a href="https://falak.me" rel="noopener">Falak.me {{ icon('arrow-up-right',14) }}</a></div>
   </footer>
 </body>
 </html>

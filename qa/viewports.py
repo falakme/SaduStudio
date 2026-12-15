@@ -270,6 +270,10 @@ def run(base_url, evidence):
         page.locator(".market-product").first.click()
         page.wait_for_url("**/studio?product=scarf")
         sign_in_as_admin(page, base_url, "/studio")
+        # A previous run may have saved Arabic on the Operations account.
+        if page.locator("html").get_attribute("lang") != "en":
+            page.locator('form[action="/language"] button').click()
+            expect(page.locator("html")).to_have_attribute("lang", "en")
 
         for locale in ("en", "ar"):
             if locale == "ar":
@@ -325,7 +329,8 @@ def run(base_url, evidence):
         page.locator("#show-request").click()
         expect(page.locator("#request-dialog")).to_be_visible()
         expect(page.locator("#request-dialog")).to_contain_text("آمنة Ali")
-        page.screenshot(path=evidence / "mobile-review-ar.png")
+        expect(page.locator("#review-preview canvas")).to_be_visible()
+        page.screenshot(path=evidence / "mobile-review-ar.png", animations="disabled")
         page.locator("#request-form button[type=submit]").click()
         page.wait_for_url("**/orders/**")
         expect(page.locator("html")).to_have_attribute("dir", "rtl")

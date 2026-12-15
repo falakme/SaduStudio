@@ -110,8 +110,9 @@
         <input type="hidden" name="kind" value="{{ kind }}">
         <input type="hidden" name="item" value="{{ item }}">
         <input type="hidden" name="order" value="{{ order }}">
-        <button>
-          <strong>{{ tr(*label) }}</strong>
+        <button class="activity-entry{{ ' unread' if (kind,item) not in seen }}">
+          {{ icon('chat' if kind == 'message' else 'layers',19) }}
+          <strong>{{ tr(*label) }}<small>{{ tr('Order','الطلب') }} <bdi>{{ order[:8]|upper }}</bdi></small></strong>
           <bdi>{{ date(timestamp) }}</bdi>
           {% if (kind, item) not in seen %}<span>{{ tr('New','جديد') }}</span>{% endif %}
         </button>

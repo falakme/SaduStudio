@@ -19,3 +19,16 @@ if ("IntersectionObserver" in window && matchMedia("(prefers-reduced-motion: no-
     .weaver-cashout, .record-section-heading
   `).forEach(section => reveal.observe(section));
 }
+
+const roleMenu = document.querySelector('.role-menu');
+if (roleMenu) {
+  document.addEventListener('click', event => {
+    if (!roleMenu.contains(event.target)) roleMenu.open = false;
+  });
+  roleMenu.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      roleMenu.open = false;
+      roleMenu.querySelector('summary').focus();
+    }
+  });
+}

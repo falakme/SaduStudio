@@ -10,7 +10,7 @@
   const total = document.getElementById("checkout-grand-total");
   const format = fils => form.dataset.locale === "ar"
     ? `${(fils / 100).toLocaleString("ar-AE")} د.إ`
-    : `AED ${(fils / 100).toLocaleString("en-AE", { maximumFractionDigits: 0 })}`;
+    : `AED ${(fils / 100).toLocaleString("en-AE", { maximumFractionDigits: 2 })}`;
   const update = () => {
     const isDelivery = route.value !== "pickup";
     const fee = window.shippingEstimate(route.value, region.value, Number(form.dataset.itemFils), form.dataset);
@@ -18,6 +18,9 @@
     address.hidden = !isDelivery;
     addressField.required = isDelivery;
     form.querySelector('.shipping-region').hidden = route.value !== 'international';
+    form.querySelector('.checkout-rate-note').hidden = route.value !== 'international';
+    document.getElementById('chosen-route').textContent = route.selectedOptions[0].text;
+    form.querySelector('output').value = format(amount);
     delivery.textContent = format(fee);
     total.textContent = format(amount);
     approval.value = String(amount);

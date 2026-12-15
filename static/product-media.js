@@ -1,4 +1,4 @@
-document.querySelectorAll(".product-media-frame > img").forEach(image => {
+function watchMedia(image) {
   const showUnavailable = () => {
     if (!image.isConnected) return;
     const notice = document.createElement("span");
@@ -9,4 +9,5 @@ document.querySelectorAll(".product-media-frame > img").forEach(image => {
 
   if (image.complete && !image.naturalWidth) showUnavailable();
   else image.addEventListener("error", showUnavailable, { once: true });
-});
+}
+document.querySelectorAll(".product-media-frame > img").forEach(watchMedia);

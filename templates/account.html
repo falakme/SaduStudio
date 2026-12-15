@@ -10,13 +10,13 @@
     <h1><span>{{ title }}</span>
       {% if detail %}<a class="settings-back" href="{{ url_for('account_page') }}">{{ icon('chevron',20) }}{{ title }}</a>{% endif %}
     </h1>
-    <p>{{ tr('Manage your details and preferences.','إدارة بياناتك وتفضيلاتك.') }}</p>
+    <p>{{ tr('Manage your profile, security and support.','إدارة ملفك الشخصي والأمان والدعم.') }}</p>
   </header>
   <div class="settings-layout">
     <nav class="settings-nav" aria-label="{{ tr('Account sections','أقسام الحساب') }}">
       {% for key, symbol, en, ar in [('profile','model','Your details','بياناتك'), ('security','lock','Security','الأمان'), ('payouts','wallet','Payout settings','إعدادات الدفع'), ('support','chat','Support','الدعم'), ('delete','trash','Delete account','حذف الحساب')] %}
       {% if (key != 'payouts' or account_role == 'maker') and (key != 'delete' or account_role != 'operator') %}
-      <a href="{{ url_for('account_page', section=key) }}" {% if detail and section == key %}aria-current="page"{% endif %}>
+      <a href="{{ url_for('account_page', section=key) }}" {% if section == key %}aria-current="page"{% endif %}>
         <span class="settings-symbol">{{ icon(symbol,19) }}</span>{{ tr(en,ar) }} {{ icon('arrow',16) }}
       </a>
       {% endif %}
@@ -37,11 +37,12 @@
       <h2 id="settings-title">{{ tr('Security','الأمان') }}</h2><p>{{ tr('Change the password you use to sign in.','غيّر كلمة المرور التي تستخدمها لتسجيل الدخول.') }}</p>
       <form class="settings-form" method="post" action="{{ url_for('account_password') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
         <label class="field-label">{{ tr('Current password','كلمة المرور الحالية') }}<input type="password" name="current_password" autocomplete="current-password" maxlength="128" required></label>
-        <label class="field-label">{{ tr('New password','كلمة المرور الجديدة') }}<input type="password" name="new_password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <label class="field-label">{{ tr('New password','كلمة المرور الجديدة') }}<input type="password" name="new_password" aria-describedby="password-rule" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <p class="settings-note" id="password-rule">{{ tr('Use at least 8 characters.','استخدم ٨ أحرف على الأقل.') }}</p>
         <label class="field-label">{{ tr('Confirm new password','تأكيد كلمة المرور الجديدة') }}<input type="password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
         <button class="button primary">{{ tr('Update password','تحديث كلمة المرور') }}</button></form>
       {% elif section == 'payouts' %}
-      <h2 id="settings-title">{{ tr('Payout settings','إعدادات الدفع') }}</h2><p>{{ tr('Manage the bank details used for cash-out requests.','إدارة التفاصيل البنكية لطلبات السحب.') }}</p>
+      <h2 id="settings-title">{{ tr('Payout settings','إعدادات الدفع') }}</h2><p>{{ tr('Simulated payouts only. Use test bank details, never your real IBAN.','الدفعات تجريبية فقط. استخدمي بيانات مصرفية تجريبية ولا تدخلي رقم الآيبان الحقيقي.') }}</p>
       {% if pending %}<p class="settings-note">{{ tr('Bank details are locked while a cash-out request is pending.','لا يمكن تغيير التفاصيل البنكية أثناء مراجعة طلب السحب.') }}</p>{% else %}
       <form class="settings-form" method="post" action="{{ url_for('save_bank_details') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="return_to" value="settings">
         <label class="field-label">{{ tr('Account holder','اسم صاحب الحساب') }}<input name="account_holder" maxlength="100" value="{{ bank.account_holder if bank else '' }}" required></label>
@@ -50,13 +51,19 @@
         <button class="button primary">{{ tr('Save bank details','احفظ التفاصيل البنكية') }}</button></form>{% endif %}
       <a class="settings-link" href="{{ url_for('maker_earnings') }}">{{ tr('View earnings','عرض الأرباح') }} {{ icon('arrow',16) }}</a>
       {% elif section == 'support' %}
-      <h2 id="settings-title">{{ tr('Support','الدعم') }}</h2><p>{{ tr('For help with an order, open it and choose Get help.','للحصول على مساعدة بخصوص طلب، افتح الطلب واختر الحصول على مساعدة.') }}</p>
+      <h2 id="settings-title">{{ tr('Support','الدعم') }}</h2>
+      {% if account_role == 'operator' %}
+      <p>{{ tr('Review customer and weaver requests in your support queue.', 'راجع طلبات العملاء والحرفيات في قائمة الدعم.') }}</p>
+      <a class="button outlined" href="{{ url_for('market.support_queue') }}">{{ tr('Support requests','طلبات الدعم') }} {{ icon('arrow',16) }}</a>
+      {% else %}
+      <p>{{ tr('For help with an order, open it and choose Get help.','للحصول على مساعدة بخصوص طلب، افتح الطلب واختر الحصول على مساعدة.') }}</p>
       <a class="button outlined" href="{{ url_for('seller' if account_role == 'maker' else 'orders') }}">{{ tr('View orders','عرض الطلبات') }} {{ icon('arrow',16) }}</a>
+      {% endif %}
       {% else %}
       <h2 id="settings-title">{{ tr('Delete account','حذف الحساب') }}</h2><p>{{ tr('This removes your sign-in, profile details, bank details and drafts. Order records are retained. Complete any active orders and cash-out requests first.','سيُحذف تسجيل الدخول وبيانات الحساب والتفاصيل البنكية والمسودات، وتُحفظ سجلات الطلبات. أكمل الطلبات وطلبات السحب النشطة أولاً.') }}</p>
       <form class="settings-form" method="post" action="{{ url_for('account_delete') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
         <label class="field-label">{{ tr('Password','كلمة المرور') }}<input type="password" name="password" autocomplete="current-password" required></label>
-        <label class="field-label">{{ tr('Type DELETE to confirm','اكتب DELETE للتأكيد') }}<input name="confirm" autocomplete="off" required></label>
+        <label class="field-label">{{ tr('Type DELETE to confirm','اكتب DELETE للتأكيد') }}<input name="confirm" dir="ltr" autocomplete="off" required></label>
         <button class="button outlined settings-danger">{{ tr('Delete account','حذف الحساب') }}</button></form>
       {% endif %}
     </section>

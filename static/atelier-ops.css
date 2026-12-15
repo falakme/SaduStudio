@@ -68,12 +68,7 @@
 .ops-order-list a:hover .queue-open{text-decoration:underline;text-underline-offset:3px}
 .ops-order-list li[hidden]{display:none!important}
 .operator-queue-heading{margin-bottom:10px}
-.queue-filters{display:flex;gap:0;overflow:auto;border-bottom:1px solid var(--ops-rule);scrollbar-width:thin}
-.queue-filters button{flex:none;padding:10px 12px 9px;border-bottom:2px solid transparent;color:var(--ops-muted);font-size:11px;font-weight:650;white-space:nowrap}
-.queue-filters button[aria-pressed=true]{color:var(--ops-oxblood);border-color:var(--ops-oxblood)}
-.queue-filters button:hover{background:var(--ops-paper)}
 .operator-list a{min-height:70px}
-.queue-marker{flex:none;width:28px;color:#a29582;font:400 17px/1 var(--serif,Georgia,serif);font-variant-numeric:tabular-nums}
 .maker-profile,.availability-block,.scenario-sheet,.load-sheet,.rules-sheet{border-top:2px solid var(--ops-ink);padding-top:13px}
 .maker-profile>h2,.rail-heading h2,.scenario-sheet h2,.load-sheet h2{font:400 27px/1.05 var(--serif,Georgia,serif);letter-spacing:-.025em}
 .profile-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}
@@ -205,10 +200,6 @@
   .ops-order-list .item-art{width:33px;height:33px}
   .ops-order-list .pill{font-size:9px;padding:3px 5px}
   .queue-open{font-size:10px}
-  .queue-marker{width:20px;font-size:14px}
-  .queue-filters button{padding-inline:9px}
-  .queue-filters{flex-wrap:wrap;overflow:visible;gap:2px 5px;justify-content:flex-start}
-  .queue-filters button{flex:0 1 auto;white-space:normal;line-height:1.25;max-width:100%;min-height:37px}
   .sheet-meta{grid-template-columns:1fr 1fr;gap:0 10px}
   .sheet-toolbar{align-items:flex-start;flex-direction:column}
   .worksheet-table{font-size:10px}
@@ -240,29 +231,6 @@
   --ops-muted: #655b53;
   color: #251e21;
 }
-.role-workspace-operator .role-mast { background: #251e21; border-bottom-color: #702d37; }
-.role-workspace-operator .role-mast .eyebrow { color: #dfb8b3; }
-.role-workspace-operator .role-mast h1,
-.role-workspace-operator .queue-heading h2,
-.role-workspace-operator .rail-heading h2,
-.role-workspace-operator .scenario-sheet h2,
-.role-workspace-operator .load-sheet h2 { font-family: var(--serif, "Instrument Serif", Georgia, serif); }
-.role-workspace-operator .role-rail { border-color: #ded3c2; }
-.role-workspace-operator .queue-heading { border-color: #251e21; }
-.role-workspace-operator .section-kicker,
-.role-workspace-operator .queue-filters button[aria-pressed=true] { color: #702d37; }
-.role-workspace-operator .queue-filters button[aria-pressed=true] { border-color: #702d37; }
-.role-workspace-operator .profile-tabs .button[aria-pressed=true],
-.role-workspace-operator .profile-tabs button[aria-pressed=true] { color: #702d37; border-color: #702d37; background: #f0e4db; }
-.role-workspace-operator .role-workspace input,
-.role-workspace-operator input,
-.role-workspace-operator select,
-.role-workspace-operator textarea { background: #fbf8f1; border-color: #cfc2b1; border-radius: 6px; }
-.role-workspace-operator .button { border-radius: 6px; }
-.role-workspace-operator .button.primary { background: #702d37; }
-.role-workspace-operator .operator-list a { transition: background-color .16s ease, border-color .16s ease; }
-.role-workspace-operator .operator-list a:hover { background: #f2ebdf; }
-.role-workspace-operator :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid #702d37; outline-offset: 2px; }
 .desk-grid .desk-aside:first-child { top: 14px; }
 .desk-grid .order-preview { background: #eee6d9; border-color: #d1c5b4; }
 .desk-grid .panel, .desk-aside > .panel { border-top-color: #ded3c2; }

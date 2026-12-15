@@ -3,47 +3,11 @@
   padding-inline: clamp(16px, 4vw, 50px);
 }
 
-/* Customer commission: a considered order file in the studio palette. */
 .commission-page {
-  --commission-paper: #f7f1e7;
-  --commission-rule: #ded3c2;
-  --commission-muted: #655b53;
-  --commission-art: #eee6d9;
-  --wine: #702d37;
-  color: #251e21;
-}
-.commission-breadcrumb a,
-.commission-provenance a { color: #702d37; }
-.commission-heading h1 { font-family: var(--serif, "Instrument Serif", Georgia, serif); }
-.commission-card {
-  border-color: #ded3c2;
-  border-radius: 14px;
-  background: #f7f1e7;
-  box-shadow: 0 12px 28px #251e2109, 0 2px 5px #251e2108;
-}
-.commission-preview-header { border-color: #ded3c2; }
-.commission-revision { background: #eee5d9; color: #584b45; }
-.commission-page .commission-art { background: #eee6d9; }
-.commission-preview-meta { border-color: #ded3c2; }
-.commission-offer { border-top-color: #702d37; }
-.offer-terms div { border-color: #e4d8c8; background: #f4ecdf; }
-.offer-terms .offer-payout { border-color: #e5d3c9; background: #f0e2d8; }
-.offer-payout dd { color: #702d37; }
-.commission-rail .button { border-radius: 7px; }
-.commission-rail .button.primary { background: #702d37; }
-.commission-rail .button.outlined { background: #fbf8f1; }
-.commission-rail .button.outlined:hover { background: #eee3d9; }
-.commission-timeline li { border-color: #d8cbb9; }
-.commission-timeline li:first-child::before { background: #702d37; }
-.commission-provenance img { border-color: #ded3c2; }
-.commission-page :is(input, select, textarea) { border-color: #cfc2b1; border-radius: 7px; background: #fbf8f1; }
-.commission-page :is(input, select, textarea):focus-visible { outline: 2px solid #702d37; outline-offset: 2px; }
-
-.commission-page {
-  --commission-paper: #fffaf3;
-  --commission-rule: #e3d7c8;
-  --commission-muted: #67594d;
-  --commission-art: #fdf7f2;
+  --commission-paper: var(--paper);
+  --commission-rule: var(--line);
+  --commission-muted: var(--muted);
+  --commission-art: var(--sand);
   padding-block: clamp(20px, 3vw, 39px) 28px;
 }
 
@@ -93,7 +57,7 @@
 .commission-heading .pill {
   padding: 5px 12px;
   border: 1px solid #bd9c5d34;
-  border-radius: 100px;
+  border-radius: 4px;
   line-height: 1.4;
 }
 
@@ -115,9 +79,9 @@
   min-width: 0;
   padding: clamp(17px, 2.3vw, 27px);
   border: 1px solid var(--commission-rule);
-  border-radius: 19px;
+  border-radius: 4px;
   background: var(--commission-paper);
-  box-shadow: 0 8px 21px #4d281609, 0 1px 2px #4d281608;
+
 }
 
 .commission-card h2 {
@@ -145,7 +109,7 @@
 
 .commission-revision {
   padding: 3px 9px;
-  border-radius: 100px;
+  border-radius: 4px;
   background: #f1e7db;
   color: #675344;
   font-size: 11px;
@@ -169,15 +133,6 @@
   height: 100%;
   min-height: 0;
   object-fit: contain;
-}
-
-/* Blend the photo backdrop into the preview surface for every textile. */
-.commission-art {
-  isolation: isolate;
-}
-.commission-art > canvas {
-  filter: brightness(1.06);
-  mix-blend-mode: multiply;
 }
 
 .commission-preview-status {
@@ -369,13 +324,3 @@
 
   .commission-page .commission-art { height: clamp(285px, 72vw, 385px); }
 }
-
-/* Reapply the customer order file palette after layout component defaults. */
-.commission-page { --commission-paper: #f7f1e7; --commission-rule: #ded3c2; --commission-muted: #655b53; --commission-art: #eee6d9; --wine: #702d37; color: #251e21; }
-.commission-offer { border-block-start-color: #702d37; }
-.offer-terms .offer-payout { border-color: #e5d3c9; background: #f0e2d8; }
-.offer-payout dd { color: #702d37; }
-.commission-rail .button.primary { background: #702d37; }
-.commission-timeline li:first-child::before { background: #702d37; }
-.commission-page :is(input, select, textarea) { border-color: #cfc2b1; border-radius: 7px; background: #fbf8f1; }
-.commission-page :is(input, select, textarea):focus-visible { outline: 2px solid #702d37; outline-offset: 2px; }

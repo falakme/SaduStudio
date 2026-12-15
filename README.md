@@ -1,5 +1,7 @@
 # Sadu Studio
 
+[Visual system](docs/VISUAL-DIRECTION.md) · [V2 screenshot review](docs/V2-QA.md) · [Release and rollback](docs/RELEASE.md)
+
 A synthetic, bilingual demo for designing and commissioning textiles inspired by Al Sadu in Liwa. Flask serves the HTML interface and JSON endpoints. SQLite runs in the same container and persists to the `studio-data` volume. The app bundles its fonts and includes three synthetic weaver profiles.
 
 ## Run

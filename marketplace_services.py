@@ -278,6 +278,8 @@ def register(app, db, scoped_order):
                                    [(g.account["id"], message["id"]) for message in messages if message["sender"] != g.account["id"]])
         return render_template("messages.html", page="thread", row=row, messages=messages,
                                threads=message_threads(), other_name=conversation_name(row, offer),
+                               quote=store.latest_quote(connection, order_id) if session.get("role", "buyer") == "buyer" else None,
+                               payout=offer["payout"] if session.get("role") == "maker" else None,
                                thread_maker=offer["maker"], support_cases=support_cases(), activity=ACTIVITY)
 
     @market.get("/notifications")

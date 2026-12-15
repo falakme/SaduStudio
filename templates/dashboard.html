@@ -24,35 +24,29 @@
   {% elif page == 'operator' %}
   <header class="role-mast operator-mast">
     <div class="role-mast-copy">
-      <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('STUDIO OPERATIONS','عمليات الاستوديو') }}</p>
-      <h1>{{ tr('Exceptions and care','الاستثناءات والمتابعة') }}</h1>
-      <p>{{ tr('Step in when a person needs help. Standard orders should move between customer and weaver without an operator decision.', 'تدخّل عندما يحتاج أحد إلى المساعدة. ينبغي أن تنتقل الطلبات العادية بين العميلة والحرفية دون قرار إداري.') }}</p>
+      <h1>{{ tr('Operations','العمليات') }}</h1>
+      <p>{{ tr('Routine orders move directly between the customer and weaver.', 'تنتقل الطلبات المعتادة مباشرة بين العميلة والحرفية.') }}</p>
     </div>
-    <div class="operator-mast-note">
-        <span>{{ tr('VISIBLE ORDERS','الطلبات الظاهرة') }}</span>
-      <strong>{{ rows|length }}</strong>
-        <small>{{ tr('for exception review','للمتابعة عند الحاجة') }}</small>
-    </div>
+    <a class="button outlined" href="{{ url_for('market.support_queue') }}">{{ icon('chat',18) }} {{ tr('Review support requests','مراجعة طلبات الدعم') }}</a>
   </header>
   {% else %}
   <header class="role-mast buyer-list-mast">
     <div class="role-mast-copy">
-      <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('YOUR COMMISSIONS','طلباتك') }}</p>
-      <h1>{{ tr('A textile in progress','قطعة منسوجة قيد التنفيذ') }}</h1>
-      <p>{{ tr('Follow each design review, quotation and delivery update here.', 'تابع مراجعة التصميم وعرض السعر وتحديثات التسليم هنا.') }}</p>
+      <h1>{{ tr('My orders','طلباتي') }}</h1>
+      <p>{{ tr('Follow your commissions or return to a saved design.', 'تابع طلباتك أو عُد إلى تصميم محفوظ.') }}</p>
     </div>
   </header>
   {% endif %}
 
   <div class="role-columns{% if page == 'orders' %} role-columns-buyer{% endif %}">
-    <main class="role-main">
+    <div class="role-main">
       {% if page == 'maker' %}
       {% set offers = rows|selectattr('offer_state','equalto','open')|list %}
       {% set active_work = rows|selectattr('offer_state','equalto','accepted')|list %}
       {% set finished_work = rows|selectattr('offer_state','equalto','complete')|list %}
       <div class="queue-heading">
         <div><p class="section-kicker">{{ tr('ASSIGNED TO YOU','مسند إليك') }}</p><h2>{{ tr('Offers and work','العروض والعمل') }}</h2></div>
-        <span class="queue-count">{{ rows|length }} {{ tr('items','طلبات') }}</span>
+        <span class="queue-count">{{ rows|length }}</span>
       </div>
       {% if offers or active_work or finished_work %}
       <div class="maker-lanes">
@@ -92,33 +86,45 @@
 
       {% elif page == 'operator' %}
       <div class="queue-heading operator-queue-heading">
-        <div><p class="section-kicker">{{ tr('EXCEPTION DESK','متابعة الاستثناءات') }}</p><h2>{{ tr('Find an order that needs help','اعثر على طلب يحتاج إلى مساعدة') }}</h2></div>
+        <h2>{{ tr('Order register','سجل الطلبات') }}</h2>
+        <output id="queue-count" aria-live="polite">{{ rows|length }} / {{ rows|length }}</output>
       </div>
       {% if rows %}
-      <nav class="queue-filters" aria-label="{{ tr('Filter commission queue','تصفية قائمة الطلبات') }}" data-queue-filters>
-        <button type="button" aria-pressed="true" data-queue-filter="all">{{ tr('All orders','كل الطلبات') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="review">{{ tr('Design concern','ملاحظة على التصميم') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="awaiting">{{ tr('Waiting for reply','بانتظار الرد') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="quote">{{ tr('Matching issue','مشكلة في المطابقة') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="production">{{ tr('Making concern','ملاحظة أثناء التنفيذ') }}</button>
-        <button type="button" aria-pressed="false" data-queue-filter="fulfilment">{{ tr('Handover issue','مشكلة في التسليم') }}</button>
-      </nav>
-      <ul class="order-list ops-order-list operator-list">
+      <div class="queue-tools" data-queue-filters hidden>
+        <label>{{ tr('Search','بحث') }}
+          <input type="search" autocomplete="off" placeholder="{{ tr('Order ID, textile or status','رقم الطلب أو القطعة أو الحالة') }}" aria-controls="queue-results">
+        </label>
+        <label>{{ tr('Stage','المرحلة') }}
+          <select id="queue-stage" aria-controls="queue-results">
+            {% for key,en,ar in [('all','All orders','كل الطلبات'), ('exception','Changes, waits & retries','التعديلات والانتظار وإعادة الدفع'), ('review','Design review','مراجعة التصميم'), ('matching','Matching','المطابقة'), ('quote','Quote & checkout','السعر والدفع'), ('production','Making','التنفيذ'), ('handover','Handover','التسليم'), ('closed','Closed','مغلقة')] %}
+            <option value="{{ key }}">{{ tr(en,ar) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>{{ tr('Sort by','ترتيب حسب') }}
+          <select id="queue-sort" aria-controls="queue-results">
+            <option value="new">{{ tr('Newest first','الأحدث أولاً') }}</option>
+            <option value="old">{{ tr('Oldest first','الأقدم أولاً') }}</option>
+            <option value="state">{{ tr('Status','الحالة') }}</option>
+          </select>
+        </label>
+      </div>
+      <ul id="queue-results" class="order-list ops-order-list operator-list">
         {% for row in rows %}
-        {% set queue = 'review' if row.state == 'review' else 'awaiting' if row.state == 'changes' else 'quote' if row.state in ['offer_accepted','quote_issued','waitlisted','offer_open'] else 'production' if row.state in ['ready','weaving','quality'] else 'fulfilment' if row.state in ['dispatch_ready','dispatched','delivered'] else 'all' %}
-        <li data-queue-item data-queue="{{ queue }}" data-state="{{ row.state }}">
+        {% set stage = 'review' if row.state in ['review','changes'] else 'matching' if row.state in ['eligible','waitlisted','offer_open'] else 'quote' if row.state in ['offer_accepted','quote_issued','checkout_ready','payment_failed'] else 'production' if row.state in ['paid','ready','weaving','quality'] else 'handover' if row.state in ['ready_handover','ready_pickup','dispatch_ready','dispatched'] else 'closed' %}
+        <li data-queue="{{ stage }}" data-state="{{ row.state }}" data-reference="{{ row.id }}">
           <a href="{{ url_for('order', order_id=row.id) }}">
-            <span class="queue-marker" aria-hidden="true">{{ loop.index|string|zfill(2) if false else '%02d'|format(loop.index) }}</span>
             <span class="order-title"><strong>{{ tr(row.product.name, row.product.ar) }}</strong>
-              <small>{{ row.id[:8]|upper }} <span class="middot">·</span>{{ tr(routes[row.route][0],routes[row.route][1]) }} <span class="middot">·</span>{{ tr({'review':'Needs a design check','awaiting':'Waiting for a response','quote':'Needs matching or price attention','production':'Needs a making update','fulfilment':'Needs handover attention','all':'No action pending'}[queue],{'review':'يحتاج إلى مراجعة التصميم','awaiting':'بانتظار الرد','quote':'يحتاج إلى متابعة المطابقة أو السعر','production':'يحتاج إلى تحديث التنفيذ','fulfilment':'يحتاج إلى متابعة التسليم','all':'لا يتطلب إجراءً حالياً'}[queue]) }}</small>
+              <small><bdi dir="ltr">{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }}</small>
             </span>
-            <span class="pill {{ row.state }}">{{ state_name(row.state) }}</span>
-            <span class="queue-open">{{ tr('Open','افتح') }}</span>
+            <bdi dir="ltr" class="queue-date">{{ date(row.created) }}</bdi>
+            <span class="queue-status">{{ state_name(row.state) }}</span>
             {{ icon('arrow', 18) }}
           </a>
         </li>
         {% endfor %}
       </ul>
+      <p id="queue-empty" hidden>{{ tr('No matches. Try a different search or stage.', 'لا توجد نتائج. جرّب بحثاً أو مرحلة أخرى.') }}</p>
       {% else %}
       <div class="empty role-empty">
         <div class="empty-art">{{ icon('box',25) }}</div>
@@ -129,16 +135,22 @@
 
       {% else %}
       <div class="queue-heading">
-        <div><p class="section-kicker">{{ tr('YOUR JOURNEY','رحلتك') }}</p><h2>{{ tr('Commission updates','تحديثات الطلبات') }}</h2></div>
-        {% if rows %}<span class="queue-count">{{ rows|length }} {{ tr('items','طلبات') }}</span>{% endif %}
+        <div><h2>{{ tr('Commissions','الطلبات') }}</h2></div>
+        {% if rows %}<span class="queue-count">{{ rows|length }}</span>{% endif %}
       </div>
       {% if rows %}
       <ul class="order-list ops-order-list buyer-list">
         {% for row in rows %}
+        {% set action = {
+          'checkout_ready':tr('Review total','راجع المبلغ'), 'payment_failed':tr('Retry test payment','أعد الدفع التجريبي'),
+          'quote_issued':tr('Review quote','راجع العرض'), 'changes':tr('Revise design','عدّل التصميم'),
+          'ready_pickup':tr('Confirm pickup','أكّد الاستلام'), 'dispatched':tr('Confirm receipt','أكّد الاستلام'),
+          'waitlisted':tr('Check availability','تحقق من التوفر') if row.marketplace else ''
+        }.get(row.state) %}
         <li><a href="{{ url_for('order',order_id=row.id) }}">
-          <span class="item-art">{{ icon('logo',23) }}</span>
-          <span class="order-title"><strong>{{ tr(row.product.name,row.product.ar) }}</strong><small>{{ row.id[:8]|upper }} <span class="middot">·</span>{{ tr(routes[row.route][0],routes[row.route][1]) }}</small></span>
-          <span class="pill {{ row.state }}">{{ commission_state(row.state, true) }}</span>{{ icon('arrow',18) }}
+          <span class="commission-yarns" dir="ltr" aria-hidden="true">{% for yarn in row.recipe.palette %}<i class="yarn-{{ yarn }}"></i>{% endfor %}</span>
+          <span class="order-title"><strong>{{ tr(row.product.name,row.product.ar) }}</strong><small><bdi>{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }} · <bdi>{{ date(row.created) }}</bdi></small></span>
+          <span class="order-phase">{{ tr('Preparing handover','جارٍ تجهيز التسليم') if role == 'buyer' and row.state == 'ready_handover' else commission_state(row.state, true) }}{% if action %}<strong>{{ action }}</strong>{% endif %}</span>{{ icon('arrow',18) }}
         </a></li>
         {% endfor %}
       </ul>
@@ -160,7 +172,7 @@
         </section>
       </div>
       {% endif %}
-    </main>
+    </div>
 
     {% if page == 'maker' %}
     <aside class="role-rail maker-rail">
@@ -188,15 +200,21 @@
     </aside>
     {% elif page == 'operator' %}
     <aside class="role-rail operator-rail">
-      {% set scenario = products['bookmark'] %}
-      <section class="scenario-sheet">
-        <p class="section-kicker">{{ tr('OPERATOR GUIDE','دليل المسؤول') }}</p>
-        <h2>{{ tr('Help when someone is stuck','قدّم المساعدة عند التعثر') }}</h2>
-        <p class="rail-note">{{ tr('Open an order to see its history and current choices. Contact the customer or weaver before changing an order. Routine review, pricing and handover should be handled in the order flow.', 'افتح الطلب لمراجعة تاريخه وخياراته الحالية. تواصل مع العميلة أو الحرفية قبل تعديل الطلب. تُدار المراجعة والتسعير والتسليم المعتادة ضمن مسار الطلب.') }}</p>
+      <section class="load-sheet">
+        <h2>{{ tr('Maker capacity','سعة الحرفيات') }}</h2>
+        {% if loads %}
+        <ul class="loads">{% for person, used in loads %}<li><bdi>{{ person.name }}</bdi><strong><bdi dir="ltr">{{ used }} / {{ person.capacity }} h</bdi>{% if person.paused %}<em>{{ tr('Paused','متوقفة') }}</em>{% endif %}</strong>
+          {% if person.capacity %}<meter min="0" max="{{ person.capacity }}" value="{{ [used,person.capacity]|min }}" aria-label="{{ person.name }}"></meter>{% endif %}
+        </li>{% endfor %}</ul>
+        {% else %}<p class="rail-note">{{ tr('Weavers appear here when they create an account.','تظهر الحرفيات هنا بعد إنشاء حساباتهن.') }}</p>{% endif %}
       </section>
-      <section class="scenario-sheet">
-        <p class="section-kicker">{{ tr('EXAMPLE','مثال') }}</p>
-        <h2>{{ tr('Illustrative bookmark rates','أسعار توضيحية لعلامة كتاب') }}</h2>
+      {% set scenario = products['bookmark'] %}
+      <details class="scenario-sheet">
+        <summary>{{ tr('How to intervene','كيفية التدخل') }}</summary>
+        <p class="rail-note">{{ tr('Check the order history and contact the customer or weaver before changing an order.', 'راجع سجل الطلب وتواصل مع العميلة أو الحرفية قبل تعديل الطلب.') }}</p>
+      </details>
+      <details class="scenario-sheet">
+        <summary>{{ tr('Illustrative bookmark rates','أسعار توضيحية لعلامة كتاب') }}</summary>
         <p class="rail-note">{{ tr('These are indicative rates, without a confirmed payment.', 'بطاقة أسعار تجريبية فقط؛ وليست عملية بيع أو عرض سعر أو دفعة مؤكدة.') }}</p>
         <dl class="scenario-breakdown">
           <div><dt>{{ tr('Item estimate','تقدير القطعة') }}</dt><dd>{{ aed(scenario.item) }}</dd></div>
@@ -206,13 +224,7 @@
           <div><dt>{{ tr('Studio coordination','تنسيق الاستوديو') }}</dt><dd>{{ aed(scenario_components.coordination_fee) }}</dd></div>
         </dl>
         <p class="scenario-workload"><strong>{{ scenario.hours }} {{ tr('work hour','ساعة عمل') }}</strong> {{ tr('added to a maker’s committed work if accepted, subject to capacity.', 'تضاف إلى العمل المحجوز للحرفية عند القبول، حسب السعة.') }}</p>
-      </section>
-      <section class="load-sheet">
-        <p class="section-kicker">{{ tr('CURRENT WINDOW','الفترة الحالية') }}</p><h2>{{ tr('Maker capacity','سعة الحرفيات') }}</h2>
-        {% if loads %}
-        <ul class="loads">{% for person, used in loads %}<li><span>{{ person.name }}</span><strong><bdi dir="ltr">{{ used }} / {{ person.capacity }} h</bdi>{% if person.paused %}<em>{{ tr('Paused','متوقفة') }}</em>{% endif %}</strong></li>{% endfor %}</ul>
-        {% else %}<p class="rail-note">{{ tr('Weavers appear here when they create an account.','تظهر الحرفيات هنا بعد إنشاء حساباتهن.') }}</p>{% endif %}
-      </section>
+      </details>
       <details class="rules-sheet">
         <summary><span><small>{{ tr('CONFIGURATION','الإعدادات') }}</small>{{ tr('Studio rules','قواعد الاستوديو') }} · v{{ rules.version }}</span>{{ icon('chevron',17) }}</summary>
         <form method="post" action="{{ url_for('update_rules') }}" class="stack">

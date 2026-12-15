@@ -1,7 +1,7 @@
 (() => {
   const form = document.getElementById('chat-composer');
   const input = document.getElementById('message');
-  let timeline = document.getElementById('chat-timeline');
+  const timeline = document.getElementById('chat-timeline');
   const error = document.getElementById('chat-error');
   const button = form.querySelector('button');
   let sending = false;
@@ -18,14 +18,31 @@
     const page = new DOMParser().parseFromString(html, 'text/html');
     const incoming = page.getElementById('chat-timeline');
     if (!incoming || Number(incoming.dataset.lastId) < Number(timeline.dataset.lastId)) return;
+    const terms = document.getElementById('chat-terms');
+    const updatedTerms = page.getElementById('chat-terms');
+    if (terms && updatedTerms && terms.textContent !== updatedTerms.textContent) {
+      terms.replaceChildren(...updatedTerms.childNodes);
+    }
     for (const id of ['support-status', 'support-reopen-note', 'support-resolve']) {
       const current = document.getElementById(id), next = page.getElementById(id);
       if (current && next) { current.hidden = next.hidden; if (id === 'support-status') current.textContent = next.textContent; }
     }
     const nearBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 80;
     if (incoming.innerHTML !== timeline.innerHTML) {
+      const previewSelector = '.message-nav [aria-current="page"] small';
+      const preview = document.querySelector(previewSelector);
+      const updatedPreview = page.querySelector(previewSelector);
+      if (preview && updatedPreview) preview.replaceWith(updatedPreview);
       const hasNewMessage = Number(incoming.dataset.lastId) > Number(timeline.dataset.lastId);
-      timeline.replaceChildren(...incoming.childNodes);
+      // Only announce new messages in the live log. A refresh also updates
+      // support status, which can change without a new message.
+      const list = timeline.querySelector('ol');
+      const nextList = incoming.querySelector('ol');
+      if (list && nextList && hasNewMessage && nextList.children.length > list.children.length) {
+        list.append(...Array.from(nextList.children).slice(list.children.length));
+      } else {
+        timeline.replaceChildren(...incoming.childNodes);
+      }
       timeline.dataset.lastId = incoming.dataset.lastId;
       if (forceScroll || nearBottom) {
         scrollToBottom();
@@ -91,6 +108,8 @@
     event.preventDefault();
     if (sending || !input.value.trim()) return;
     sending = true;
+    const draft = input.value;
+    form.setAttribute('aria-busy', 'true');
     button.disabled = true;
     error.hidden = true;
     try {
@@ -98,18 +117,31 @@
       if (!response.ok || new URL(response.url).pathname !== new URL(form.action).pathname) throw new Error('send failed');
       const html = await response.text();
       updateTimeline(html, true);
-      input.value = '';
-      input.style.height = '';
-      input.focus();
+      // Keep a second draft typed while the first POST was in flight.
+      if (input.value === draft) {
+        input.value = '';
+        input.style.height = '';
+      }
+      if (document.activeElement === document.body || document.activeElement === button) input.focus({preventScroll:true});
     } catch {
       error.textContent = form.dataset.error;
       error.hidden = false;
     } finally {
       sending = false;
+      form.removeAttribute('aria-busy');
       button.disabled = false;
       if (pendingRefresh) { pendingRefresh = false; refresh(); }
     }
   });
+  // Mobile browsers can resize only the visual viewport for the keyboard.
+  function fitKeyboard() {
+    if (document.activeElement !== input || !window.visualViewport) return;
+    const bottom = visualViewport.offsetTop + visualViewport.height;
+    const overlap = form.getBoundingClientRect().bottom - bottom;
+    if (overlap > 0) window.scrollBy(0, overlap + 8);
+  }
+  window.visualViewport?.addEventListener('resize', fitKeyboard);
+  input.addEventListener('focus', fitKeyboard);
   scrollToBottom();
   startLive();
   document.addEventListener('visibilitychange', () => {
@@ -117,4 +149,7 @@
     else { refresh(); startLive(); }
   });
   window.addEventListener('pagehide', stopLive);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) startLive();
+  });
 })();

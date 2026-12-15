@@ -4,6 +4,12 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
+import sqlite3
+import tempfile
+import threading
+import sys
+from contextlib import closing, contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -31,34 +37,36 @@ def screenshot(page: Page, name: str) -> None:
 
 
 def switch_role(page: Page, role: str) -> None:
-    page.locator(f'form[action="/view/{role}"]').first.click()
-    page.wait_for_load_state("networkidle")
+    page.locator(".role-menu summary").click()
+    page.locator(f'.role-menu form[action="/view/{role}"] button').click()
+    page.wait_for_load_state("domcontentloaded")
 
 
 def select_maker(page: Page, maker_id: str) -> None:
     switch_role(page, "maker")
+    page.locator(".weaver-demo-switch summary").click()
     page.locator(
-        f'.profile-tabs input[name="maker"][value="{maker_id}"] + button'
+        f'.weaver-demo-switch input[name="maker"][value="{maker_id}"] + button'
     ).click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
 
 
 def find_offer(page: Page, order_id: str) -> str:
     """Find and open the maker profile that currently holds this offer."""
-    for tab in page.locator(".profile-tabs button").all():
-        maker_id = tab.locator("xpath=.. ").locator('input[name="maker"]').input_value()
-        tab.click()
-        page.wait_for_load_state("networkidle")
+    for maker_id in page.locator('.weaver-demo-switch input[name="maker"]').evaluate_all("els => els.map(el => el.value)"):
+        page.locator(".weaver-demo-switch summary").click()
+        page.locator(f'.weaver-demo-switch input[value="{maker_id}"] + button').click()
+        page.wait_for_load_state("domcontentloaded")
         if page.locator(f'a[href="/orders/{order_id}"]').count():
-            page.locator(f'a[href="/orders/{order_id}"]').click()
-            page.wait_for_load_state("networkidle")
+            page.locator(f'a[href="/orders/{order_id}"]').first.click()
+            page.wait_for_load_state("domcontentloaded")
             return maker_id
     raise AssertionError("No maker profile has the commission offer")
 
 
 def order_link(page: Page, order_id: str) -> None:
-    page.locator(f'a[href="/orders/{order_id}"]').click()
-    page.wait_for_load_state("networkidle")
+    page.locator(f'a[href="/orders/{order_id}"]').first.click()
+    page.wait_for_load_state("domcontentloaded")
 
 
 def assert_mobile_and_localized(browser) -> None:
@@ -66,7 +74,7 @@ def assert_mobile_and_localized(browser) -> None:
     page = context.new_page()
     page.set_default_timeout(8000)
     page.goto(f"{BASE}/studio?product=bookmark")
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     assert page.locator('#product-picker button[data-product]').count() == 4
     overflow = page.evaluate(
         "document.documentElement.scrollWidth > window.innerWidth"
@@ -74,7 +82,7 @@ def assert_mobile_and_localized(browser) -> None:
     assert not overflow, "Studio must not overflow at 390px"
     screenshot(page, "mobile-studio")
     page.locator('form[action="/language"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     assert page.locator("html").get_attribute("lang") == "ar"
     assert page.locator("html").get_attribute("dir") == "rtl"
     screenshot(page, "mobile-studio-arabic")
@@ -158,10 +166,33 @@ def check_guest_request(browser) -> None:
     page.close()
 
 
-def flow(page: Page, label: str, decline: bool) -> None:
+@contextmanager
+def legacy_fixture():
+    """Run migrated orders only on a separate loopback server and temporary DB."""
+    from werkzeug.serving import make_server
+    from unittest.mock import patch
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {
+        "SADU_DATA_DIR": folder, "SADU_OPERATIONS_PASSWORD": secrets.token_urlsafe(32),
+        "SADU_PUBLIC_ORIGIN": "", "OPENAI_API_KEY": "",
+    }):
+        import app as web
+        assert web.db_path.parent == Path(folder)
+        with make_server("127.0.0.1", 0, web.app, threaded=True) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                yield f"http://127.0.0.1:{server.server_port}", web.db_path
+            finally:
+                server.shutdown()
+                thread.join()
+
+
+def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
     sign_in_as_admin(page, BASE, "/studio")
     page.goto(f"{BASE}/studio?product=bookmark")
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     for product in ("bookmark", "scarf", "dress", "pillow"):
         page.locator(f'#product-picker button[data-product="{product}"]').click()
         page.wait_for_timeout(200)
@@ -183,56 +214,62 @@ def flow(page: Page, label: str, decline: bool) -> None:
     page.locator('#request-dialog[open]').wait_for()
     page.locator("#request-form button[type=submit]").click()
     page.wait_for_url("**/orders/**")
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     assert "Bookmark" in page.locator("h1").inner_text()
     assert page.locator(".commission-preview-meta").get_by_text("35 × 165 mm", exact=True).is_visible()
     order_id = page.url.rsplit("/", 1)[-1]
-    print(label, "commission", order_id)
+    # New marketplace requests bypass the old Operations review stage.
+    # Seed the same historical state as BackendTests' compatibility case.
+    with closing(sqlite3.connect(fixture_db)) as db, db:
+        db.execute("DELETE FROM offers WHERE order_id=?", (order_id,))
+        db.execute("UPDATE orders SET marketplace=0, state='review' WHERE id=?", (order_id,))
+    page.reload()
+    print(label, "commission created")
     screenshot(page, f"{label}-order-review")
 
     switch_role(page, "operator")
     order_link(page, order_id)
     page.locator(f'form[action="/orders/{order_id}/review"] input[name="proof"]').check()
     page.locator(f'form[action="/orders/{order_id}/review"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
 
     switch_role(page, "maker")
     page.wait_for_url("**/maker")
     maker_id = find_offer(page, order_id)
-    offer = page.get_by_role("region", name="Review this offer")
+    offer = page.locator(".weaver-action-panel")
     offer.wait_for(state="visible")
     page.locator("#order-preview canvas").wait_for(state="visible")
-    assert offer.get_by_text("Demo maker compensation").is_visible()
-    assert offer.get_by_text("Respond by").is_visible()
+    assert page.get_by_text("Your compensation").is_visible()
+    assert offer.get_by_text("Please reply by").is_visible()
     if not decline:
         screenshot(page, "maker-offer-desktop")
         page.set_viewport_size({"width": 360, "height": 800})
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         assert offer.evaluate(
             """card => card.getBoundingClientRect().top
-                < document.querySelector('.commission-journey').getBoundingClientRect().top"""
+                < document.querySelector('.weaver-simple-status').getBoundingClientRect().top"""
         ), "Offer decisions should appear before the timeline on mobile"
         screenshot(page, "maker-offer-mobile")
         page.set_viewport_size({"width": 1440, "height": 1000})
     if decline:
         page.locator(f'form[action="/orders/{order_id}/decline"] button').click()
-        page.wait_for_load_state("networkidle")
+        page.wait_for_load_state("domcontentloaded")
         screenshot(page, f"{label}-declined")
         switch_role(page, "maker")
         page.wait_for_url("**/maker")
         maker_id = find_offer(page, order_id)
     page.locator(f'form[action="/orders/{order_id}/accept"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
 
     switch_role(page, "operator")
     order_link(page, order_id)
     page.locator(f'form[action="/orders/{order_id}/quote"] input[name="item"]').fill("160")
     page.locator(f'form[action="/orders/{order_id}/quote"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
 
     switch_role(page, "buyer")
     page.goto(f"{BASE}/orders")
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     order_link(page, order_id)
     current_form = page.locator(f'form[action="/orders/{order_id}/assent"]')
     current_quote = current_form.locator('input[name="quote"]').input_value()
@@ -244,17 +281,17 @@ def flow(page: Page, label: str, decline: bool) -> None:
         stale_tab = page.context.new_page()
         stale_tab.set_default_timeout(8000)
         stale_tab.goto(f"{BASE}/orders/{order_id}")
-        stale_tab.wait_for_load_state("networkidle")
+        stale_tab.wait_for_load_state("domcontentloaded")
         switch_role(stale_tab, "operator")
         order_link(stale_tab, order_id)
         stale_tab.locator(
             f'form[action="/orders/{order_id}/quote"] input[name="item"]'
         ).fill("175")
         stale_tab.locator(f'form[action="/orders/{order_id}/quote"] button').click()
-        stale_tab.wait_for_load_state("networkidle")
+        stale_tab.wait_for_load_state("domcontentloaded")
         switch_role(stale_tab, "buyer")
         stale_tab.goto(f"{BASE}/orders")
-        stale_tab.wait_for_load_state("networkidle")
+        stale_tab.wait_for_load_state("domcontentloaded")
         order_link(stale_tab, order_id)
         latest_quote = stale_tab.locator(
             f'form[action="/orders/{order_id}/assent"] input[name="quote"]'
@@ -269,7 +306,7 @@ def flow(page: Page, label: str, decline: bool) -> None:
         assert stale_response.value.status == 409
         stale_tab.close()
         page.goto(f"{BASE}/orders/{order_id}")
-        page.wait_for_load_state("networkidle")
+        page.wait_for_load_state("domcontentloaded")
         current_form = page.locator(f'form[action="/orders/{order_id}/assent"]')
         assert current_form.locator('input[name="quote"]').input_value() == latest_quote
         expected_price = "175"
@@ -279,31 +316,31 @@ def flow(page: Page, label: str, decline: bool) -> None:
     current_form = page.locator(f'form[action="/orders/{order_id}/assent"]')
     current_form.locator('input[name="assent"]').check()
     current_form.locator("button").click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     assert "Ready" in page.locator(".pill").first.inner_text()
     screenshot(page, f"{label}-quote-approved")
 
     select_maker(page, maker_id)
     order_link(page, order_id)
     page.locator(f'a[href="/orders/{order_id}/work-sheet"]').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     assert "Bookmark" in page.locator("h1").inner_text()
     assert "Design revision r1" in page.locator(".sheet-head-meta").inner_text()
     assert "35 × 165 mm" in page.locator(".sheet-meta").inner_text()
     if decline:
         band = page.locator(".worksheet-table tbody tr").nth(1).inner_text()
-        assert "Amna" in band and "Full band" in band
+        assert "Amna" in band and "Full band" in page.locator(".sheet-visual .sheet-note").inner_text()
     else:
         assert "Small tag" in page.locator(".sheet-visual .sheet-note").inner_text()
     screenshot(page, f"{label}-worksheet")
     page.pdf(path=str(OUT / f"{label}-worksheet.pdf"), format="A4", print_background=True)
     page.go_back()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     page.locator(f'form[action="/orders/{order_id}/start"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     page.locator(f'form[action="/orders/{order_id}/finish"] input[name="attribution"]').check()
     page.locator(f'form[action="/orders/{order_id}/finish"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
 
     switch_role(page, "operator")
     order_link(page, order_id)
@@ -312,7 +349,7 @@ def flow(page: Page, label: str, decline: bool) -> None:
             "Repeat the finishing pass."
         )
         page.locator(f'form[action="/orders/{order_id}/rework"] button').click()
-        page.wait_for_load_state("networkidle")
+        page.wait_for_load_state("domcontentloaded")
         assert "Weaving" in page.locator(".pill").first.inner_text()
         select_maker(page, maker_id)
         order_link(page, order_id)
@@ -320,18 +357,18 @@ def flow(page: Page, label: str, decline: bool) -> None:
             f'form[action="/orders/{order_id}/finish"] input[name="attribution"]'
         ).check()
         page.locator(f'form[action="/orders/{order_id}/finish"] button').click()
-        page.wait_for_load_state("networkidle")
+        page.wait_for_load_state("domcontentloaded")
         switch_role(page, "operator")
         order_link(page, order_id)
 
     page.locator(f'form[action="/orders/{order_id}/quality_pass"] input[name="inspection"]').check()
     page.locator(f'form[action="/orders/{order_id}/quality_pass"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     record_link = page.locator('a[href^="/verify/"]').first.get_attribute("href")
     token = record_link.split("/")[2]
     page.locator(f'a[href="/verify/{token}"]').click()
-    page.wait_for_load_state("networkidle")
-    assert "PUBLIC PRODUCT RECORD" in page.locator("body").inner_text()
+    page.wait_for_load_state("domcontentloaded")
+    assert "TEXTILE PASSPORT" in page.locator("body").inner_text()
     public_recipe = page.locator("#record-weave").evaluate("node => JSON.parse(node.textContent).recipe")
     assert public_recipe["inscription"] == "" and "inscription_band" not in public_recipe
     record_canvas = page.locator(".record-design .order-preview canvas")
@@ -345,19 +382,19 @@ def flow(page: Page, label: str, decline: bool) -> None:
     """), "Passport preview should show the full textile"
     screenshot(page, f"{label}-public-record")
     page.go_back()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     page.locator(f'form[action="/orders/{order_id}/dispatch"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     page.locator(f'form[action="/orders/{order_id}/deliver"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     assert "Delivered" in page.locator(".pill").first.inner_text()
     page.locator(f'form[action="/orders/{order_id}/revoke"] button').click()
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     screenshot(page, f"{label}-delivered-revoked")
     page.goto(f"{BASE}/verify/{token}")
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("domcontentloaded")
     assert "Record withdrawn" in page.locator("body").inner_text()
-    print(label, "completed", order_id, "record", f"{BASE}/verify/{token}")
+    print(label, "completed and withdrawn")
 
 
 with sync_playwright() as playwright:
@@ -369,17 +406,18 @@ with sync_playwright() as playwright:
     check_account_persistence(browser)
     check_weaver_account(browser)
     check_guest_request(browser)
-    for label, decline in (("ordinary", False), ("decline-rework", True)):
-        context = browser.new_context(viewport={"width": 1440, "height": 1000})
-        page = context.new_page()
-        page.set_default_timeout(8000)
-        page.on(
-            "console",
-            lambda msg: print("console", msg.type, msg.text)
-            if msg.type == "error" and "409" not in msg.text
-            else None,
-        )
-        page.on("pageerror", lambda error: print("pageerror", error))
-        flow(page, label, decline)
-        context.close()
+    with legacy_fixture() as (BASE, fixture_db):
+        for label, decline in (("ordinary", False), ("decline-rework", True)):
+            context = browser.new_context(viewport={"width": 1440, "height": 1000})
+            page = context.new_page()
+            page.set_default_timeout(8000)
+            page.on(
+                "console",
+                lambda msg: print("console", msg.type, msg.text)
+                if msg.type == "error" and "409" not in msg.text
+                else None,
+            )
+            page.on("pageerror", lambda error: print("pageerror", error))
+            flow(page, label, decline, fixture_db)
+            context.close()
     browser.close()

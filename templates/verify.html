@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ tr('Product record · Sadu Studio','سجل المنتج · استوديو السدو') }}{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='verify.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-customer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='verify.css') }}">
 {% if not record.revoked %}
+<script src="{{ url_for('static',filename='passport.js') }}" defer></script>
 <script id="record-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script>
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 {% endif %}
@@ -13,7 +14,7 @@
   <div class="record-mast-copy">
     <p class="record-kicker">{{ tr('SADU STUDIO · TEXTILE PASSPORT','استوديو السدو · جواز المنسوج') }}</p>
     <h1 id="record-title">{{ tr(product.name, product.ar) if not record.revoked else tr('Record withdrawn','تم سحب السجل') }}</h1>
-    <p>{{ tr('A small story of this design: what was recorded, and what the colors represent. Private customer details stay private.', 'حكاية موجزة عن هذا التصميم: ما تم تسجيله وما تمثله الألوان. تبقى بيانات العميل الخاصة سرية.') if not record.revoked else tr('This passport has been withdrawn and is no longer active.', 'تم سحب هذا الجواز ولم يعد سارياً.') }}</p>
+    <p>{{ tr('A demo record of the approved design. Personal lettering and customer details remain private.', 'سجل تجريبي للتصميم المعتمد. تظل الكتابة الشخصية وبيانات العميل خاصة.') if not record.revoked else tr('This passport has been withdrawn and is no longer active.', 'تم سحب هذا الجواز ولم يعد سارياً.') }}</p>
   </div>
   <div class="record-status" role="status"><span class="record-status-mark" aria-hidden="true"></span>{{ tr('Valid record','سجل سارٍ') if not record.revoked else tr('Withdrawn · no longer valid','مسحوب · لم يعد سارياً') }}</div>
   <a class="button outlined small record-language" href="?locale={{ 'en' if lang == 'ar' else 'ar' }}" lang="{{ 'en' if lang == 'ar' else 'ar' }}" hreflang="{{ 'en' if lang == 'ar' else 'ar' }}" aria-label="{{ tr('عرض الصفحة باللغة العربية','View this page in English') }}">{{ tr('العربية','English') }}</a>
@@ -21,13 +22,13 @@
 {% if not record.revoked %}
 <div class="record-grid">
   <section class="record-design" aria-labelledby="record-design-title">
-    <div class="record-section-heading"><div><p class="record-overline">{{ tr('THE DESIGN','التصميم') }}</p><h2 id="record-design-title">{{ tr('A pattern made to carry forward','نقش يحمل الحكاية إلى الأمام') }}</h2></div><span class="record-concept">{{ tr('Digital design','تصميم رقمي') }}</span></div>
+    <div class="record-section-heading"><div><h2 id="record-design-title">{{ tr('Approved design','التصميم المعتمد') }}</h2></div><span class="record-concept">{{ tr('Digital design','تصميم رقمي') }}</span></div>
     <div id="record-preview" class="order-preview" data-weave="record-weave" data-label="{{ tr('Saved textile design, without private personalization','التصميم المسجل دون تفاصيل التخصيص الخاصة') }}"></div>
     <div class="record-palette">
       <span class="record-overline">{{ tr('DIGITAL YARN PALETTE','لوحة ألوان رقمية') }}</span>
       <div class="record-swatches" aria-label="{{ tr('Recorded digital colors','الألوان الرقمية المسجلة') }}">
         {% for color_id in recipe.palette %}
-        {% if colors.get(color_id) %}<span class="record-swatch yarn-{{ color_id }}" title="{{ tr(colors[color_id][0],colors[color_id][1]) }}" aria-label="{{ tr(colors[color_id][0],colors[color_id][1]) }}"></span>{% endif %}
+        {% if colors.get(color_id) %}<span class="palette-entry"><i class="record-swatch yarn-{{ color_id }}" aria-hidden="true"></i>{{ tr(colors[color_id][0],colors[color_id][1]) }}</span>{% endif %}
         {% endfor %}
       </div>
       <p class="record-disclosure">{{ tr('Screen colors are approximate; physical yarn and materials have not been verified. Personal lettering and customer details are not published.', 'الألوان المعروضة تقريبية؛ ولم يتم التحقق من الخيوط أو المواد الفعلية في هذا العرض. لا تظهر العبارات الشخصية أو بيانات العميل.') }}</p>
@@ -46,10 +47,13 @@
     </dl>
     <p class="record-proof-note">{{ tr('This passport records the digital design and studio workflow. It is not a material, origin or independent quality certification; physical yarn and production have not been independently verified.', 'يوثق هذا الجواز التصميم الرقمي ومسار الاستوديو. ولا يمثل شهادة للمواد أو المنشأ أو الجودة المستقلة؛ فلم يتم التحقق بشكل مستقل من الخيوط الفعلية أو الإنتاج.') }}</p>
     <div class="passport-tag" aria-label="{{ tr('Printable textile passport tag','بطاقة جواز المنسوج للطباعة') }}">
-      <div><p class="record-overline">{{ tr('TAKE THE STORY WITH YOU','احمل الحكاية معك') }}</p><strong>{{ tr(product.name, product.ar) }}</strong><small>{{ tr('Scan to revisit this design passport.','امسح الرمز للعودة إلى جواز التصميم.') }}</small></div>
+      <div><p class="record-overline"><img src="{{ url_for('static',filename='brand/Mark.svg') }}" width="20" height="20" alt=""> {{ tr('SADU STUDIO · DEMO','استوديو السدو · تجريبي') }}</p><strong>{{ tr(product.name, product.ar) }}</strong><small>{{ tr('Scan to revisit this design passport.','امسح الرمز للعودة إلى جواز التصميم.') }}</small></div>
       <img src="{{ url_for('qr', token=request.view_args['token']) }}" alt="{{ tr('QR code for this textile passport','رمز QR لجواز هذا المنسوج') }}">
     </div>
-    <button class="button outlined small passport-print" type="button" onclick="window.print()">{{ tr('Print passport tag','اطبع بطاقة الجواز') }}</button>
+    <button type="button" class="button primary small passport-share" data-copy-record hidden>{{ tr('Copy public link','انسخ الرابط العام') }}</button>
+    <button class="button outlined small passport-print" type="button" data-print>{{ tr('Print passport tag','اطبع بطاقة الجواز') }}</button>
+    <p role="status" id="copy-result" data-success="{{ tr('Public link copied.','تم نسخ الرابط العام.') }}" data-error="{{ tr('Select and copy this address.','حدّد هذا الرابط وانسخه.') }}"></p>
+    <input hidden readonly dir="ltr" id="public-address" aria-label="{{ tr('Public address','الرابط العام') }}">
   </section>
 </div>
 <section class="record-context" aria-labelledby="record-context-title">

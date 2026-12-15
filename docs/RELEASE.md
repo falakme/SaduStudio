@@ -18,15 +18,28 @@ Run the backend tests with an isolated temporary SQLite database and then run th
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python -m pip install playwright==1.62.0
 .venv/bin/python -m playwright install chromium
-docker compose -p sadu-check up -d --build --wait
+export COMPOSE_PROJECT_NAME="sadu-check-$(date +%s)" SADU_PORT=3118 SADU_BIND=127.0.0.1
+export SADU_IMAGE="sadu-studio:$COMPOSE_PROJECT_NAME" SADU_BASE_URL=http://127.0.0.1:3118
+unset OPENAI_API_KEY
+docker compose up -d --build --wait
 export SADU_OPERATIONS_PASSWORD="$(openssl rand -hex 24)"
-docker compose -p sadu-check exec -T -e "SADU_OPERATIONS_PASSWORD=$SADU_OPERATIONS_PASSWORD" studio flask --app app set-operations-password
+docker compose exec -T -e SADU_OPERATIONS_PASSWORD studio flask --app app set-operations-password
+.venv/bin/python qa/lifecycle_e2e.py --route uae --matrix
+.venv/bin/python qa/lifecycle_e2e.py --route pickup
+.venv/bin/python qa/viewports.py --base-url "$SADU_BASE_URL"
+.venv/bin/python qa/studio_v2.py
+.venv/bin/python qa/revisions.py
+.venv/bin/python qa/product_media.py
 .venv/bin/python qa/e2e.py
-.venv/bin/python qa/viewports.py
-docker compose -p sadu-check down
+docker compose down
+unset COMPOSE_PROJECT_NAME SADU_IMAGE SADU_BASE_URL SADU_PORT SADU_BIND SADU_OPERATIONS_PASSWORD
 ```
 
-The CI workflow runs these checks and verifies that the container reports its source revision through `/health`.
+Use a separate shell for QA. Set CHROMIUM_PATH to a local Chromium with H.264 and AAC support for playback checks. CI runs the core marketplace and layout tests and checks the source revision through `/health`. The optional matrix captures both languages during the workflow. The supplemental e2e.py suite runs account checks against the disposable Compose project and starts a separate temporary local server for historical quotation, rework and withdrawal fixtures.
+
+## V2 rollout
+
+After release approval, record the current image digest, Compose project and volume name. Take the backup below before changing the service. Build with an immutable tag based on the approved commit. Keep the existing project name, environment and SQLite volume. No V2 schema migration is required. Verify health, loading the collection in both languages, sign-in, an existing saved revision and an existing public record. Test writes only on the disposable project. If an interface regression requires rollback, select the previously recorded image with the same project and volume and run `docker compose up -d --no-build --wait`. Restoring an older backup can lose newer orders. Use the separate restore procedure only for database recovery.
 
 ## HTTPS demo deployment
 

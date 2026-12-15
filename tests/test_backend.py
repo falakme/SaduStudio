@@ -196,6 +196,15 @@ class BackendTests(unittest.TestCase):
         response = self.client.post("/api/designs", json={"recipe": {}})
         self.assertEqual(response.status_code, 403)
 
+    def test_only_clean_storefront_is_indexable(self):
+        home = self.client.get("/")
+        self.assertNotIn("X-Robots-Tag", home.headers)
+        self.assertIn(b'property="og:image"', home.data)
+        for path in ("/studio", "/sign-in", "/orders", "/?intro=1", "/missing"):
+            response = self.client.get(path)
+            self.assertEqual(response.headers["X-Robots-Tag"], "noindex, nofollow")
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+
     def test_health_reports_release(self):
         with patch.dict(os.environ, {"SADU_RELEASE": "rc-test"}):
             response = self.client.get("/health")
@@ -791,6 +800,9 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(weaver.post(f"/orders/{order_id}/handover", data={"csrf": maker_token}).status_code, 302)
         with web.app.app_context():
             self.assertEqual(s.order_row(web.db(), order_id)["state"], "ready_pickup")
+        pickup_page = buyer.get(order_url).data
+        self.assertIn(b'id="checkout-grand-total"', pickup_page)
+        self.assertIn(b'aria-current="step"', pickup_page)
         self.assertEqual(buyer.post(f"/orders/{order_id}/confirm_pickup", data={"csrf": buyer_token}).status_code, 302)
         review_page = buyer.get(order_url).get_data(as_text=True)
         self.assertEqual(review_page.count('type="radio" name="rating"'), 5)
@@ -801,6 +813,18 @@ class BackendTests(unittest.TestCase):
             self.assertEqual(s.order_row(web.db(), order_id)["state"], "delivered")
             self.assertEqual(web.db().execute("SELECT COUNT(*) FROM earnings_credit WHERE order_id=?", (order_id,)).fetchone()[0], 1)
             self.assertEqual(web.db().execute("SELECT COUNT(*) FROM market_photos WHERE order_id=?", (order_id,)).fetchone()[0], 1)
+            token = web.db().execute("SELECT token FROM records WHERE order_id=?", (order_id,)).fetchone()[0]
+        visitor = web.app.test_client()
+        passport = visitor.get(f"/verify/{token}").data
+        self.assertIn(b'data-print', passport)
+        self.assertNotIn(b'onclick=', passport)
+        self.assertNotIn(b'Amna', passport)
+        with web.app.app_context(), s.write(web.db()):
+            web.db().execute("UPDATE records SET revoked = 1 WHERE token = ?", (token,))
+        withdrawn = visitor.get(f"/verify/{token}").data
+        self.assertIn(b'Record withdrawn', withdrawn)
+        self.assertNotIn(b'record-weave', withdrawn)
+        self.assertNotIn(b'data-copy-record', withdrawn)
         self.assertEqual(buyer.get(order_url).status_code, 200)
         self.assertEqual(buyer.get("/operator").status_code, 403)
         self.assertEqual(weaver.get("/operator").status_code, 403)

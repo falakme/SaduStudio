@@ -1,27 +1,9 @@
-/* Shared atelier typography, controls, and navigation. */
-:root {
-  --atelier-ink: #211f1c;
-  --atelier-chalk: #f4efe6;
-  --atelier-accent: #943a31;
-  --atelier-hairline: #d8cfc1;
-  --atelier-move: 180ms cubic-bezier(.2,.7,.25,1);
-  --bg: var(--atelier-chalk);
-  --paper: #fbf8f1;
-  --text: var(--atelier-ink);
-  --muted: #655e53;
-  --wine: var(--atelier-accent);
-  --wine-dark: #74281f;
-  --border: var(--atelier-hairline);
-  --line: #e5ddcf;
-  --pink: #f1e3da;
-  --soft: #eae2d5;
-  --shadow: none;
-}
-/* Extend the navigation color behind the status bar, including during scroll. */
+/* The same ivory extends under device safe areas. */
+:root { --atelier-move: var(--sadu-motion); }
 @media screen {
   html {
     --safe-top: env(safe-area-inset-top, 0px);
-    background-color: var(--atelier-ink);
+    background-color: var(--bg);
     scroll-padding-top: var(--safe-top);
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
@@ -31,7 +13,7 @@
     position: fixed;
     inset: 0 0 auto;
     height: var(--safe-top);
-    background: var(--atelier-ink);
+    background: var(--bg);
     pointer-events: none;
     z-index: 100;
   }
@@ -39,50 +21,42 @@
   .skip:focus { top: calc(var(--safe-top) + 10px); }
   body {
     /* Safari samples the body's solid color for its top bar. */
-    background-color: var(--atelier-ink);
-    background-image: linear-gradient(var(--bg), var(--bg));
+    background-color: var(--bg);
+
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
-.top {
-  --nav-ink: #f8efe1;
-  background: var(--atelier-ink);
-  border-bottom: 1px solid #4b423a;
-  color: var(--nav-ink);
+
+.top { background:var(--bg); border-bottom:1px solid var(--line); color:var(--text) }
+.top .top-inner { max-width:1600px; min-height:76px; gap:clamp(16px,3vw,60px) }
+.top .brand { color:var(--wine); letter-spacing:-.025em; font-size:34px; min-height:44px }
+.top .brand svg { color:inherit; width:34px; height:34px }
+[lang=ar] .top .brand { letter-spacing:0; font-size:24px; line-height:1.6 }
+.top .top-tools { margin-inline-start:auto }
+.top .nav-link, .top .lang-btn, .top .top-account {
+  display:inline-flex; align-items:center; min-height:44px; padding:6px;
+  border:0; border-radius:0; font-size:14px; font-weight:550; color:var(--text);
+  background:transparent; white-space:nowrap;
 }
-.top .top-inner {
-  background: none;
-  min-height: 64px;
-  max-width: 1600px;
+.top .nav-link { border-block-end:1px solid transparent }
+.top .nav-link:hover, .top .top-account:hover, .top .lang-btn:hover { color:var(--wine); border-color:currentColor }
+.top .top-account[aria-current] {color:var(--wine);text-decoration:underline;text-underline-offset:6px}
+.top .top-sign-up { background:var(--wine); border-radius:var(--radius); color:var(--paper); padding-inline:16px }
+.top .top-sign-up:hover { background:var(--wine-dark); color:white }
+[lang=en] .lang-btn { font-family:"Noto Sans Arabic",sans-serif }
+@media(max-width:1050px){
+  .top .top-inner { flex-wrap:wrap; gap:0 12px; padding-block:8px }
+  .top .top-inner nav { order:2; width:100%; overflow:auto; padding:0 }
+  .top .top-inner nav a {flex:none}
 }
-.top .brand { color: var(--nav-ink); }
-.top .brand svg { color: #d4aa88; width: 24px; height: 24px; }
-.top .nav-link {
-  color: #e3d5c5;
-  border-radius: 0;
-  border-block-end: 1px solid transparent;
-  background: transparent;
-  transition: color var(--atelier-move), border-color var(--atelier-move);
-}
-.top .nav-link.active,
-.top .nav-link:hover { color: white; background: transparent; border-block-end-color: #d4aa88; }
-.top .demo { background: transparent; color: #dfcbb5; border: 0; padding: 0; border-radius: 0; }
-.top .demo span { background: #c79a72; }
-.top .lang-btn { color: var(--nav-ink); }
-.top :focus-visible { outline-color: #e2b897; }
-.foot { border-top-color: var(--atelier-hairline); }
-@media (max-width: 620px) {
-  .top .top-inner { gap: 3px 12px; padding-block: 10px 3px; }
-  .top .brand { font-size: clamp(22px, 6vw, 27px); }
-  .top .nav-link { min-height: 37px; align-items: center; }
-}
-@media (max-width: 380px) {
-  .top .top-inner nav {
-    overflow: visible;
-    justify-content: space-between;
-    gap: 0;
-  }
-  .top .top-inner nav .nav-link { padding-inline: 5px; font-size: 11px; }
+@media(max-width:700px){
+  .top .top-inner {min-height:60px}
+  .top .brand {font-size:25px}
+  [lang=ar] .top .brand {font-size:18px}
+  .top .brand svg {width:24px;height:24px}
+  .top .top-account,.top .lang-btn,.top .nav-link {font-size:13px}
+  .top .top-sign-up,.top .lang-btn svg {display:none}
+  .top .top-inner nav {justify-content:space-between}
 }
 .atelier-error {
   display: grid;
@@ -100,21 +74,39 @@
 .atelier-error a { border-radius: 2px; }
 [dir=rtl] .atelier-error a svg { transform: scaleX(-1); }
 
-.top-account {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 4px 8px;
-  border: 1px solid #b18c6b85;
-  border-radius: 7px;
-  color: var(--nav-ink);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
+.top .brand img {width:clamp(126px,17vw,190px);height:auto}
+[lang=ar] .top .brand img {width:clamp(126px,16vw,175px)}
+.foot-signature img {width:140px;height:auto;display:block}
+.foot-links {display:flex;flex-wrap:wrap;column-gap:24px;align-items:center}
+.foot a {display:inline-flex;align-items:center;min-height:44px;gap:4px}
+.foot a:hover {text-decoration:underline;text-underline-offset:4px}
+@media screen {
+  body .foot {max-width:1600px; padding:18px var(--sadu-gutter); flex-wrap:wrap; border-color:var(--line);font-size:13px}
+  .page-story .foot {padding-block:clamp(24px,4vw,64px)}
 }
-.top-account:hover, .top-account[aria-current] { background: #5a4539; }
-.top-sign-up { background: #f7f1e7; border-color: #f7f1e7; color: #251e21; }
-.top-sign-up:hover { background: #e8dacb; color: #251e21; }
-@media (max-width: 560px) {
-  .top-tools-account:has(.top-account) .demo { display: none; }
+@media(max-width:700px){
+  .top .top-inner nav {gap:0}
+  .top .top-inner nav .nav-link {padding-inline:4px}
+  .foot-links {gap:0 16px}
+  .foot-signature img {width:115px}
+}
+@media(max-width:380px){
+  .top .top-inner nav .nav-link {font-size:12px}
+  .top .top-tools .lang-btn {padding-inline:3px}
+}
+.role-menu {position:relative; color:var(--wine)}
+.role-menu summary {display:flex;gap:5px;align-items:center;cursor:pointer;font-weight:600;min-height:44px;font-size:14px}
+.role-menu summary::-webkit-details-marker {display:none}
+.role-menu[open] summary svg {rotate:180deg}
+.role-menu > div {
+  position:absolute; inset-block-start:100%; inset-inline-end:0;
+  z-index:40; background:var(--paper); padding:8px;
+  width:180px; border:1px solid var(--line); box-shadow:var(--shadow);
+}
+.top .role-menu :is(a,button) {display:flex;align-items:center;width:100%;min-height:44px;padding-inline:12px;font-size:14px}
+.top .role-menu :is(a,button):hover {background:var(--sand)}
+.top .role-menu [aria-current] {background:var(--blush);color:var(--wine)}
+@media(max-width:440px){
+  .role-menu summary {font-size:12px}
+  .top:has(.role-menu) .brand img {width:108px}
 }

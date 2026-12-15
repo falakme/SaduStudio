@@ -106,7 +106,7 @@
 /* Give WebKit a definite canvas box even on the first grid layout. */
 .page-studio .preview-surface > #weave { width: 100%; height: 100%; }
 .preview-reference { display: none; }
-#weave:empty + .preview-reference {
+#weave:empty ~ .preview-reference {
   position: absolute;
   inset: 12px;
   display: grid;

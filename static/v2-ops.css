@@ -1,0 +1,104 @@
+.role-workspace-operator {
+  --ops-rule: var(--line);
+  --ops-oxblood: var(--wine);
+  --ops-ink: var(--text);
+  --ops-muted: var(--muted);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.role-workspace-operator .operator-mast {
+  background: transparent;
+  color: var(--text);
+  border: none;
+  padding: 0;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 16px;
+}
+.operator-mast .role-mast-copy h1 {
+  color: var(--wine);
+  font: 400 clamp(32px,4vw,46px)/1.25 var(--serif);
+  letter-spacing: normal;
+}
+.operator-mast .role-mast-copy p { margin-top: 4px; color: var(--muted); }
+.role-workspace-operator .operator-queue-heading,
+.operator-rail :is(.scenario-sheet, .load-sheet, .rules-sheet) {
+  border: none;
+  padding: 0;
+}
+.operator-rail .load-sheet h2,
+.role-workspace-operator .operator-queue-heading h2 {
+  font: 650 19px/1.5 var(--sans);
+  letter-spacing: normal;
+}
+.operator-rail .loads li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 6px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  padding-block: 13px;
+}
+.operator-rail .loads meter { width: 100%; grid-column: 1/-1; height: 10px; }
+.operator-rail .loads meter::-webkit-meter-optimum-value { background: var(--wine); }
+.operator-rail details { border-top: 1px solid var(--line); }
+.operator-rail details summary {
+  cursor: pointer;
+  padding-block: 14px;
+  font: 600 15px/1.5 var(--sans);
+}
+.role-workspace-operator .operator-rail { gap: 4px; }
+.operator-rail :is(.rail-note,.scenario-workload) { font-size: 14px; padding-bottom: 12px; }
+.operator-rail .rules-sheet summary small { display: none; }
+.queue-tools {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin-block: 16px 20px;
+}
+.queue-tools label { display: grid; min-width: 0; gap: 5px; font-size: 13px; color: var(--muted); }
+.queue-tools :is(select, input) {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 15px;
+  padding: 8px;
+}
+#queue-count, .queue-date, .operator-list .order-title small { color: var(--muted); font-size: 13px; }
+#queue-count { direction: ltr; }
+.operator-list li a {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 12px;
+  padding-block: 14px;
+}
+.operator-list li a:hover { background: var(--paper); }
+.queue-status {
+  justify-self: start;
+  background: var(--sand);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 4px;
+}
+[data-queue="production"] .queue-status { background: var(--lilac); }
+[data-state="delivered"] .queue-status { background: var(--sage); }
+:is([data-state="payment_failed"],[data-state="waitlisted"],[data-state="changes"]) .queue-status { background: var(--blush); color: var(--wine); }
+@media(max-width: 1150px) {
+  .operator-list li a { grid-template-columns: minmax(0,1fr) minmax(0,.85fr) auto; gap: 4px 10px; }
+  .operator-list .queue-date { grid-column: 1; grid-row: 2; }
+  .operator-list .queue-status { grid-column: 2; grid-row: 1/3; }
+  .operator-list li a > svg { grid-column: 3; grid-row: 1/3; }
+  .queue-tools { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .queue-tools label:first-child { grid-column: 1/-1; }
+}
+@media(max-width: 680px) {
+  .role-workspace-operator .operator-mast { grid-template-columns: 1fr; justify-items: start; }
+  .queue-tools :is(select, input) { font-size: 16px; }
+  .operator-list li a { grid-template-columns: minmax(0,1fr) minmax(0,.75fr); }
+  .operator-list li a > svg { display: none; }
+}

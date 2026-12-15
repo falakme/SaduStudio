@@ -5,9 +5,10 @@
 {% endblock %}
 {% block content %}
 <section class="auth-card" aria-labelledby="account-title">
-  <img class="auth-image" src="{{ url_for('static', filename='sadu-loom.webp') }}" alt="" width="1536" height="1024">
+  <img class="auth-image" src="{{ url_for('static', filename='collection/liwa.webp') }}" alt="" width="1536" height="1024">
   <div class="auth-panel">
     <h1 id="account-title">{{ tr('Create an account','أنشئ حساباً') if signup else tr('Sign in','سجّل الدخول') }}</h1>
+    <p>{{ tr('Choose how you’ll use the studio.','اختر طريقة استخدام الاستوديو.') if signup else tr('Return to your textiles and conversations.','عُد إلى قطعك ومحادثاتك.') }}</p>
     {% if error %}<p class="warning" role="alert">{{ error }}</p>{% endif %}
     <form class="auth-form" method="post" action="{{ url_for('register' if signup else 'sign_in') }}">
       <input type="hidden" name="auth_mode" value="{{ 'register' if signup else 'sign-in' }}">
@@ -26,8 +27,8 @@
       <fieldset class="auth-roles">
         <legend class="field-label">{{ tr('New account type','نوع الحساب الجديد') }}</legend>
         <div class="auth-role-options">
-          <label><input type="radio" name="role" value="buyer" {% if signup_role != 'maker' %}checked{% endif %}>{{ tr('Buyer','مشتري') }}</label>
-          <label><input type="radio" name="role" value="maker" {% if signup_role == 'maker' %}checked{% endif %}>{{ tr('Weaver','حرفية') }}</label>
+          <label><input type="radio" name="role" value="buyer" {% if signup_role != 'maker' %}checked{% endif %}><span>{{ tr('Buyer','مشتري') }}<small>{{ tr('Design and commission','صمّم واطلب') }}</small></span></label>
+          <label><input type="radio" name="role" value="maker" {% if signup_role == 'maker' %}checked{% endif %}><span>{{ tr('Weaver','حرفية') }}<small>{{ tr('Receive requests','استقبلي الطلبات') }}</small></span></label>
         </div>
       </fieldset>
       {% endif %}

@@ -35,9 +35,6 @@
 .weaver-count { min-width: 145px; text-align: center; border-inline-start: 1px solid #73696b; padding-inline-start: 28px; }
 .weaver-count strong { display: block; font: 400 48px/1.05 var(--serif, Georgia, serif); }
 .weaver-count span { display: block; font-size: 15px; color: #f0e8df; }
-.weaver-tabs { display: flex; gap: clamp(22px, 4vw, 38px); border-bottom: 1px solid var(--wv-line); margin: 0 0 34px; }
-.weaver-tabs a { display: inline-flex; min-height: 58px; align-items: center; color: var(--wv-muted); text-decoration: none; font-weight: 700; font-size: 17px; border-bottom: 3px solid transparent; }
-.weaver-tabs a.selected { color: var(--wv-ink); border-color: var(--wv-accent); }
 .weaver-section { margin: 32px 0 42px; }
 .weaver-section-title { display: flex; align-items: end; justify-content: space-between; border-bottom: 1px solid var(--wv-line); padding-bottom: 14px; margin-bottom: 16px; }
 .weaver-section-title h2, .weaver-empty h2, .weaver-action-panel h2, .weaver-simple-status h2 { font: 400 32px/1.2 var(--serif, Georgia, serif); margin: 5px 0 0; }
@@ -157,7 +154,6 @@
   .weaver-count { min-width: 95px; padding-inline-start: 14px; }
   .weaver-count strong { font-size: 38px; }
   .weaver-count span { font-size: 13px; }
-  .weaver-tabs { margin-bottom: 24px; }
   .weaver-work-card { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 11px; padding: 13px; }
   .weaver-work-link { display: grid; grid-column: 1 / -1; grid-template-columns: 54px minmax(0, 1fr) auto; }
   .weaver-thumb { height: 62px; flex-basis: 54px; }

@@ -222,6 +222,8 @@ def headers(response):
     )
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
+        if request.endpoint != "story" or request.query_string:
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
@@ -499,7 +501,7 @@ def story():
     if editor:
         return redirect(url_for("studio", **editor))
     rules = s.workspace_rules_for(db(), session["buyer"])
-    return render_template("story.html", page="story",
+    return render_template("story.html", page="story", brand_origin=public_origin or "https://sadustudio.falak.me",
                            samples={key: starter(rules, key) for key in PRODUCTS})
 
 

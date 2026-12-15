@@ -30,7 +30,7 @@ These studies informed composition and behavior. The application uses its own ma
 
 `static/refinement.js` adds optional keyboard navigation for a small, explicitly opted-in horizontal choice group. Add `data-refinement="roving-group"` to the group container. Its direct child buttons support Left/Right movement (reversed in RTL) and Home/End. The enhancement only moves focus: it leaves native Tab order, button activation, selection state and the existing application event handlers intact. Groups without the opt-in attribute are unaffected.
 
-The primitive follows the interaction guidance represented by Radix Toggle Group and WAI-ARIA horizontal patterns without importing React, Radix, Tailwind, an animation runtime or catalog source. Keep the visual language in the app's existing smoked-ink, chalk-canvas and oxblood tokens. Use it only for compact product or preset choices where arrow-key movement is helpful; do not apply it to multi-select palettes or ordinary navigation.
+The primitive follows the interaction guidance represented by Radix Toggle Group and WAI-ARIA horizontal patterns without importing React, Radix, Tailwind, an animation runtime or catalog source. Use the V2 ivory, burgundy and contextual surface tokens in art-system.css. Use it only for compact product or preset choices where arrow-key movement is helpful; do not apply it to multi-select palettes or ordinary navigation.
 
 ## Sources
 

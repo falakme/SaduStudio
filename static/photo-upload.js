@@ -5,6 +5,7 @@
   const filename = document.getElementById('photo-filename');
   const preview = document.getElementById('photo-preview');
   const image = document.getElementById('photo-preview-image');
+  const saved = image.getAttribute("src");
   const button = form.querySelector('button[type=submit]');
   // Use the same locked product view as the worksheet, without the model.
   async function renderReference() {
@@ -29,7 +30,12 @@
     input.removeAttribute('aria-invalid');
     const file = input.files[0];
     filename.textContent = file ? file.name : '';
-    if (!file) return;
+    if (!file) {
+      if (saved) image.src = saved;
+      else image.removeAttribute('src');
+      preview.hidden = !saved;
+      return;
+    }
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(file);
     image.src = objectUrl;
@@ -40,6 +46,10 @@
     if (!input.files.length) { showError(form.dataset.empty); return; }
     error.hidden = true;
     button.disabled = true;
+    form.setAttribute('aria-busy', 'true');
+    const label = button.firstChild;
+    const original = label.textContent;
+    label.textContent = document.documentElement.lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…';
     try {
       const body = new FormData(form);
       const design = await Promise.race([reference, new Promise(resolve => setTimeout(resolve, 2000))]);
@@ -56,7 +66,11 @@
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
       showError(page.querySelector('#photo-error')?.textContent.trim() || form.dataset.failed);
     } catch { showError(form.dataset.failed); }
-    finally { button.disabled = false; }
+    finally {
+      button.disabled = false;
+      form.removeAttribute('aria-busy');
+      label.textContent = original;
+    }
   });
   window.addEventListener('pagehide', () => { if (objectUrl) URL.revokeObjectURL(objectUrl); });
 })();

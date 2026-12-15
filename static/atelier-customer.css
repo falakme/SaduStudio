@@ -8,7 +8,6 @@
 .buyer-designs a:hover { color: var(--wine); }
 @media (max-width: 600px) { .buyer-designs { grid-template-columns: 1fr; } }
 /* The public passport reads as a record card, with the textile first. */
-body:has(.record-mast) { --bg: var(--atelier-chalk); --paper: #fbf8f1; --text: var(--atelier-ink); --muted: #655e53; --wine: var(--atelier-accent); }
 body:has(.record-mast) .shell.narrow { max-width: 1320px; padding: 0 clamp(18px, 4vw, 56px) 48px; }
 .record-mast {
   display: grid;

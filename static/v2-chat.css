@@ -1,0 +1,101 @@
+/* Keep terms outside the live conversation. Only an order action can change them. */
+.messages-page .message-nav,
+.account-page .message-content {
+  border-radius: 4px;
+  border-color: var(--line);
+  background: var(--paper);
+  box-shadow: none;
+}
+.messages-page .message-nav { padding: 0; }
+.message-nav h2 { padding: 18px; color: var(--muted); }
+.messages-page .message-nav a {
+  padding: 16px;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.messages-page .message-nav a:hover { background: var(--sand); }
+.messages-page .message-nav a[aria-current] {
+  background: var(--blush);
+  border-inline-start: 3px solid var(--wine);
+}
+.message-nav a small { color: var(--muted); font-weight: 400; font-size: 13px; }
+.message-nav > p { padding: 12px 18px 26px; color: var(--muted); }
+.message-nav .message-unread { color: var(--wine); font-size: 13px; font-weight: 700; }
+.message-placeholder p, .chat-empty p { color: var(--muted); }
+.account-page .chat-content { height: clamp(440px, 66dvh, 760px); min-height: 0; padding: 0; }
+.chat-content .chat-header { border-color: var(--line); padding: 14px 20px; }
+.chat-header > a { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; color: var(--wine); }
+.chat-content .chat-avatar { color: var(--wine); background: var(--lilac); }
+.chat-terms {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 10px 20px;
+  gap: 4px 14px;
+  font-size: 14px;
+  background: var(--sage);
+  color: var(--text);
+}
+.chat-terms strong { padding-inline-start: 6px; font-variant-numeric: tabular-nums; }
+.message-content .chat-timeline { max-height: none; background: var(--paper); }
+.chat-timeline:focus-visible { outline: 2px solid var(--wine); outline-offset: -3px; }
+.chat-timeline .chat-empty { min-height: 100%; }
+.chat-thread li .chat-bubble {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+  background: var(--sand);
+  box-shadow: none;
+}
+.chat-thread li.own-message .chat-bubble { background: var(--wine); border-radius: 4px; }
+.chat-thread .chat-bubble p { font-size: 15px; line-height: 1.6; white-space: pre-wrap; }
+.chat-thread .chat-meta { overflow-wrap: anywhere; max-width: 100%; color: var(--muted); }
+.chat-thread .chat-meta :is(time,strong) { font-size: 12px; }
+.chat-content .chat-composer { border-color: var(--line); background: var(--bg); }
+.chat-content .chat-composer textarea, .chat-content .chat-composer button.button {
+  border-radius: 4px;
+  font-size: 16px;
+  min-height: 46px;
+}
+.chat-content .chat-composer textarea { background: var(--paper); border-color: var(--muted); }
+.chat-content .support-reopen-note { margin: 0; max-width: none; background: var(--lilac); color: var(--text); }
+.page-notifications .market-activity-list,
+.market-reading :is(.support-queue,.support-cases) { gap: 0; border-top: 1px solid var(--line); }
+.page-notifications .market-activity-list li > form .activity-entry,
+.market-reading :is(.support-queue,.support-cases) > li {
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.page-notifications .activity-entry strong small { display: block; color: var(--muted); font-weight: 400; }
+.page-notifications .market-activity-list .activity-entry span {
+  background: transparent;
+  color: var(--wine);
+  font-size: 13px;
+}
+.page-notifications .market-activity-list li > form .unread { background: var(--paper); border-inline-start: 3px solid var(--wine); }
+.page-notifications .market-activity-list li > form .activity-entry:hover { background: var(--blush); }
+.market-reading .support-queue-header .support-case-status { background: var(--blush); color: var(--wine); border-radius: 3px; }
+.market-reading .support-queue-header .is-resolved { background: var(--sage); color: var(--text); }
+.market-reading .support-queue li > form button { background: var(--wine); border-radius: 4px; }
+.market-reading .support-queue .support-queue-header a,
+.market-reading .support-queue li > .support-conversation-link,
+.market-reading .support-cases li > .support-case-link { min-height: 44px; }
+.page-support .market-message-form textarea { background: var(--paper); border-radius: 4px; font-size: 16px; }
+
+@media (max-width: 760px) {
+  .page-thread .account-page { margin-block: 0 12px; }
+  .account-page .chat-content { height: clamp(365px, calc(100dvh - 218px), 700px); }
+  .chat-content .chat-header { padding: 8px 12px; gap: 8px; }
+  .chat-content .chat-terms { font-size: 13px; padding: 8px 12px; }
+  .chat-content .chat-composer { padding: 10px; }
+  .chat-content .chat-composer button.button { padding-inline: 12px; }
+  .page-notifications .market-activity-list li > form .activity-entry { padding: 14px; gap: 6px 12px; }
+  .page-notifications .market-activity-list .activity-entry strong { flex-basis: calc(100% - 34px); }
+  .page-notifications .activity-entry > bdi { margin-inline-start: 31px; }
+  .market-reading .support-queue > li { padding-inline: 4px; }
+}
