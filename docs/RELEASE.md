@@ -28,6 +28,7 @@ docker compose exec -T -e SADU_OPERATIONS_PASSWORD studio flask --app app set-op
 .venv/bin/python qa/lifecycle_e2e.py --route pickup
 .venv/bin/python qa/viewports.py --base-url "$SADU_BASE_URL"
 .venv/bin/python qa/studio_v2.py
+.venv/bin/python qa/journey.py
 .venv/bin/python qa/revisions.py
 .venv/bin/python qa/product_media.py
 .venv/bin/python qa/e2e.py

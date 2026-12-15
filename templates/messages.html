@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from "_commission_terms.html" import total_label with context %}
 {% from 'components.html' import icon, commission_state with context %}
 {% block title %}{{ tr('Messages','الرسائل') }} · Sadu Studio{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='account.css') }}">{% if page == 'thread' %}<script src="{{ url_for('static', filename='chat.js') }}" defer></script>{% endif %}{% endblock %}
@@ -26,7 +27,7 @@
         {% if payout is not none %}
           <span>{{ tr('Your compensation','مستحقاتك') }} <strong><bdi>{{ aed(payout) }}</bdi></strong></span>
         {% elif quote and (row.state in ['quote_issued','checkout_ready','payment_failed'] or (row.accepted_quote == quote.id and row.state != 'canceled')) %}
-          <span>{{ tr('Approved total','الإجمالي المعتمد') if row.accepted_quote == quote.id else (tr('Revised quote','العرض المعدّل') if quote.version > 1 else tr('Quoted total','إجمالي العرض')) }}
+          <span>{{ total_label(row,quote) }}
             <strong><bdi>{{ aed(quote.item + quote.delivery) }}</bdi></strong>
           </span>
         {% endif %}

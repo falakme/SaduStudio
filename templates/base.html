@@ -65,9 +65,9 @@
       {% if not public %}
       <nav aria-label="{{ tr('Main navigation','القائمة الرئيسية') }}">
         {% if role == 'buyer' %}
-          <a class="nav-link" href="{{ url_for('story') }}#shop">{{ tr('Shop','تسوّق') }}</a>
-          {% if not account or page == 'story' %}
-          <a class="nav-link" href="{{ url_for('studio', product='scarf') }}" {% if page == 'studio' %}aria-current="page"{% endif %}>{{ tr('Design studio','استوديو التصميم') }}</a>
+          <a class="nav-link" href="{{ url_for('story') }}#shop" {% if page == 'story' %}aria-current="page"{% endif %}>{{ tr('Shop','تسوّق') }}</a>
+          {% if not account or page in ['story','studio'] %}
+          <a class="nav-link" href="{{ '#product-picker' if page == 'studio' else url_for('studio', product='scarf') }}" {% if page == 'studio' %}aria-current="page"{% endif %}>{{ tr('Design studio','استوديو التصميم') }}</a>
           {% endif %}
           {% if not account %}<a class="nav-link" href="{{ url_for('story') }}#heritage">{{ tr('Al Sadu','السدو') }}</a>{% endif %}
           {% if account %}
@@ -103,8 +103,8 @@
         <a class="top-account" href="{{ url_for('account_page') }}"{% if page == 'account' %} aria-current="page"{% endif %}>{{ tr('Account','الحساب') }}</a>
         {% endif %}
         {% else %}
-        <a class="top-account top-sign-in" href="{{ url_for('sign_in', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign in','دخول') }}</a>
-        <a class="top-account top-sign-up" href="{{ url_for('register', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign up','إنشاء حساب') }}</a>
+        <a class="top-account top-sign-in" {% if page == "auth" and not signup %}aria-current="page"{% endif %} href="{{ url_for('sign_in', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign in','دخول') }}</a>
+        <a class="top-account top-sign-up" {% if page == "auth" and signup %}aria-current="page"{% endif %} href="{{ url_for('register', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign up','إنشاء حساب') }}</a>
         {% endif %}
         <form method="post" action="{{ url_for('language') }}">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
@@ -121,11 +121,13 @@
   <footer class="foot">
     <div class="foot-signature">{{ wordmark }}</div>
     {% if page == 'story' %}
-    <div class="foot-links">
+    {% set support_url = url_for('account_page', section='support') %}
+    <nav class="foot-links" aria-label="{{ tr('Footer','روابط التذييل') }}">
       <a href="#shop">{{ tr('Collection','المجموعة') }}</a>
+      <a href="#heritage">{{ tr('How it works','طريقة الطلب') }}</a>
       <a href="#craft-notes">{{ tr('Cultural sources','المصادر الثقافية') }}</a>
-      <a href="{{ url_for('market.inbox') if account else url_for('sign_in') }}">{{ tr('Contact your weaver' if account else 'Member sign in','راسِل الحرفية' if account else 'دخول الأعضاء') }}</a>
-    </div>
+      <a href="{{ support_url if account else url_for('sign_in', next=support_url) }}">{{ tr('Support','الدعم') if account else tr('Sign in for support','سجّل الدخول للدعم') }}</a>
+    </nav>
     {% endif %}
     <div>{{ tr('Liwa, Al Dhafra','ليوا، الظفرة') }} · <a href="https://falak.me" rel="noopener">Falak.me {{ icon('arrow-up-right',14) }}</a></div>
   </footer>

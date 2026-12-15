@@ -13,7 +13,7 @@ os.environ["SADU_DATA_DIR"] = _data.name
 import app as web  # noqa: E402
 import inspection  # noqa: E402
 import store as s  # noqa: E402
-from design import encode, starter  # noqa: E402
+from design import draft_recipe, encode, starter  # noqa: E402
 
 
 class BackendTests(unittest.TestCase):
@@ -25,6 +25,77 @@ class BackendTests(unittest.TestCase):
     def rules(self):
         with web.app.app_context():
             return s.current_rules(web.db())
+
+    def reviewed(self, client, payload, headers):
+        proof = None
+        for stage in range(1, 4):
+            result = client.post("/api/studio/advance", headers=headers, json={
+                "recipe": payload["recipe"], "stage": stage, "proof": proof,
+                "no_lettering": not payload["recipe"].get("inscription")})
+            self.assertEqual(result.status_code, 200, result.json)
+            proof = result.json["proof"]
+        return {**payload, "proof": proof}
+
+    def submit(self, client, json, headers):
+        return client.post("/api/quote-requests", json=self.reviewed(client, json, headers), headers=headers)
+
+    def test_review_is_sequential_personal_and_bound_to_choices(self):
+        headers = {"X-CSRF-Token": self.register()}
+        recipe = starter(self.rules())
+        def send(path, **changes):
+            return self.client.post("/api/" + path, json={"recipe": recipe, **changes}, headers=headers)
+
+        self.assertEqual(send("quote-requests").status_code, 422)
+        self.assertEqual(send("studio/advance", stage=2).status_code, 422)
+        first = send("studio/advance", stage=1).json["proof"]
+        self.assertEqual(send("studio/advance", stage=3, proof=first, no_lettering=True).status_code, 422)
+        second = send("studio/advance", stage=2, proof=first).json["proof"]
+        self.assertEqual(send("studio/advance", stage=3, proof=second).status_code, 422)
+        proof = send("studio/advance", stage=3, proof=second, no_lettering=True).json["proof"]
+        other = web.app.test_client()
+        self.assertEqual(other.post("/api/quote-requests", json={"recipe": recipe, "proof": proof},
+                                    headers={"X-CSRF-Token": self.register(other)}).status_code, 422)
+        recipe["locale"] = "ar"
+        self.assertEqual(send("studio/progress").json["completed"], 3)
+        recipe["inscription"] = "A"
+        self.assertEqual(send("studio/progress").json["completed"], 2)
+        self.assertEqual(send("quote-requests", proof=proof).status_code, 422)
+        recipe["inscription"] = ""
+        recipe["bands"][0]["repeat"] = 5 - recipe["bands"][0]["repeat"]
+        self.assertEqual(send("studio/progress").json["completed"], 1)
+        recipe["bands"][0]["repeat"] = 5 - recipe["bands"][0]["repeat"]
+        recipe["palette"].reverse()
+        self.assertEqual(send("studio/progress").json["completed"], 0)
+        recipe["palette"].reverse()
+        self.assertEqual(send("quote-requests", proof=proof).status_code, 200)
+        self.assertEqual(send("quote-requests", proof=proof).status_code, 422)
+
+    def test_guest_review_preserves_existing_account_draft(self):
+        email = f"{s.uid()}@example.test"
+        account_headers = {"X-CSRF-Token": self.register(email=email)}
+        original = starter(self.rules())
+        self.client.post("/api/drafts", json={"recipe": original}, headers=account_headers)
+        self.reviewed(self.client, {"recipe": original}, account_headers)
+        guest = web.app.test_client()
+        headers = {"X-CSRF-Token": self.csrf(guest)}
+        new = {**original, "inscription": "Sara"}
+        guest.post("/api/drafts", json={"recipe": new}, headers=headers)
+        self.reviewed(guest, {"recipe": new}, headers)
+        response = guest.post("/sign-in", data={
+            "email": email, "password": "woven-demo-pass", "csrf": headers["X-CSRF-Token"],
+            "next": f"/studio?product={new['product']}&review=1"})
+        self.assertIn("design=", response.location)
+        self.assertEqual(guest.get(response.location).status_code, 200)
+        progress = guest.post("/api/studio/progress", json={"recipe": new},
+                              headers={"X-CSRF-Token": self.csrf(guest)})
+        self.assertEqual(progress.json["completed"], 3)
+        with guest.session_transaction() as session:
+            owner = session["buyer"]
+        with web.app.app_context():
+            row = web.db().execute("SELECT recipe FROM design_drafts WHERE workspace=?", (owner,)).fetchone()
+            self.assertEqual(row["recipe"], encode(draft_recipe(original)))
+            self.assertEqual(s.revision(web.db(), response.location.split("design=")[1].split("&")[0])["recipe"],
+                             encode(draft_recipe(new)))
 
     def csrf(self, client=None):
         client = client or self.client
@@ -129,7 +200,7 @@ class BackendTests(unittest.TestCase):
                                           headers={"X-CSRF-Token": guest_token}).status_code, 401)
         token = self.register(email=email)
         self.assertNotEqual(token, guest_token)
-        response = self.client.post("/api/quote-requests", json={"recipe": starter(self.rules()), "route": "pickup"},
+        response = self.submit(self.client, json={"recipe": starter(self.rules()), "route": "pickup"},
                                     headers={"X-CSRF-Token": token})
         self.assertEqual(response.status_code, 200)
         order_url = response.json["url"]
@@ -213,7 +284,7 @@ class BackendTests(unittest.TestCase):
     def test_buyer_order_isolation(self):
         token = self.register()
         recipe = starter(self.rules())
-        created = self.client.post("/api/quote-requests", json={"recipe": recipe, "route": "pickup"},
+        created = self.submit(self.client, json={"recipe": recipe, "route": "pickup"},
                                    headers={"X-CSRF-Token": token})
         self.assertEqual(created.status_code, 200)
         order_url = created.json["url"]
@@ -230,20 +301,21 @@ class BackendTests(unittest.TestCase):
         recipe = starter(self.rules())
         payload = {"recipe": recipe, "route": "pickup", "submission_key": "attempt_0123456789abcd"}
         headers = {"X-CSRF-Token": token}
+        payload = self.reviewed(self.client, payload, headers)
         first = self.client.post("/api/quote-requests", json=payload, headers=headers)
         second = self.client.post("/api/quote-requests", json=payload, headers=headers)
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
         self.assertEqual(first.json["url"], second.json["url"])
         different = dict(payload, submission_key="attempt_abcdefgh012345")
-        third = self.client.post("/api/quote-requests", json=different, headers=headers)
+        third = self.submit(self.client, json=different, headers=headers)
         self.assertEqual(third.status_code, 200)
         self.assertNotEqual(first.json["url"], third.json["url"])
 
     def test_commission_moves_between_buyer_weaver_and_operations(self):
         token = self.register()
         recipe = starter(self.rules())
-        created = self.client.post("/api/quote-requests", json={
+        created = self.submit(self.client, json={
             "recipe": recipe, "route": "pickup", "submission_key": "quote_test_0123456789",
         }, headers={"X-CSRF-Token": token})
         order_id = created.json["url"].rsplit("/", 1)[-1]
@@ -442,7 +514,7 @@ class BackendTests(unittest.TestCase):
                 first_id = session["account"]
             with second.session_transaction() as session:
                 second_id = session["account"]
-            order_id = buyer.post("/api/quote-requests", json={"recipe": starter(self.rules())},
+            order_id = self.submit(buyer, json={"recipe": starter(self.rules())},
                                   headers={"X-CSRF-Token": buyer_token}).json["url"].rsplit("/", 1)[-1]
             with web.app.app_context():
                 offers = {row["maker"]: row["id"] for row in web.db().execute(
@@ -570,7 +642,7 @@ class BackendTests(unittest.TestCase):
         headers = {"X-CSRF-Token": buyer_token}
         self.assertEqual(buyer.post('/api/quote-requests', json={**payload, 'shipping_region': 'invalid'}, headers=headers).status_code, 422)
         self.assertEqual(buyer.post('/api/quote-requests', json={**payload, 'address': ''}, headers=headers).status_code, 422)
-        response = buyer.post('/api/quote-requests', json=payload, headers=headers)
+        response = self.submit(buyer, json=payload, headers=headers)
         self.assertEqual(response.status_code, 200)
         order_id = response.json['url'].rsplit('/', 1)[-1]
         with web.app.app_context():
@@ -603,7 +675,7 @@ class BackendTests(unittest.TestCase):
         with web.app.app_context(), s.write(web.db()):
             web.db().execute('UPDATE makers SET paused=1')
             web.db().execute('UPDATE makers SET paused=0 WHERE id=?', (maker_id,))
-        order = buyer.post('/api/quote-requests', json={'recipe': starter(self.rules())}, headers={'X-CSRF-Token': buyer_token}).json['url'].rsplit('/', 1)[-1]
+        order = self.submit(buyer, json={'recipe': starter(self.rules())}, headers={'X-CSRF-Token': buyer_token}).json['url'].rsplit('/', 1)[-1]
         with web.app.app_context():
             offer_id = s.live_offer(web.db(), order, maker_id)['id']
         maker.post(f'/orders/{order}/accept', data={'csrf': maker_token, 'offer': offer_id})
@@ -719,7 +791,7 @@ class BackendTests(unittest.TestCase):
 
         recipe = starter(self.rules(), "bookmark")
         recipe["inscription"] = "Amna"
-        submitted = buyer.post("/api/quote-requests", json={"recipe": recipe, "route": "pickup"},
+        submitted = self.submit(buyer, json={"recipe": recipe, "route": "pickup"},
                                headers={"X-CSRF-Token": buyer_token})
         self.assertEqual(submitted.status_code, 200, submitted.get_data(as_text=True))
         order_url = submitted.json["url"]
@@ -845,7 +917,7 @@ class BackendTests(unittest.TestCase):
             "recipe": starter(self.rules(), "scarf"), "route": "uae",
         }, headers={"X-CSRF-Token": buyer_token})
         self.assertEqual(missing_address.status_code, 422)
-        submitted = buyer.post("/api/quote-requests", json={
+        submitted = self.submit(buyer, json={
             "recipe": starter(self.rules(), "scarf"), "route": "uae", "address": "Al Dhafra, Abu Dhabi",
         }, headers={"X-CSRF-Token": buyer_token})
         self.assertEqual(submitted.status_code, 200, submitted.get_data(as_text=True))

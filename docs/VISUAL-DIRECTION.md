@@ -25,6 +25,8 @@ Only burgundy and peach are exact SVG definitions. The supporting palette and ty
 ## Composition and interaction
 
 - Use the 4, 8, 12, 16, 24, 32 and 48px spacing scale. Shell gutters grow from 16 to 72px. The collection changes from four to two columns at 950px. Its image leads on phones. The Studio has a separate mobile editor with a visible preview. Keep frequent actions near the thumb.
+- Give each stage one primary action. Keep the textile framing stable while controls change. Show the item estimate and making window above Continue. Reserve the commission action for final review. Use explicit completion marks and preserve the physical band order in RTL.
+- Load the official film in a native dialog only on request. Remove the privacy-enhanced YouTube frame on close and keep a direct viewing link available.
 - Group content with space and rules. Reserve shadows for floating surfaces. Use a 4px corner on actions and keep primary touch targets at least 44px high. Keep selected, current, complete and error states legible without relying on hue.
 - Use native links, forms, details and dialogs. Use short feedback transitions and respect reduced motion. Keyboard users can focus the preview and use +, −, arrows and 0. Focus must return to the trigger after a dialog closes.
 - Route-specific styles load from base.html. Collection styles live in collection.css. Studio, maker, orders, chat and operations styles use v2-*.css. Keep page-specific selectors scoped. Extend common controls and tokens before adding local variants.

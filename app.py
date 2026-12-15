@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 import io
 import json
@@ -8,7 +9,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import time_ns
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import click
 import qrcode
@@ -150,7 +151,12 @@ def start_account_session(account, destination):
         role = "maker"
     elif role == "maker" and path in {url_for("studio"), url_for("orders"), url_for("operator")}:
         destination = url_for("seller")
+    # Carry a guest's delivery form through an explicit return to review only.
+    review_key = session.get("review_key") if path == url_for("studio") and (
+        parse_qs(urlsplit(destination).query).get("review") == ["1"]) else None
     session.clear()
+    if review_key:
+        session["review_key"] = review_key
     session.update(account=account["id"], buyer=account["id"], csrf=secrets.token_urlsafe(24),
                    locale=account["locale"], role=role)
     session.permanent = True
@@ -218,7 +224,7 @@ def headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
-        "script-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
+        "script-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
     )
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
@@ -260,6 +266,37 @@ def health():
 @app.route("/sign-in", methods=["GET", "POST"])
 def sign_in():
     return account_entry(request.method == "POST" and "role" in request.form and "auth_mode" not in request.form)
+
+
+def import_guest_drafts(connection, account, destination):
+    """Keep the account's draft when a guest brings another piece of the same type."""
+    guest = session["buyer"]
+    owner = account["id"]
+    target = urlsplit(destination)
+    params = parse_qs(target.query)
+    if (account["role"] == "buyer" and target.path == url_for("studio")
+            and params.get("review") == ["1"]):
+        product = params.get("product", [""])[0]
+        draft = connection.execute("""SELECT recipe FROM design_drafts
+            WHERE workspace=? AND scope=product AND product=?""", (guest, product)).fetchone()
+        if draft and progress_for(json.loads(draft["recipe"]))["completed"] == 3:
+            # An explicit return to review takes priority over old progress.
+            connection.execute("DELETE FROM studio_progress WHERE workspace=? AND product=?", (owner, product))
+            current = connection.execute("""SELECT recipe FROM design_drafts
+                WHERE workspace=? AND scope=product AND product=?""", (owner, product)).fetchone()
+            if current and current["recipe"] != draft["recipe"]:
+                # Retain both designs. Open the reviewed one as an independent revision.
+                design = s.uid()
+                connection.execute("INSERT INTO designs VALUES (?, ?, ?)", (design, owner, secrets.token_urlsafe(24)))
+                connection.execute("INSERT INTO revisions VALUES (?, 1, ?)", (design, draft["recipe"]))
+                destination = url_for("studio", design=design, review=1)
+    connection.execute("""INSERT OR IGNORE INTO studio_progress
+        SELECT ?, product, hashes, proof FROM studio_progress WHERE workspace=?""", (owner, guest))
+    connection.execute("""INSERT OR IGNORE INTO design_drafts
+        (workspace, scope, product, base_version, recipe, updated)
+        SELECT ?, scope, product, base_version, recipe, updated FROM design_drafts
+        WHERE workspace = ? AND scope = product""", (owner, guest))
+    return destination
 
 
 def account_entry(signup):
@@ -317,11 +354,7 @@ def account_entry(signup):
 
     if account is not None and 0 < len(password) <= 128 and check_password_hash(account["password_hash"], password):
         with s.write(connection):
-            # Bring over guest drafts without overwriting account drafts.
-            connection.execute("""INSERT OR IGNORE INTO design_drafts
-                (workspace, scope, product, base_version, recipe, updated)
-                SELECT ?, scope, product, base_version, recipe, updated FROM design_drafts
-                WHERE workspace = ? AND scope = product""", (account["id"], session["buyer"]))
+            destination = import_guest_drafts(connection, account, destination)
         return start_account_session(account, destination)
     return render_template("auth.html", page="auth", destination=destination, email=email, signup_role=signup_role,
                            error=error, signup=signup, name=name), 400
@@ -411,6 +444,7 @@ def account_delete():
         cashout = db().execute("SELECT 1 FROM cashout_requests WHERE maker = ? AND status = 'pending' LIMIT 1", (account_id,)).fetchone()
         if active or work or cashout:
             abort(409, "Complete active orders and cash-out requests before deleting your account.")
+        db().execute("DELETE FROM studio_progress WHERE workspace = ?", (account_id,))
         db().execute("DELETE FROM design_drafts WHERE workspace = ?", (account_id,))
         db().execute("DELETE FROM weaver_bank_details WHERE maker = ?", (account_id,))
         db().execute("DELETE FROM market_activity_read WHERE account = ?", (account_id,))
@@ -486,6 +520,7 @@ def design_view(row, order_id=None, exact=False, route="pickup", product_key=DEF
         "motifs": MOTIFS, "products": studio_products(), "design": owned["id"] if owned else None,
         "version": owned["version"] if owned else None, "resume": owned["resume"] if owned else None,
         "order": order_id, "loaded": bool(row), "exact": exact, "route": route, "drafts": drafts,
+        "reviewKey": session.setdefault("review_key", secrets.token_urlsafe(16)),
         "shippingRegion": order_delivery["shipping_region"] if order_delivery else None,
         "deliveryAddress": order_delivery["delivery_address"] if order_delivery else None,
         "authenticated": bool(g.account), "explicitProduct": "product" in request.args,
@@ -654,6 +689,59 @@ def save():
             "resume": url_for("resume", token=row["resume"], r=row["version"])}
 
 
+def stage_hashes(recipe):
+    # Locale affects the interface only. Each step depends on the preceding choices.
+    fields = ("product", "product_version", "rules_version", "palette", "bands",
+              "inscription", "inscription_band")
+    return [hashlib.sha256(encode([recipe.get(k) for k in fields[:n]]).encode()).hexdigest()
+            for n in (4, 5, 7)]
+
+
+def progress_for(recipe, payload=None):
+    row = db().execute("SELECT * FROM studio_progress WHERE workspace=? AND product=?",
+                       (session["buyer"], recipe["product"])).fetchone()
+    if not row or (payload is not None and payload.get("proof") != row["proof"]):
+        return {"completed": 0, "proof": None}
+    completed = 0
+    for saved, current in zip(json.loads(row["hashes"]), stage_hashes(recipe)):
+        if saved != current:
+            break
+        completed += 1
+    return {"completed": completed, "proof": row["proof"] if completed else None}
+
+
+@app.post("/api/studio/progress")
+def studio_progress():
+    require("buyer")
+    return progress_for(draft_recipe(body().get("recipe")))
+
+
+@app.post("/api/studio/advance")
+def advance_studio():
+    require("buyer")
+    payload = body()
+    stage = payload.get("stage")
+    if type(stage) is not int or not 1 <= stage <= 3:
+        abort(400)
+    recipe = draft_recipe(payload.get("recipe"))
+    with s.write(db()):
+        if stage > 1:
+            raw = payload["recipe"]
+            if stage == 2:
+                raw = {**raw, "inscription": "", "inscription_band": None}
+            recipe = validate(raw, s.workspace_rules_for(db(), session["buyer"]))
+            if progress_for(recipe, payload)["completed"] < stage - 1:
+                raise DesignError("Complete the previous design steps first.")
+        if stage == 3 and not recipe["inscription"] and payload.get("no_lettering") is not True:
+            raise DesignError("Add lettering or choose to continue without it.")
+        proof = secrets.token_urlsafe(32)
+        db().execute("""INSERT INTO studio_progress(workspace, product, hashes, proof)
+            VALUES (?, ?, ?, ?) ON CONFLICT(workspace, product) DO UPDATE SET
+            hashes=excluded.hashes, proof=excluded.proof""",
+            (session["buyer"], recipe["product"], encode(stage_hashes(recipe)[:stage]), proof))
+    return {"completed": stage, "proof": proof}
+
+
 @app.post("/api/quote-requests")
 def request_quote():
     require("buyer")
@@ -682,6 +770,11 @@ def request_quote():
                                     (session["buyer"], submission_key)).fetchone()
             if existing:
                 return {"url": url_for("order", order_id=existing["id"])}
+        recipe = validate(payload.get("recipe"), s.workspace_rules_for(db(), session["buyer"]))
+        if progress_for(recipe, payload)["completed"] != 3:
+            raise DesignError("Review all three design steps before requesting a commission.")
+        db().execute("DELETE FROM studio_progress WHERE workspace=? AND product=?",
+                     (session["buyer"], recipe["product"]))
         row = save_design(payload)
         order_id = payload.get("order")
         if order_id:

@@ -14,6 +14,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from playwright.sync_api import Page, expect, sync_playwright
+from studio_flow import advance_to_lettering, review_design
 
 from auth import PASSWORD, register, sign_in_as_admin
 
@@ -94,9 +95,9 @@ def check_account_persistence(browser) -> None:
     page.goto(f"{BASE}/orders")
     page.wait_for_url(lambda url: "/sign-in?next=" in url)
     email = register(page, BASE, "/studio?product=pillow")
-    page.get_by_role("tab", name="Lettering").click()
+    advance_to_lettering(page)
     page.locator("#inscription").fill("Liwa Draft")
-    expect(page.locator("#save-status")).to_contain_text("Draft saved")
+    expect(page.locator("#save-status")).to_contain_text("Draft autosaved")
     page.get_by_role("link", name="My orders").click()
     expect(page.get_by_role("region", name="Drafts").get_by_text("Pillow")).to_be_visible()
     page.get_by_role("link", name="Account").click()
@@ -151,8 +152,11 @@ def check_guest_request(browser) -> None:
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(f"{BASE}/studio?product=pillow")
-    page.get_by_role("button", name="Ask a weaver to make this").click()
-    page.get_by_role("button", name="Send design request").click()
+    advance_to_lettering(page)
+    page.locator("#lettering-none").check()
+    review_design(page)
+    expect(page.locator("#request-personalization")).to_have_text("None")
+    page.get_by_role("button", name="Request this commission").click()
     page.wait_for_url(lambda url: "/register?next=" in url)
     page.locator("#account-name").fill("Hana")
     page.locator("#account-email").fill(f"{uuid4().hex}@example.test")
@@ -160,7 +164,8 @@ def check_guest_request(browser) -> None:
     page.get_by_role("button", name="Create account", exact=True).click()
     page.wait_for_url(lambda url: "/studio?" in url and "review=1" in url)
     expect(page.locator("#request-dialog")).to_be_visible()
-    page.get_by_role("button", name="Send design request").click()
+    expect(page.locator("#request-personalization")).to_have_text("None")
+    page.get_by_role("button", name="Request this commission").click()
     page.wait_for_url("**/orders/**")
     assert not errors, errors
     page.close()
@@ -198,7 +203,7 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
         page.wait_for_timeout(200)
         screenshot(page, f"{label}-{product}")
     page.locator('#product-picker button[data-product="bookmark"]').click()
-    page.get_by_role("tab", name="Lettering").click()
+    advance_to_lettering(page)
     if decline:
         page.get_by_role("button", name="Full band").click()
         page.get_by_role("button", name="Band 2", exact=True).click()
@@ -210,7 +215,7 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
     resume_link = page.locator("#resume-link").input_value()
     assert resume_link.startswith(f"{BASE}/resume/")
     page.locator("[data-close]").first.click()
-    page.locator("#show-request").click()
+    review_design(page)
     page.locator('#request-dialog[open]').wait_for()
     page.locator("#request-form button[type=submit]").click()
     page.wait_for_url("**/orders/**")

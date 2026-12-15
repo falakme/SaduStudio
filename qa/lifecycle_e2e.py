@@ -16,6 +16,7 @@ from auth import register
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
+from studio_flow import advance_to_lettering, review_design
 
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -90,13 +91,15 @@ def main():
         register(weaver, BASE, role="Weaver")
 
         customer.goto(f"{BASE}/studio?product=bookmark")
-        customer.locator("#editor-tab-lettering").click()
+        advance_to_lettering(customer)
         customer.locator("#inscription").fill("Amna")
-        customer.locator("#show-request").click()
-        expect(customer.locator("#request-dialog")).to_be_visible()
+        review_design(customer)
+        expect(customer.locator("#request-personalization")).to_have_text("Amna")
         customer.locator("#request-route").select_option(args.route, force=True)
         if args.route == "uae":
             customer.locator("#request-address").fill("Al Dhafra, Abu Dhabi")
+        total = "AED 60" if args.route == "uae" else "AED 35"
+        expect(customer.locator("#request-total")).to_have_text(total)
         snap(customer, "request")
         customer.locator("#request-form button[type=submit]").click()
         customer.wait_for_url("**/orders/**")
@@ -116,7 +119,7 @@ def main():
         weaver.get_by_role("link", name="Message customer").click()
         weaver.wait_for_url(f"**/orders/{order_id}/messages*")
         expect(weaver.locator("#chat-terms")).to_contain_text("Your compensation")
-        expect(weaver.locator("#chat-terms strong")).to_contain_text("AED")
+        expect(weaver.locator("#chat-terms strong")).to_have_text("AED 25")
         weaver.locator("#message").fill("I can weave this bookmark in the selected colors.")
         weaver.get_by_role("button", name="Send message").click()
         expect(weaver.locator("#chat-timeline")).to_contain_text("I can weave this bookmark")
@@ -127,7 +130,7 @@ def main():
         customer.wait_for_url(f"**/orders/{order_id}/messages*")
         expect(customer.locator("#chat-timeline").get_by_text("I can weave this bookmark in the selected colors.")).to_be_visible()
         expect(customer.locator("#chat-terms")).not_to_contain_text("Your compensation")
-        expect(customer.locator("#chat-terms strong")).to_contain_text("AED")
+        expect(customer.locator("#chat-terms strong")).to_have_text(total)
         customer.locator("#message").fill("Thank you. Please go ahead.")
         customer.get_by_role("button", name="Send message").click()
         expect(customer.locator("#chat-timeline")).to_contain_text("Please go ahead.")
@@ -136,7 +139,17 @@ def main():
         customer.goto(f"{BASE}/orders/{order_id}")
         expect(customer.locator(".customer-checkout")).to_be_visible()
         checkout = customer.locator(".customer-checkout")
-        expect(checkout.locator("#checkout-route")).to_have_value(args.route)
+        route = checkout.locator("#checkout-route")
+        expect(route).to_have_value(args.route)
+        expect(checkout.locator("output")).to_have_text(total)
+        # Preview a different fee. A changed total must not offer one-click payment.
+        route.select_option("pickup" if args.route == "uae" else "uae", force=True)
+        expect(checkout.locator("output")).to_have_text("AED 35" if args.route == "uae" else "AED 60")
+        expect(checkout.get_by_role("button", name="Review revised total")).to_be_visible()
+        expect(checkout.locator(".checkout-testing")).to_be_hidden()
+        route.select_option(args.route, force=True)
+        expect(checkout.locator("output")).to_have_text(total)
+        expect(checkout.get_by_role("button", name="Confirm test payment")).to_be_visible()
         checkout.locator(".checkout-testing summary").click()
         checkout.get_by_role("button", name="Simulate a failed payment").click()
         expect(checkout.locator(".checkout-failed")).to_be_visible()

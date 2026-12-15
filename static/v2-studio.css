@@ -71,12 +71,6 @@ body.page-studio {
 .page-studio .yarn-role, .page-studio .colorway { font-size: 12px; }
 .page-studio .yarn-choice[aria-pressed=true] { outline: 1px solid var(--wine); }
 .page-studio .yarn-choice:hover .yarn-chip { transform: scale(.92); }
-.page-studio .editor-next { background: var(--paper); color: var(--wine); border: 1px solid var(--wine); }
-.page-studio .editor-next:hover { background: var(--blush); }
-.page-studio .price-card { background: var(--blush); border-top: 1px solid var(--line); backdrop-filter: none; }
-.page-studio .price-card>p { font-size: 12px; }
-.page-studio .price-card .price { color: var(--wine); }
-.page-studio .price-card #show-request { border-radius: 4px; font-size: 14px; }
 @media (min-width: 851px) {
   .page-studio .preview-panel { position: sticky; top: 8px; }
   .page-studio .customize { padding-inline: 0; background: transparent; }
@@ -97,7 +91,6 @@ body.page-studio {
   .page-studio .preview-panel h2 { font-size: 26px; }
   .page-studio .preview-panel .panel-head { gap: 0; }
   .page-studio .preview-panel .segmented button { font-size: 12px; padding-inline: 2px; }
-  .page-studio .price-card #show-request { font-size: 12px; }
   .page-studio .editor-tab-number { display: none; }
   .page-studio #inscription { font-size: 16px; }
 }
@@ -149,3 +142,178 @@ body.page-studio {
   #review-preview { height: 26dvh; }
   .review-layout .request-summary { grid-template-columns: 1fr; }
 }
+
+/* One continuation rail, independent of the scrollable stage. */
+#product-change-note { color:var(--muted); font-size: 14px; line-height:1.65 }
+#product-change-note:not(:empty) { padding-block-start: 10px }
+.studio-workflow {
+  display:grid;
+  grid-template-columns:minmax(0,3fr) minmax(0,1fr);
+  align-items:stretch;
+  border-bottom:1px solid var(--line);
+  flex:none;
+}
+.studio-workflow #editor-steps { border:0; gap:0 }
+.page-studio .studio-workflow .editor-tab {
+  font-size:13px;
+  line-height:1.4;
+  padding:5px 2px;
+  border:0;
+  gap:4px;
+  flex-direction:column;
+  min-height:54px;
+}
+.page-studio .studio-workflow .editor-tab:disabled {
+  opacity:1;
+  color:var(--muted);
+  background:none;
+  font-weight:400;
+}
+.studio-workflow .editor-tab:enabled:hover { color:var(--wine); background:var(--blush) }
+.page-studio .studio-workflow .editor-tab-number {
+  display:grid;
+  width:19px;
+  flex-basis:19px;
+  border-radius:50%;
+}
+.studio-workflow .editor-tab.is-complete .editor-tab-number {
+  background:var(--sage);
+  color:var(--green);
+  font-size:0;
+}
+.studio-workflow .editor-tab.is-complete .editor-tab-number::after { content:'✓'; font-size:13px }
+.studio-estimate, .studio-estimate > div {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 8px;
+  color:var(--muted);
+  font-size:13px;
+}
+.studio-estimate {
+  justify-content:space-between;
+  border-block-start:1px solid var(--line);
+  padding:12px 0;
+  flex:none;
+}
+#product-price { color:var(--wine); font-size:19px; font-weight:650 }
+.page-studio .editor-footer { padding:0; border:0 }
+.page-studio .editor-next {
+  min-height:48px;
+  background:var(--wine);
+  color:var(--paper);
+  font-size:14px;
+}
+.page-studio .editor-next:enabled:hover { background:var(--wine-dark) }
+#editor-error { color:var(--wine); padding-block-end:8px; font-size:14px; font-weight:600 }
+.lettering-skip {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  cursor:pointer;
+  font-size:15px;
+  font-weight:600;
+  min-height:44px;
+  border-bottom:1px solid var(--line);
+}
+.lettering-skip input {
+  width:21px;
+  height:21px;
+  accent-color:var(--wine);
+  flex:none;
+}
+.lettering-skip:has(:checked) { color:var(--wine); background:var(--sage) }
+#editor-lettering #inscription-hint { font-size:13px; line-height:1.55 }
+#editor-lettering #inscription:disabled { color:var(--muted); background:var(--sand) }
+.page-studio .review-edit { align-items:center; padding:0 }
+.review-edit dd { display:flex; align-items:center; gap:6px }
+.review-edit button { min-height:44px; padding:5px; color:var(--wine); text-decoration:underline; text-underline-offset:3px; font-weight:600 }
+.review-edit button:hover { background:var(--blush) }
+.review-layout .review-total {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  font-weight:600;
+  color:var(--text);
+  padding-block:14px;
+  border-block-start:1px solid var(--line);
+}
+#request-total { font-size:18px; color:var(--wine) }
+#request-dialog .dialog-head {
+  position:sticky;
+  top:calc(-1 * clamp(16px,3vw,32px));
+  padding-block:10px;
+  background:var(--paper);
+  z-index:5;
+}
+#request-dialog .dialog-head h2 { font:400 32px/1.4 var(--serif); color:var(--wine) }
+#request-dialog .dialog-head button { min-width:44px; min-height:44px }
+#request-dialog { scroll-padding-top:72px }
+@media (min-width: 851px) {
+  .page-studio .studio-grid { margin-top:clamp(10px,2vh,24px) }
+  .page-studio .preview-surface { height:clamp(390px,calc(100svh - 385px),920px) }
+  .page-studio #atelier-editor {
+    height:clamp(565px,calc(100svh - 215px),1090px);
+    padding-block:0;
+  }
+  #editor-content {
+    flex:1;
+    overflow-y:auto;
+    padding-inline:4px;
+    scroll-padding-block:12px;
+  }
+}
+@media (min-width:601px) and (max-width:850px) {
+  .page-studio .studio-grid { grid-template-columns:minmax(0,1fr) minmax(290px,45%); gap:12px }
+  .page-studio .controls { display:block; border:0; padding:0 }
+  .page-studio .preview-panel { position:sticky; top:8px }
+  .page-studio .preview-surface { height:clamp(325px,50svh,560px); min-height:0 }
+  .page-studio #atelier-editor { padding:12px }
+  .page-studio .preview-tools { flex-wrap:wrap }
+  .page-studio .customize .panel-head { position:absolute; clip-path:inset(50%) }
+  .page-studio .preview-panel .segmented button { padding-inline:5px }
+  .page-studio .preview-panel .preview-state { flex-basis:100% }
+  .page-studio .studio-workflow .editor-tab { font-size:12px }
+  .page-studio .editor-next { font-size:12px }
+}
+@media (max-width:600px) {
+  .page-studio .controls { display:block; padding:0; border:0 }
+  .page-studio .studio-workflow { margin-inline-end:44px }
+  .page-studio #atelier-editor { padding:6px 12px max(10px, env(safe-area-inset-bottom)) }
+  #atelier-editor .panel-head { top:10px; inset-inline-end:8px }
+  .page-studio .studio-workflow .editor-tab { font-size:12px }
+  .page-studio .mobile-editor-close { background:transparent; color:var(--wine) }
+  .page-studio .studio-estimate { padding-block:8px }
+  .page-studio .studio-estimate > div { font-size:12px; gap:4px }
+  .page-studio #product-price { font-size:16px }
+  .page-studio #editor-next { min-height:44px; font-size:13px }
+  .page-studio #editor-back { padding-inline:5px }
+  .page-studio #editor-error { max-height:60px; overflow:auto }
+}
+@media (max-width:360px) {
+  .page-studio .studio-workflow .editor-tab { font-size:11px }
+  #editor-back svg, .studio-estimate svg { display:none }
+}
+
+/* Keep default band actions and the review decision above the fold on laptops. */
+@media (min-width:601px) and (max-height:950px) {
+  #editor-pattern { gap:10px; padding-block:12px }
+  #editor-pattern :is(#band-editor,#band-controls) { gap:8px }
+  #editor-pattern .band-actions { padding-top:6px }
+}
+@media (min-width:741px) {
+  .page-studio #request-dialog { padding-block:14px 20px }
+  #request-dialog .dialog-head { top:-14px; padding:4px 0 12px }
+  #request-dialog .review-facts { gap:3px }
+  #request-form .review-total { margin:8px 0 0; padding:10px 0 }
+  #request-form .request-next-step { margin:0; padding:10px; line-height:1.5 }
+}
+@media (min-width:601px) and (max-width:850px) {
+  .page-studio #atelier-editor { height:clamp(565px,calc(100svh - 220px),900px) }
+  #editor-content { flex:1; overflow-y:auto; padding-inline:4px; scroll-padding-block:12px }
+}
+#editor-lettering:has(#lettering-none:checked) .editor-field { display:none }
+#editor-lettering:has(#lettering-none:checked) .lettering-skip { padding-inline:10px }
+#request-form .delivery-note { color:var(--muted) }
+#request-form .request-address textarea { font-size:16px }

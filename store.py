@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS accounts (
     password_hash TEXT NOT NULL, locale TEXT NOT NULL, created INTEGER NOT NULL,
     role TEXT NOT NULL DEFAULT 'buyer' CHECK (role IN ('buyer', 'maker', 'operator'))
 );
+CREATE TABLE IF NOT EXISTS studio_progress (
+    workspace TEXT NOT NULL, product TEXT NOT NULL, hashes TEXT NOT NULL, proof TEXT NOT NULL,
+    PRIMARY KEY (workspace, product)
+);
 CREATE TABLE IF NOT EXISTS design_drafts (
     workspace TEXT NOT NULL, scope TEXT NOT NULL, product TEXT NOT NULL,
     base_version INTEGER, recipe TEXT NOT NULL, updated INTEGER NOT NULL,

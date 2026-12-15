@@ -15,6 +15,14 @@
     const isDelivery = route.value !== "pickup";
     const fee = window.shippingEstimate(route.value, region.value, Number(form.dataset.itemFils), form.dataset);
     const amount = Number(form.dataset.itemFils) + fee;
+    // The server issues a new quote before it accepts a changed delivery fee.
+    const reprice = fee !== Number(form.dataset.quotedDelivery);
+    form.querySelector('[data-confirm]').hidden = reprice;
+    form.querySelector('[data-reprice]').hidden = !reprice;
+    form.querySelector('.reprice-note').hidden = !reprice;
+    form.querySelector('.checkout-testing').hidden = reprice;
+    document.querySelector('[data-current-total]').hidden = reprice;
+    document.querySelector('[data-preview-total]').hidden = !reprice;
     address.hidden = !isDelivery;
     addressField.required = isDelivery;
     form.querySelector('.shipping-region').hidden = route.value !== 'international';

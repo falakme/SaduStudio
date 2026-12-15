@@ -19,21 +19,35 @@ toggle.addEventListener('click', () => {
 
 const trigger = document.querySelector('.film-link');
 const film = document.querySelector('#film');
-const player = film.querySelector('video');
+const stage = film.querySelector('.film-stage');
 if (film.showModal) {
   trigger.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     film.showModal();
-    player.src = trigger.href;
-    player.play().catch(() => { /* Native controls remain available. */ });
+    // An inert template makes no third-party requests before this gesture.
+    stage.replaceChildren(film.querySelector('template').content.cloneNode(true));
+  });
+  film.addEventListener('click', event => {
+    if (event.target === film) film.close();
   });
   film.addEventListener('close', () => {
-    player.pause();
-    player.removeAttribute('src');
-    player.load();
+    // Destroy the embedded browsing context, including any active playback.
+    stage.replaceChildren();
     trigger.focus({preventScroll:true});
   });
 }
+
+const sectionLinks = document.querySelectorAll('.top nav a[href*="#"]');
+function markSection() {
+  const section = ['#heritage', '#craft-notes'].includes(location.hash) ? '#heritage' : '#shop';
+  for (const link of sectionLinks) {
+    if (link.hash === section) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+}
+markSection();
+window.addEventListener('hashchange', markSection);
 
 function recoverPhoto(photo) {
   prepareSamples();

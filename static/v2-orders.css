@@ -78,3 +78,11 @@
   .commission-page .commission-art { height:clamp(230px,60vw,310px); }
   .commission-heading { flex-wrap:wrap; }
 }
+
+.commission-quote .breakdown dd { unicode-bidi:isolate; text-align:end; }
+.commission-quote .payment-state { margin-top:12px; color:var(--muted); font-size:14px; }
+.commission-quote .payment-state[data-confirmed="yes"] { color:var(--green); font-weight:650; }
+.delivery-recap summary { cursor:pointer; padding-block:12px; font-weight:600; }
+.delivery-recap p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.customer-checkout .reprice-note { padding:12px; background:var(--lilac); color:var(--text); }
+.customer-checkout .checkout-payment { line-height:1.55; font-size:14px; }

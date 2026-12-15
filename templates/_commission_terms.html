@@ -1,0 +1,22 @@
+{# Never infer payment from a quote. Legacy orders stop at approval. #}
+{% macro total_label(row, quote) -%}
+  {%- if row.accepted_quote == quote.id and row.state != 'canceled' -%}
+    {{ tr('Confirmed total','الإجمالي المؤكد') }}
+  {%- elif quote.version > 1 -%}
+    {{ tr('Revised total','الإجمالي المعدّل') }}
+  {%- else -%}
+    {{ tr('Quoted total','إجمالي العرض') }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro payment_status(row) -%}
+  {%- if row.payment_state == 'success' -%}
+    {{ tr('Test payment confirmed','تم تأكيد الدفع التجريبي') }}
+  {%- elif row.state == 'canceled' -%}
+    {{ tr('Closed without payment','أُغلق دون دفع') }}
+  {%- elif row.marketplace -%}
+    {{ tr('No test payment yet','لم يتم الدفع التجريبي بعد') }}
+  {%- else -%}
+    {{ tr('Demo · no payment required','عرض تجريبي دون دفع') }}
+  {%- endif -%}
+{%- endmacro %}

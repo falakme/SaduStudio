@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from studio_flow import advance_to_lettering, review_design
 
 from auth import sign_in_as_admin
 
@@ -77,7 +78,7 @@ def check_editor_flow(browser, base_url, evidence):
 
     page.get_by_role("button", name="Continue to lettering").click()
     page.locator("#inscription").fill("Amna")
-    page.get_by_role("button", name="Back", exact=True).click()
+    page.locator("#editor-back").click()
     expect(page.locator("#repeat")).to_have_text("3")
     lettering = page.get_by_role("tab", name="Lettering")
     page.get_by_role("tab", name="Pattern").focus()
@@ -85,7 +86,7 @@ def check_editor_flow(browser, base_url, evidence):
     expect(lettering).to_be_focused()
     expect(lettering).to_have_attribute("aria-selected", "true")
     expect(page.locator("#inscription")).to_have_value("Amna")
-    page.get_by_role("button", name="Review design").click()
+    review_design(page)
     expect(page.locator("#request-dialog")).to_be_visible()
     expect(page.locator("#request-personalization")).to_have_text("Amna")
     page.close()
@@ -234,7 +235,7 @@ def check_model_photos(browser, base_url, evidence):
         expect(preview.locator(".model-photo")).to_be_visible()
         if item == "dress":
             page.locator("#mobile-editor-open").click()
-            page.locator("#editor-tab-lettering").click()
+            advance_to_lettering(page)
             page.locator("#inscription").fill("Amna Al Hasan")
             page.locator("#lettering-full-band").click()
             page.locator("#inspect-text").click()
@@ -310,7 +311,8 @@ def run(base_url, evidence):
                 assert page.locator("header nav").evaluate(
                     "(nav) => nav.scrollWidth <= nav.clientWidth"
                 ), (locale, width, "navigation clipped")
-                expect(page.locator("#show-request")).to_be_enabled()
+                expect(page.locator("#show-request")).to_have_count(0)
+                expect(page.locator("#request-dialog")).to_be_hidden()
                 if width in {390, 1440}:
                     page.screenshot(path=evidence / f"studio-{locale}-{width}.png", full_page=True)
 
@@ -319,15 +321,15 @@ def run(base_url, evidence):
         editor = page.locator("#mobile-editor-open")
         editor.click()
         expect(editor).to_have_attribute("aria-expanded", "true")
-        page.get_by_role("tab", name="الكتابة").click()
+        advance_to_lettering(page)
         page.locator("#inscription").fill("آمنة Ali")
         page.locator("#mobile-editor-close").click()
         expect(editor).to_have_attribute("aria-expanded", "false")
         expect(editor).to_be_focused()
         expect(page.locator("#preview-state")).to_be_visible()
         expect(page.locator("#inscription")).to_have_value("آمنة Ali")
-        page.locator("#show-request").click()
-        expect(page.locator("#request-dialog")).to_be_visible()
+        editor.click()
+        review_design(page)
         expect(page.locator("#request-dialog")).to_contain_text("آمنة Ali")
         expect(page.locator("#review-preview canvas")).to_be_visible()
         page.screenshot(path=evidence / "mobile-review-ar.png", animations="disabled")

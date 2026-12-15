@@ -35,7 +35,7 @@
     const product = data.loaded || data.explicitProduct ? recipe.product : data.draftProduct || recipe.product;
     if (databaseDrafts[product]) {
       recipe = {...clone(databaseDrafts[product]), locale: data.locale};
-      status = t("Draft saved", "تم حفظ المسودة");
+      status = t("Draft autosaved", "حُفظت المسودة تلقائياً");
       return;
     }
     if (data.authenticated && !data.claimBrowserDrafts) return;
@@ -92,7 +92,7 @@
         });
         if (!response.ok) throw new Error(response.status);
         if (pendingDrafts.get(scope) === entry) pendingDrafts.delete(scope);
-        if (current()) updateDraftStatus(t("Draft saved", "تم حفظ المسودة"));
+        if (current()) updateDraftStatus(t("Draft autosaved", "حُفظت المسودة تلقائياً"));
         if (legacyKey) {
           try { localStorage.removeItem(legacyKey); } catch { /* Legacy storage can be unavailable. */ }
         }
@@ -118,6 +118,7 @@
     }
     const destination = new URL(data.studioUrl, location.origin);
     destination.searchParams.set("product", recipe.product);
+    if (editorStep) destination.searchParams.set("step", editorStep);
     if (review) {
       destination.searchParams.set("review", "1");
     }
@@ -151,6 +152,11 @@
     return result;
   }
 
+  // Ignore locale, schema metadata and property order when comparing choices.
+  const bandKey = bands => JSON.stringify(bands.map(({motif, repeat, color, mirror}) => [motif, repeat, color, mirror]));
+  const choices = value => JSON.stringify([value.product, value.palette, bandKey(value.bands),
+    value.inscription, value.inscription_band]);
+
   function change(next, redraw = true) {
     if (Number.isInteger(next.inscription_band)) {
       next.inscription_band = Math.max(0, Math.min(next.inscription_band, next.bands.length - 1));
@@ -160,6 +166,7 @@
     if (back.length > 80) back.shift();
     forward = [];
     recipe = next;
+    recipeChanged(back.at(-1));
     storeDraft();
     if (redraw) draw();
     else updatePreview();
@@ -175,6 +182,7 @@
     if (source.length === 0) return;
     destination.push(recipe);
     recipe = source.pop();
+    recipeChanged(destination.at(-1));
     storeDraft();
     draw();
   }
@@ -232,8 +240,8 @@
     }));
   }
 
-  function bands() {
-    const presets = [
+  function patternOptions() {
+    return [
       ["diamond", t("Open diamonds", "معيّنات مفتوحة"), [
         {motif:"diamond",repeat:2,color:1,mirror:false},
         {motif:"stripe",repeat:1,color:1,mirror:false},
@@ -252,8 +260,11 @@
     ].filter(([, , bands]) => bands.length <= rules.max_bands && bands.every(band => rules.motifs.includes(band.motif)))
       .map(([key, label, bands]) => [key, label, bands.map(band => ({...band, repeat: Math.min(band.repeat, rules.max_repeat)}))]);
 
+  }
+
+  function bands() {
+    const presets = patternOptions();
     const presetRoot = $("pattern-presets");
-    const signature = list => JSON.stringify(list.map(({motif, repeat, color, mirror}) => ({motif, repeat, color, mirror})));
     const renderKey = `${recipe.product}:${recipe.palette.join(",")}`;
     presetRoot.hidden = presets.length === 0;
     if (presetRoot.dataset.renderKey !== renderKey) {
@@ -268,9 +279,9 @@
       }));
       presetRoot.dataset.renderKey = renderKey;
     }
-    const active = signature(recipe.bands);
+    const active = bandKey(recipe.bands);
     presets.forEach(([key, , bands]) => {
-      $(`pattern-${key}`).setAttribute("aria-pressed", String(active === signature(bands)));
+      $(`pattern-${key}`).setAttribute("aria-pressed", String(active === bandKey(bands)));
     });
 
     renderBandEditor();
@@ -427,6 +438,8 @@
     }
     $("product-size").textContent = `${product.width} × ${product.length} mm`;
     $("product-price").textContent = t(`AED ${product.item/100}`,`${product.item/100} د.إ`);
+    $("launch-price").textContent = $("product-price").textContent;
+    document.title = t(`Design a ${name.toLowerCase()} · Sadu Studio`, `صمّم ${name} · استوديو السدو`);
     $("product-days").textContent = `${days} ${t("days to make","يوماً للنسج")}`;
     if ($("request-size")) $("request-size").textContent = `${product.width} × ${product.length} mm`;
     if ($("request-estimate")) $("request-estimate").textContent = t(`AED ${product.item/100}`,`${product.item/100} د.إ`);
@@ -455,6 +468,7 @@
     $("save-status").lastElementChild.textContent = status;
     $("undo").disabled = back.length === 0;
     $("redo").disabled = forward.length === 0;
+    $("reset").disabled = choices(recipe) === choices(data.starters[recipe.product]);
     $("model-mode").hidden = !hasModel();
     const onModel = modelView && hasModel();
     $("model-mode").setAttribute("aria-pressed", String(onModel));
@@ -602,7 +616,7 @@
     if (editorStep === 1) bands();
     if (editorStep === 2) renderLettering();
     $("inscription").value = recipe.inscription;
-    $("inscription").disabled = !rules.allow_text;
+    syncLettering();
     updatePreview();
     if (focus && document.activeElement === document.body) $(focus)?.focus();
     if (recipe.rules_version !== rules.version) showStale();
@@ -642,12 +656,12 @@
     const result = await fetch(url, {method:"POST", headers:{
       "Content-Type":"application/json","X-CSRF-Token":data.csrf,
     }, body:JSON.stringify({...designData, ...extra})});
-    const payload = await result.json();
-    if (!result.ok) throw new Error(payload.error);
+    const payload = await result.json().catch(() => null);
+    if (!result.ok || !payload) throw new Error(payload?.error || t("Unable to reach the studio. Please retry.", "تعذّر الاتصال بالاستوديو. حاول مجدداً."));
     return payload;
   }
 
-  const submissionStorageKey = `sadu-submission:${data.order || "new"}`;
+  const submissionStorageKey = `sadu-submission:${data.reviewKey}:${data.order || "new"}`;
   function createSubmissionKey() {
     if (globalThis.crypto?.randomUUID) return crypto.randomUUID();
     const bytes = new Uint8Array(16);
@@ -691,6 +705,7 @@
       url.search = new URLSearchParams({design}).toString();
       window.history.replaceState(null,"",url);
     }
+    syncLocation();
     updatePreview();
     if (openLink) {
       $("resume-link").value = new URL(result.resume, window.location.origin).href;
@@ -734,34 +749,215 @@
   const nextSteps = [
     t("Continue to pattern", "تابع إلى الزخارف"),
     t("Continue to lettering", "تابع إلى الكتابة"),
-    t("Review design", "راجع التصميم"),
+    t("Review your design", "راجع تصميمك"),
   ];
   let editorStep = 0;
-  function openEditorStep(index, focusHeading = false) {
-    if (index === editorStep) return;
-    editorStep = index;
-    editorTabs.forEach((tab, position) => {
-      const active = position === index;
-      tab.setAttribute("aria-selected", String(active));
-      tab.tabIndex = active ? 0 : -1;
-      editorPanels[position].hidden = !active;
+  let completed = 0;
+  let proof = null;
+  let advancing = false;
+  let restoring = false;
+  let restoreTicket = 0;
+  const review = $("request-dialog");
+  const noLettering = $("lettering-none");
+
+  function syncLocation(push = false) {
+    const url = new URL(location.href);
+    // A shared revision remains immutable. Once edited, its independent draft
+    // belongs to the studio, never to the incoming public URL.
+    if (data.exact && JSON.stringify(recipe) !== savedRecipeFingerprint) {
+      url.pathname = data.studioUrl;
+      url.searchParams.delete("r");
+    }
+    if (url.pathname === data.studioUrl && !design && !data.order) {
+      url.searchParams.set("product",recipe.product);
+    } else url.searchParams.delete("product");
+    if (design && !data.order && url.pathname === data.studioUrl) url.searchParams.set("design",design);
+    if (editorStep) url.searchParams.set("step",editorStep);
+    else url.searchParams.delete("step");
+    if (review.open) url.searchParams.set("review","1");
+    else url.searchParams.delete("review");
+    const state = {product:recipe.product, design, step:editorStep, review:review.open};
+    history[push && url.href !== location.href ? "pushState" : "replaceState"](state,"",url);
+  }
+
+  function syncSteps() {
+    editorTabs.forEach((tab, index) => {
+      tab.disabled = index > completed;
+      tab.classList.toggle("is-complete", index < completed);
+      if (index < completed) tab.setAttribute("aria-description",t("Completed","مكتمل"));
+      else tab.removeAttribute("aria-description");
+      tab.setAttribute("aria-selected", String(index === editorStep));
+      tab.tabIndex = index === editorStep ? 0 : -1;
+      editorPanels[index].hidden = index !== editorStep;
     });
+    $("editor-tab-review").disabled = completed !== 3;
+    $("editor-tab-review").setAttribute("aria-expanded",String(review.open));
+    $("editor-next").disabled = advancing || restoring;
+    $("editor-next").setAttribute("aria-busy",String(advancing));
+    $("editor-back").hidden = editorStep === 0;
+    $("editor-back").setAttribute("aria-label", editorStep === 2
+      ? t("Back to pattern","العودة إلى الزخارف") : t("Back to materials","العودة إلى الخيوط"));
+    $("editor-next").firstElementChild.textContent = advancing ? t("Checking…","جارٍ التحقق…") : nextSteps[editorStep];
+    $("edit-band-lettering").disabled = completed < 2;
+  }
+
+  function openEditorStep(index, focusHeading = false, push = false) {
+    if (index > completed || index < 0) return;
+    const changed = index !== editorStep;
+    editorStep = index;
+    if (changed) {
+      $("editor-error").hidden = true;
+      $("editor-content").scrollTop = 0;
+    }
+    syncSteps();
     if (index === 1) bands();
     if (index === 2) renderLettering();
-    $("editor-back").hidden = index === 0;
-    $("editor-next").firstElementChild.textContent = nextSteps[index];
-    $("editor-content").scrollTop = 0;
-    if (focusHeading) editorPanels[index].querySelector("h3").focus({preventScroll: true});
+    syncLocation(push);
+    if (focusHeading) editorPanels[index].querySelector("h3").focus({preventScroll:true});
   }
-  editorTabs.forEach((tab, index) => {
-    tab.addEventListener("focus", () => openEditorStep(index));
-    tab.addEventListener("click", () => openEditorStep(index));
-  });
-  $("editor-back").onclick = () => openEditorStep(editorStep - 1, true);
-  $("editor-next").onclick = () => {
-    if (editorStep < editorPanels.length - 1) openEditorStep(editorStep + 1, true);
-    else reviewDesign();
+
+  function syncLettering() {
+    $("inscription").disabled = !rules.allow_text || noLettering.checked;
+    if (rules.allow_text) {
+      $("lettering-tag").disabled = $("lettering-full-band").disabled = noLettering.checked;
+    }
+  }
+
+  // Ignore stale responses if the user switches product or edits mid-request.
+  async function restoreProgress(step = 0, showReview = false) {
+    const ticket = ++restoreTicket;
+    restoring = true;
+    syncSteps();
+    try {
+      const progress = await send("/api/studio/progress");
+      if (ticket !== restoreTicket) return;
+      ({proof,completed} = progress);
+      noLettering.checked = completed === 3 && !recipe.inscription.trim();
+      syncLettering();
+      openEditorStep(Math.min(completed,showReview ? 2 : step));
+      if (showReview && completed === 3) reviewDesign(false);
+    } catch (error) {
+      if (ticket === restoreTicket) {
+        report(error,"editor-error");
+        syncLocation();
+      }
+    } finally {
+      if (ticket === restoreTicket) {
+        restoring = false;
+        syncSteps();
+      }
+    }
+  }
+
+  function recipeChanged(previous) {
+    restoreTicket++;
+    restoring = false;
+    $("editor-error").hidden = true;
+    const switched = previous.product !== recipe.product;
+    if (switched || JSON.stringify(previous.palette) !== JSON.stringify(recipe.palette) ||
+        previous.rules_version !== recipe.rules_version) {
+      completed = 0;
+      proof = null;
+    } else if (bandKey(previous.bands) !== bandKey(recipe.bands)) {
+      completed = Math.min(1,completed);
+    } else completed = Math.min(2,completed);
+    $("product-change-note").textContent = "";
+    if (switched) {
+      productDrafts.set(previous.product, clone(previous));
+      selected = selectedYarn = 0;
+      detail = false;
+      modelView = true;
+      zoom = 1;
+      $("product-change-note").textContent = t("Each textile keeps its own choices.", "تُحفظ اختيارات كل قطعة على حدة.");
+    }
+    if (switched || recipe.inscription.trim()) noLettering.checked = false;
+    syncLettering();
+    if (editorStep > completed) openEditorStep(completed, false, switched);
+    else {
+      syncSteps();
+      syncLocation(switched);
+    }
+    if (switched) restoreProgress();
+  }
+
+  noLettering.onchange = () => {
+    if (noLettering.checked) patch(next => {
+      next.inscription = "";
+      delete next.inscription_band;
+    });
+    else {
+      completed = Math.min(2,completed);
+      $("inscription").disabled = false;
+      $("inscription").focus();
+    }
+    $("editor-error").hidden = true;
+    syncLettering();
+    syncSteps();
   };
+  editorTabs.forEach((tab, index) => {
+    const activate = () => {
+      if (editorStep !== index) openEditorStep(index,false,true);
+    };
+    tab.addEventListener("focus",activate);
+    tab.addEventListener("click",activate);
+  });
+  $("editor-back").onclick = () => openEditorStep(editorStep - 1,true);
+  $("editor-tab-review").onclick = () => reviewDesign();
+  $("editor-next").onclick = async () => {
+    if (busy || advancing || restoring) return;
+    const stage = editorStep + 1;
+    if (stage === 3 && recipe.inscription.trim()) {
+      // Match server normalization so the approval is still valid on refresh.
+      const text = recipe.inscription.normalize("NFC").trim();
+      if (text !== recipe.inscription) change({...recipe, inscription:text});
+    }
+    const snapshot = recipe;
+    advancing = true;
+    syncSteps();
+    $("editor-error").hidden = true;
+    try {
+      if (stage === 3 && !recipe.inscription.trim() && !noLettering.checked) {
+        noLettering.focus();
+        throw new Error(t("Add lettering or choose to continue without it.", "أضف كتابة أو اختر المتابعة من دونها."));
+      }
+      if (!await flushDrafts()) throw new Error(t("Draft not saved. Retry to continue.", "تعذّر حفظ المسودة. أعد المحاولة للمتابعة."));
+      if (recipe !== snapshot || editorStep + 1 !== stage) return;
+      if (completed < stage) {
+        const progress = await send("/api/studio/advance", {stage,proof,no_lettering:noLettering.checked});
+        if (recipe !== snapshot) return;
+        ({proof,completed} = progress);
+      }
+      if (editorStep + 1 !== stage) return;
+      if (stage === 3) reviewDesign();
+      else openEditorStep(stage,true,true);
+    } catch (error) {
+      if (recipe === snapshot) report(error,"editor-error");
+    } finally {
+      advancing = false;
+      syncSteps();
+    }
+  };
+
+  review.addEventListener("close", () => {
+    syncSteps();
+    syncLocation();
+  });
+  review.querySelectorAll("[data-edit-step]").forEach(control => {
+    control.onclick = () => {
+      review.close();
+      if (mobileEditorLayout.matches) $("mobile-editor-open").click();
+      openEditorStep(Number(control.dataset.editStep),true);
+    };
+  });
+  window.addEventListener("popstate", ({state}) => {
+    if (!state || state.design !== design || state.product !== recipe.product) {
+      flushDrafts().then(() => location.reload());
+      return;
+    }
+    if (review.open && !state.review) review.close();
+    openEditorStep(Math.min(state.step,completed));
+    if (state.review && !review.open) reviewDesign(false);
+  });
 
   const mobileEditorLayout = matchMedia("(max-width: 600px)");
   const isMobileEditorOpen = () => document.body.classList.contains("mobile-editor-open");
@@ -820,7 +1016,12 @@
     }
   });
   const productDrafts = new Map(Object.entries(databaseDrafts));
-  $("reset").onclick = () => change(clone(data.starters[recipe.product]));
+  $("reset").onclick = () => {
+    noLettering.checked = false;
+    change({...clone(data.starters[recipe.product]), locale:data.locale});
+    syncLettering();
+    $("product-change-note").textContent = t("Starter design restored. Undo to return to your changes.", "استُعيد التصميم الأولي. تراجع للعودة إلى تعديلاتك.");
+  };
   $("product-picker").addEventListener("click", event => {
     const button = event.target.closest("[data-product]");
     if (!button) return;
@@ -832,8 +1033,7 @@
       updatePreview();
       return;
     }
-    productDrafts.set(recipe.product,clone(recipe));
-    change(clone(productDrafts.get(product) || data.starters[product]));
+    change({...clone(productDrafts.get(product) || data.starters[product]), locale:data.locale});
   });
   $("lettering-tag")?.addEventListener("click", () => patch(next => { delete next.inscription_band; }));
   $("lettering-full-band")?.addEventListener("click", () => {
@@ -868,7 +1068,7 @@
   });
 
   $("save-design").onclick = async () => {
-    if (busy) return;
+    if (busy || advancing) return;
     busy = true;
     $("save-design").disabled = true;
     try {
@@ -895,13 +1095,20 @@
       $("copy-link").textContent = t("Link selected","تم تحديد الرابط");
     }
   };
-  function reviewDesign() {
+  function reviewDesign(push = true) {
+    if (!proof || completed !== 3 || review.open) return;
+    const paletteName = colorways.find(([, , yarns]) => yarns.slice(0,rules.max_colors).join() === recipe.palette.join());
+    $("request-colorway").textContent = paletteName ? t(...paletteName) : t("Custom yarns","خيوط مخصصة");
+    const pattern = patternOptions().find(([, , bands]) => bandKey(bands) === bandKey(recipe.bands));
+    $("request-pattern").textContent = pattern ? pattern[1] : t("Custom bands","أشرطة مخصصة");
     if (isMobileEditorOpen()) closeMobileEditor();
     updateRequestDelivery();
     $("request-error").hidden = true;
     const preview = $("review-preview");
     preview.textContent = t("Loading preview…", "جارٍ تحميل المعاينة…");
-    $("request-dialog").showModal();
+    review.showModal();
+    syncLocation(push);
+    syncSteps();
     $("request-dialog").scrollTop = 0;
     const label = $("request-product").textContent;
     window.SaduWeave.paint(preview, recipe, colors, {label, viewport: {
@@ -921,7 +1128,7 @@
     }));
   }
   const requestRoute = $("request-route"), requestAddress = $("request-address"), requestRegion = $("request-region");
-  const deliveryDraftKey = `sadu-delivery:${data.order || "new"}`;
+  const deliveryDraftKey = `sadu-delivery:${data.reviewKey}:${data.order || "new"}`;
   if (data.deliveryAddress) requestAddress.value = data.deliveryAddress;
   if (["gulf", "world"].includes(data.shippingRegion)) {
     requestRegion.value = data.shippingRegion;
@@ -945,6 +1152,8 @@
     document.querySelector("#request-form .shipping-disclosure").hidden = !international;
     requestAddress.required = delivery;
     const amount = window.shippingEstimate(requestRoute.value, requestRegion.value, data.products[recipe.product].item, $("request-shipping").dataset);
+    const total = (amount + products[recipe.product].item) / 100;
+    $("request-total").textContent = t(`AED ${total}`, `${total} د.إ`);
     $("request-shipping").textContent = t(`AED ${amount / 100}`, `${amount / 100} د.إ`);
     try { sessionStorage.setItem(deliveryDraftKey, JSON.stringify({route:requestRoute.value,address:requestAddress.value,region:requestRegion.value})); } catch { /* Optional draft storage. */ }
   }
@@ -952,10 +1161,9 @@
   requestRegion.addEventListener("change", updateRequestDelivery);
   requestAddress.addEventListener("input", updateRequestDelivery);
   updateRequestDelivery();
-  $("show-request").onclick = reviewDesign;
   $("request-form").onsubmit = async event => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || completed !== 3 || !proof || !review.open) return;
     busy = true;
     const submit = event.currentTarget.querySelector('button[type="submit"]');
     submit.disabled = true;
@@ -970,7 +1178,7 @@
       }
       const submission_key = submissionKey();
       await save(false);
-      const response = await send("/api/quote-requests", {order:data.order,submission_key,route:requestRoute.value,address:requestAddress.value,shipping_region:requestRegion.value});
+      const response = await send("/api/quote-requests", {proof,order:data.order,submission_key,route:requestRoute.value,address:requestAddress.value,shipping_region:requestRegion.value});
       clearSubmissionKey();
       try { sessionStorage.removeItem(deliveryDraftKey); } catch { /* Optional draft storage. */ }
       window.location.assign(response.url);
@@ -990,7 +1198,12 @@
   if (window.ResizeObserver) new ResizeObserver(resizePreview).observe(previewTarget);
   else window.addEventListener("resize", resizePreview);
   window.addEventListener("pageshow", event => {
-    if (event.persisted) paintCurrentPreview();
+    if (event.persisted) {
+      paintCurrentPreview();
+      // A commission in another history entry may have consumed the proof.
+      if (review.open) review.close();
+      restoreProgress(editorStep);
+    }
     else resizePreview();
   });
   previewTarget.addEventListener("contextrestored", paintCurrentPreview, true);
@@ -1005,7 +1218,7 @@
   const languageForm = document.querySelector("form[action='/language']");
   languageForm?.addEventListener("submit", async event => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || advancing) return;
     busy = true;
     const destination = new URL(data.studioUrl, location.origin);
     if (data.order) destination.searchParams.set("order", data.order);
@@ -1041,8 +1254,5 @@
   modelView = !detail && view.get("mode") !== "flat";
   zoom = Math.max(1, Math.min(zoomLimit(), Number(view.get("zoom")) || 1));
   draw();
-  openEditorStep(position("step", editorTabs.length));
-  if (data.authenticated && view.get("review") === "1") {
-    reviewDesign();
-  }
+  restoreProgress(position("step", editorTabs.length), view.get("review") === "1");
 })();

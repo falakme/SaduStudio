@@ -65,24 +65,24 @@
     'review':('Request received','تم استلام الطلب'),
     'changes':('Revision needed','يلزم تعديل التصميم'),
     'eligible':('Finding a maker','جارٍ البحث عن حرفية'),
-    'offer_open':('Maker reviewing','الحرفية تراجع الطلب'),
+    'offer_open':('Awaiting weaver acceptance','بانتظار قبول الحرفية'),
     'waitlisted':('Finding a maker','جارٍ البحث عن حرفية'),
     'offer_accepted':('Maker confirmed','أكدت الحرفية الطلب'),
     'quote_issued':('Quote ready','عرض السعر جاهز'),
-    'checkout_ready':('Ready to order','جاهز للطلب'),
+    'checkout_ready':('Ready for checkout','جاهز لإتمام الطلب'),
     'payment_failed':('Payment needs another try','أعد محاولة الدفع'),
     'paid':('Order confirmed','تم تأكيد الطلب'),
     'ready':('Ready to weave','جاهز للنسج'),
     'weaving':('In production','قيد النسج'),
-    'ready_handover':('Ready for collection','جاهز للاستلام'),
+    'ready_handover':('Preparing handover','جارٍ تجهيز التسليم'),
     'ready_pickup':('Ready for collection','جاهز للاستلام'),
     'quality':('Quality check','فحص الجودة'),
     'dispatch_ready':('Ready for fulfilment','جاهز للتسليم'),
-    'dispatched':('Dispatched / pickup ready','أُرسل / جاهز للاستلام'),
+    'dispatched':('Handover recorded','سُجّل التسليم'),
     'delivered':('Delivered','تم التسليم'),
     'canceled':('Canceled','ملغى')
   } -%}
-  {{ tr(*milestones[state]) if customer and state in milestones else state_name(state) }}
+  {{ tr(*milestones[state]) if state in milestones and (customer or state in ['checkout_ready','ready_handover','dispatched']) else state_name(state) }}
 {%- endmacro %}
 
 {% macro product_media(media_id, recipe, image, label, variant='') %}

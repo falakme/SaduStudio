@@ -1,13 +1,14 @@
 """Exercise marketplace decline and revision using two independent weaver sessions."""
 import os
 from playwright.sync_api import sync_playwright, expect
+from studio_flow import advance_to_lettering, review_design
 from auth import register
 
 base = os.environ.get("SADU_BASE_URL", "http://127.0.0.1:3000")
 
 
 def submit(page):
-    page.locator("#show-request").click()
+    review_design(page)
     page.locator("#request-form button[type=submit]").click()
     page.wait_for_url("**/orders/**")
 
@@ -18,7 +19,7 @@ with sync_playwright() as pw:
     for maker in (first, second):
         register(maker, base, role="Weaver")
     register(buyer, base, "/studio?product=bookmark")
-    buyer.locator("#editor-tab-lettering").click()
+    advance_to_lettering(buyer)
     buyer.locator("#inscription").fill("Liwa")
     buyer.locator("#save-design").click()
     expect(buyer.locator("#save-dialog")).to_be_visible()
@@ -37,7 +38,7 @@ with sync_playwright() as pw:
     buyer.reload()
     expect(buyer.locator(".commission-next")).to_contain_text("Please shorten the wording")
     buyer.get_by_role("link", name="Revise this design").click()
-    buyer.locator("#editor-tab-lettering").click()
+    advance_to_lettering(buyer)
     buyer.locator("#inscription").fill("LW")
     submit(buyer)
     assert buyer.url == order

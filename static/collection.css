@@ -5,11 +5,11 @@
   font:400 clamp(38px,3.7vw,60px)/1.06 var(--serif);
   color:var(--wine); letter-spacing:-.018em; text-wrap:balance;
 }
-.market-hero h1 {font-size:clamp(54px,6.1vw,100px)}
+.market-hero h1 {font-size:clamp(48px,5.85vw,94px)}
 [lang=ar] .page-story main :is(h1,h2) {font-size:clamp(31px,3.2vw,48px);line-height:1.45;letter-spacing:normal}
 [lang=ar] .market-hero h1 {font-size:clamp(44px,5vw,74px)}
 .page-story main p {line-height:1.7;text-wrap:pretty}
-.market-hero-copy p,.heritage-copy p {font-size:clamp(16px,1.24vw,20px);max-width:40ch;margin-block:22px 30px}
+.market-hero-copy p,.heritage-copy p {font-size:clamp(16px,1.24vw,20px);max-width:40ch;margin-block:clamp(16px,1.5vw,24px) clamp(22px,2vw,32px)}
 .hero-thread,.heritage-image img {display:block;width:100%;height:100%;object-fit:cover;min-width:0}
 .hero-thread {min-height:clamp(450px,38vw,620px)}
 .hero-paths,.hero-paths a,.heritage-copy a,.market-story a,.market-shop header,#sample-mode,#film form {
@@ -20,29 +20,40 @@
 .film-link,.heritage-copy a,.market-story a,#sample-mode {min-height:44px;color:var(--wine);font-weight:600;font-size:14px;width:fit-content}
 .film-link bdi {font-size:12px;font-weight:400}
 .film-link:hover,.heritage-copy a:hover,.market-story a:hover {text-decoration:underline;text-underline-offset:5px}
-#film {background:var(--paper);width:min(92vw,1080px);max-height:95dvh;padding:0;border:0;border-radius:4px}
+#film {background:var(--paper);width:min(94vw,1120px);max-width:calc(100vw - 20px);max-height:96dvh;overscroll-behavior:contain;padding:0;border:0;border-radius:4px}
 #film::backdrop {background:#20131ad9}
 #film form,.market-shop header {justify-content:space-between}
-#film form {padding:6px 16px}
-#film button {min-height:44px}
-#film video {display:block;width:100%;aspect-ratio:16/9;max-height:75dvh;background:black}
+#film form {padding:4px 16px;flex-wrap:nowrap;color:var(--wine)}
+#film-title {font-size:14px}
+#film button {flex:none;min-height:44px}
+html:has(#film[open]) {overflow:hidden}
+.film-stage {aspect-ratio:16/9;max-height:calc(95dvh - 108px);min-height:160px;background:#100c0e}
+.film-stage iframe {display:block;border:0;width:100%;height:100%}
+.film-external {display:flex;align-items:center;gap:6px;min-height:48px;padding-inline:16px;color:var(--wine);font-size:14px;width:fit-content}
+.film-external:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:4px}
+@media(max-height:480px) {
+  #film {width:min(96vw,calc((96dvh - 96px)*16/9));min-width:min(300px,94vw)}
+  #film form {padding-block:0}
+}
 .market-shop,.market-story {padding:clamp(44px,5vw,84px) var(--sadu-gutter)}
 .market-shop header {margin-bottom:26px}
 #sample-mode {border-bottom:1px solid currentColor;padding:4px 10px}
 #sample-mode[aria-pressed=true] {background:var(--wine);color:white}
 .market-products {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,1.6vw,26px)}
-.market-product {min-width:0}
+.market-product {min-width:0;display:flex;flex-direction:column}
+.market-product-info {flex:1}
 .study {display:block;position:relative;overflow:hidden;background:var(--sand);aspect-ratio:4/5}
 .market-product-art {--media-backdrop:var(--sand);--media-inset:9%}
 .study-photo {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .samples .study-photo {opacity:0}
 .market-product-art {position:absolute;inset:0}
-.market-product-info {display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;padding-block:14px;color:var(--wine)}
+.market-product-info {display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;align-items:start;gap:6px;padding-block:14px;color:var(--wine)}
+.market-product-info svg {margin-top:6px}
 .market-product-info strong {font:400 clamp(27px,2.3vw,38px)/1.28 var(--serif)}
 [lang=ar] .market-product-info strong {font:550 clamp(18px,1.75vw,28px)/1.6 var(--sans)}
 .market-product-info :is(span,small) {grid-column:1/-1;color:var(--muted);font-size:14px}
 .market-product-info small {color:var(--text);font-weight:600}
-.market-product:hover strong {text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.market-product:is(:hover,:focus-visible) strong {text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 @media(prefers-reduced-motion:no-preference){
   .study-photo {transition:opacity .22s ease,transform .6s ease}
   @media(hover:hover){.market-product:hover .study-photo {transform:scale(1.035)}}
@@ -55,13 +66,11 @@
 [dir=rtl] :is(.market-product-info,.heritage-copy a,.market-story a) svg {transform:scaleX(-1)}
 @media(max-width:950px){
   .market-products {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .market-product {display:flex;flex-direction:column}
-  .market-product-info {flex:1;grid-template-rows:auto 1fr auto;align-items:start}
 }
 @media(max-width:790px){
   .market-hero,.heritage-intro,.market-story {grid-template-columns:minmax(0,1fr)}
   .hero-thread {grid-row:1;min-height:0;height:clamp(220px,64vw,365px)}
-  .market-hero-copy,.heritage-copy {padding:30px max(20px,var(--sadu-gutter)) 34px}
+  .market-hero-copy,.heritage-copy {padding:30px var(--sadu-gutter) 34px}
   .market-hero-copy p,.heritage-copy p {margin-block:14px 20px;max-width:52ch}
   .hero-paths .button {padding-inline:14px;gap:8px;font-size:14px}
   .hero-paths .film-link {gap:5px;font-size:13px}
@@ -75,4 +84,17 @@
   #sample-mode {font-size:12px;gap:5px;padding:0}
   #sample-mode[aria-pressed=true] {background:var(--blush);color:var(--wine)}
   .market-product-info svg {width:17px}
+}
+
+@media screen {
+  .page-story .foot {display:grid;grid-template-columns:auto 1fr auto;gap:12px 32px;align-items:center}
+  .page-story .foot-links {justify-content:center}
+}
+@media screen and (max-width:960px) {
+  .page-story .foot {grid-template-columns:1fr auto;gap:14px}
+  .page-story .foot-links {grid-column:1/-1;grid-row:2;justify-content:start;border-top:1px solid var(--line);padding-top:10px}
+}
+@media screen and (max-width:540px) {
+  .page-story .foot {grid-template-columns:1fr;gap:8px}
+  .page-story .foot-links {display:grid;grid-template-columns:repeat(2,1fr);padding-block:8px;border-bottom:1px solid var(--line)}
 }

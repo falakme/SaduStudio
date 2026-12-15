@@ -118,7 +118,7 @@
               <small><bdi dir="ltr">{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }}</small>
             </span>
             <bdi dir="ltr" class="queue-date">{{ date(row.created) }}</bdi>
-            <span class="queue-status">{{ state_name(row.state) }}</span>
+            <span class="queue-status">{{ commission_state(row.state) }}</span>
             {{ icon('arrow', 18) }}
           </a>
         </li>
@@ -150,7 +150,7 @@
         <li><a href="{{ url_for('order',order_id=row.id) }}">
           <span class="commission-yarns" dir="ltr" aria-hidden="true">{% for yarn in row.recipe.palette %}<i class="yarn-{{ yarn }}"></i>{% endfor %}</span>
           <span class="order-title"><strong>{{ tr(row.product.name,row.product.ar) }}</strong><small><bdi>{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }} · <bdi>{{ date(row.created) }}</bdi></small></span>
-          <span class="order-phase">{{ tr('Preparing handover','جارٍ تجهيز التسليم') if role == 'buyer' and row.state == 'ready_handover' else commission_state(row.state, true) }}{% if action %}<strong>{{ action }}</strong>{% endif %}</span>{{ icon('arrow',18) }}
+          <span class="order-phase">{{ commission_state(row.state, true) }}{% if action %}<strong>{{ action }}</strong>{% endif %}</span>{{ icon('arrow',18) }}
         </a></li>
         {% endfor %}
       </ul>

@@ -3,6 +3,7 @@
 import os
 
 from playwright.sync_api import expect, sync_playwright
+from studio_flow import advance_to_lettering, review_design
 
 
 def check_language_and_review(page):
@@ -11,7 +12,7 @@ def check_language_and_review(page):
     page.locator('[data-product="bookmark"]').click()
     page.locator("#colorway-2").click()
     page.locator("#mock-mode").click()
-    page.locator("#editor-tab-lettering").click()
+    advance_to_lettering(page)
     page.locator("#inscription").fill("Liwa ليوا")
     page.locator('form[action="/language"] button').click()
     expect(page.locator("html")).to_have_attribute("dir", "rtl")
@@ -25,12 +26,22 @@ def check_language_and_review(page):
     stage.press("ArrowRight")
     stage.press("0")
     expect(page.locator("#zoom-level")).to_have_text("100%")
-    page.locator("#show-request").click()
+    review_design(page)
     expect(page.locator("#request-personalization")).to_have_text("Liwa ليوا")
     expect(page.locator("#review-preview canvas")).to_be_visible()
-    page.locator(".review-spec summary").click()
+    disclosure = page.locator(".review-spec summary")
+    expect(page.locator("#review-yarns li").first).to_be_visible()
+    disclosure.click()
+    expect(page.locator("#review-yarns li").first).to_be_hidden()
+    disclosure.click()
     expect(page.locator("#review-yarns li").first).to_be_visible()
     expect(page.locator("#review-bands canvas").first).to_be_visible()
+    page.locator('[data-edit-step="2"]').click()
+    expect(page.locator("#inscription")).to_have_value("Liwa ليوا")
+    page.locator("#inscription").fill("Liwa")
+    expect(page.locator("#editor-tab-review")).to_be_disabled()
+    review_design(page)
+    expect(page.locator("#request-personalization")).to_have_text("Liwa")
     for width in (1440, 768, 390, 320):
         page.set_viewport_size({"width": width, "height": 844})
         assert page.locator("#request-dialog").evaluate("el => el.scrollWidth <= el.clientWidth"), width

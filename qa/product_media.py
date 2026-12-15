@@ -113,6 +113,12 @@ def check_locale(browser, locale):
     page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    # Exercise the real third-party navigation contract without depending on YouTube in CI.
+    embeds = []
+    def player_request(route):
+        embeds.append(route.request.url)
+        route.fulfill(status=200, content_type="text/html", body="<body></body>")
+    page.route("https://www.youtube-nocookie.com/**", player_request)
     page.goto(BASE_URL, wait_until="networkidle")
     if locale == "en":
         check_app_manifest(page)
@@ -126,21 +132,39 @@ def check_locale(browser, locale):
     # The campaign and the renderer are separate views with independent costs.
     expect(page.locator(".study-photo")).to_have_count(4)
     expect(page.locator(".product-media")).to_have_count(0)
-    assert not page.evaluate("performance.getEntriesByType('resource').some(r => /seen.mp4|warp.png|weave.js/.test(r.name))")
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r => /youtube|ytimg|warp.png|weave.js/.test(r.name))")
     for width in VIEWPORTS:
         page.set_viewport_size({"width": width, "height": 900})
         assert_no_horizontal_overflow(page, width, locale)
         if width in (390, 768, 1440):
             page.screenshot(path=EVIDENCE / f"collection-{locale}-{width}.png", full_page=True, animations="disabled")
-    page.locator(".film-link").click()
-    expect(page.locator("#film")).to_be_visible()
-    page.wait_for_function("() => document.querySelector('video').currentTime > 0")
-    page.keyboard.press("Escape")
-    expect(page.locator(".film-link")).to_be_focused()
-    page.wait_for_function("""() => {
-        const v = document.querySelector('video');
-        return v.paused && !v.hasAttribute('src');
-    }""", timeout=2000)
+    trigger = page.locator(".film-link")
+    dialog = page.locator("#film")
+    frame = dialog.locator("iframe")
+    assert embeds == []
+    expect(frame).to_have_count(0)
+    expect(trigger).to_have_attribute("href", "https://youtu.be/mcwgCpbtslc")
+    for width, height in [(1440, 900), (320, 700), (844, 390)]:
+        page.set_viewport_size({"width": width, "height": height})
+        with page.expect_response("https://www.youtube-nocookie.com/**"):
+            trigger.press("Enter")
+        expect(dialog).to_be_visible()
+        expect(dialog.locator("button")).to_be_focused()
+        expect(dialog.locator("a")).to_have_attribute("href", "https://youtu.be/mcwgCpbtslc")
+        expect(frame).to_be_visible()
+        assert embeds[-1] == f"https://www.youtube-nocookie.com/embed/mcwgCpbtslc?autoplay=1&playsinline=1&hl={locale}"
+        assert frame.evaluate("el => el.allowFullscreen && el.referrerPolicy === 'strict-origin'")
+        bounds = frame.bounding_box()
+        assert bounds["width"] > min(width * .85, 450) and bounds["height"] >= 150, bounds
+        assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight")
+        if width == 320:
+            dialog.locator("button").click()
+        else:
+            page.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        expect(frame).to_have_count(0)
+    assert len(embeds) == 3
+    page.set_viewport_size({"width": 1440, "height": 900})
     page.locator("#sample-mode").click()
     expect(page.locator("#sample-mode")).to_have_attribute("aria-pressed", "true")
     for width in VIEWPORTS:
@@ -166,6 +190,15 @@ def check_locale(browser, locale):
         if width in (390, 1440):
             page.screenshot(path=EVIDENCE / f"{locale}-{width}.png", full_page=True, animations="disabled")
             page.screenshot(path=EVIDENCE / f"{locale}-{width}-viewport.png", animations="disabled")
+    for index, key in enumerate(("scarf", "pillow", "dress", "bookmark")):
+        product = page.locator(".market-product").nth(index)
+        product.locator(".study" if index % 2 == 0 else "strong").click()
+        page.wait_for_url(f"**/studio?product={key}")
+        expect(page.locator("#product-picker [aria-pressed=true]")).to_have_attribute("data-product", key)
+        expect(page.locator("#weave canvas").first).to_be_visible(timeout=15000)
+        expect(page.locator("html")).to_have_attribute("lang", locale)
+        page.go_back()
+        expect(page.locator(".market-product")).to_have_count(4)
     assert not errors, f"{locale} browser errors: {errors}"
     page.close()
 
