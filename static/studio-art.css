@@ -107,9 +107,6 @@
   box-shadow: none;
 }
 
-.page-studio .editor-tab[aria-selected="true"] {
-  border-bottom-color: var(--sadu-wine);
-}
 
 .page-studio .pattern-preset {
   min-width: 0;

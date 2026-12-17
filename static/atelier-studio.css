@@ -123,58 +123,6 @@
   letter-spacing: 0;
 }
 
-.editor-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid #ede2d5;
-  border-radius: 14px;
-  background: var(--sand);
-}
-
-.editor-tab {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  min-height: 38px;
-  min-width: 0;
-  padding: 5px 3px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  color: #61554c;
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1.3;
-}
-
-.editor-tab:hover { background: #fffaf385; }
-.editor-tab[aria-selected="true"] {
-  border-color: #e9d7c8;
-  background: var(--paper);
-  color: var(--editor-accent);
-  box-shadow: 0 1px 4px #512b1c12;
-}
-
-.editor-tab-number {
-  display: grid;
-  place-items: center;
-  flex: 0 0 19px;
-  height: 19px;
-  border-radius: 50%;
-  background: #e9ddcf;
-  font-size: 10px;
-  line-height: 1;
-}
-
-.editor-tab[aria-selected="true"] .editor-tab-number {
-  background: var(--editor-accent);
-  color: var(--paper);
-}
-
-.editor-content { min-height: 0; }
-
 .editor-step {
   display: grid;
   align-content: start;
@@ -615,7 +563,7 @@
   border-block-start: 1px solid var(--editor-line);
 }
 
-.editor-back, .editor-next {
+.editor-next {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -627,13 +575,9 @@
   font-weight: 700;
 }
 
-.editor-back { color: #554338; }
-.editor-back svg { transform: scaleX(-1); }
-.editor-back:hover { background: var(--editor-fill); }
 .editor-next { flex: 1; background: #2f231d; color: var(--paper); }
 .editor-next:hover { background: #4d3226; }
 [dir="rtl"] .editor-next svg { transform: scaleX(-1); }
-[dir="rtl"] .editor-back svg { transform: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   .editor-step:not([hidden]) { animation: editor-step-enter .22s ease-out both; }
@@ -688,7 +632,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .editor-steps, .editor-footer { flex: none; }
+  .editor-footer { flex: none; }
   .editor-step { gap: 15px; padding-block: 15px 14px; padding-inline: 3px; }
   .editor-footer { padding-block-start: 8px; }
   .editor-step h3 { font-size: 33px; }
@@ -713,7 +657,6 @@
   .page-studio #inscription { font-size: 16px; }
 }
 @media (max-width: 375px) {
-  .editor-tab-number { display: none; }
   .pattern-thumb { height: 42px; }
   #pattern-presets .pattern-preset { font-size: 10px; }
   #band-selectors:has(:nth-child(4)) .band-tab { flex-direction: column; gap: 1px; font-size: 11px; }

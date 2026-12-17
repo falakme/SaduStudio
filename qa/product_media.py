@@ -178,6 +178,15 @@ def check_locale(browser, locale):
         page.set_viewport_size({"width": width, "height": 900})
         assert_no_horizontal_overflow(page, width, locale)
         page.screenshot(path=EVIDENCE / f"shop-{locale}-{width}.png", animations="disabled")
+    # Reduced motion starts paused. Manual controls keep the gallery's
+    # destination synchronized, including mirrored keyboard navigation.
+    expect(page.locator(".gallery-toggle.paused")).to_be_visible()
+    featured = page.locator(".gallery-caption a")
+    expect(featured).to_have_attribute("href", "/studio?product=scarf")
+    page.locator(".gallery-next").click()
+    expect(featured).to_have_attribute("href", "/studio?product=pillow")
+    page.keyboard.press("ArrowLeft" if locale == "en" else "ArrowRight")
+    expect(featured).to_have_attribute("href", "/studio?product=scarf")
     for index, key in enumerate(("scarf", "pillow", "dress", "bookmark")):
         product = page.locator(".market-product").nth(index)
         product.locator(".study" if index % 2 == 0 else "strong").click()

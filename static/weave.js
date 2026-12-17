@@ -1,9 +1,9 @@
 (() => {
   const products = {
-    scarf: {photo:"scarf-sample", size:[120,397], zoom:[.35,.47,.53,.35], nameZoom:[.12,.67,.76,.28]},
-    pillow: {photo:"pillow-rounded", warp:"pillow-rounded", size:[245,225], zoom:[.18,.26,.65,.49], nameZoom:[.15,.55,.70,.40]},
-    bookmark: {photo:"bookmark-sample", size:[68,277], zoom:[.32,.35,.38,.27], nameZoom:[.22,.68,.56,.30]},
-    dress: {photo:"hooded-dress", shopPhoto:"dress-shop", size:[10,451], zoom:[.30,.02,.40,.30], nameZoom:[.35,.16,.30,.28]},
+    scarf: {photo:"scarf-sample", size:[120,397], zoom:[.35,.47,.53,.35], nameZoom:[.39,.705,.51,.16]},
+    pillow: {photo:"pillow-rounded", warp:"pillow-rounded", size:[245,225], zoom:[.18,.26,.65,.49], nameZoom:[.095,.68,.81,.29]},
+    bookmark: {photo:"bookmark-sample", size:[68,277], zoom:[.32,.35,.38,.27], nameZoom:[.31,.655,.40,.14]},
+    dress: {photo:"hooded-dress", shopPhoto:"dress-shop", size:[10,451], zoom:[.30,0,.40,.30], nameZoom:[.415,.205,.17,.19]},
   };
   const yarnPitch = {bookmark: .88, scarf: .97, pillow: 1.08, dress: .39};
   // Coordinates in the original photographs, ordered from the top edge to the tips.
@@ -644,6 +644,58 @@
     return {base, next, fraction};
   }
 
+  // The hood folds back on itself. A row-based UV map stretches motifs
+  // around the turn and samples the bright lining. Measure along the braid
+  // instead. Control points use pixels in the 653 × 1060 product portrait.
+  function fitHood(map) {
+    const scale = map.width / 653;
+    const path = [[326,16,8]];
+    function curve(ax, ay, bx, by, x, y, radius) {
+      const [sx,sy,sr] = path.at(-1);
+      for (let i=1; i<=24; i++) {
+        const t=i/24, u=1-t;
+        path.push([u**3*sx + 3*u*u*t*ax + 3*u*t*t*bx + t**3*x,
+                   u**3*sy + 3*u*u*t*ay + 3*u*t*t*by + t**3*y,
+                   sr + t*(radius-sr)]);
+      }
+    }
+    curve(290,16,277,54,256,83,6);
+    curve(239,107,229,124,252,134,5.6);
+    curve(275,144,312,147,312,172,9);
+    curve(312,178,312,182,312,190,9);
+    const segments = [];
+    let length = 0;
+    for (let i=1; i<path.length; i++) {
+      const [x,y,r] = path[i-1], [ex,ey,er] = path[i];
+      const dx=ex-x, dy=ey-y, span=Math.hypot(dx,dy);
+      segments.push({x,y,r,dx,dy,span,length,dr:er-r});
+      length += span;
+    }
+    for (let row=0; row<190*scale; row++) {
+      const py=(row+.5)/scale;
+      const nearby=segments.filter(s => Math.abs(s.y-py)<16);
+      for (let col=Math.floor(216*scale); col<437*scale; col++) {
+        const px=326-Math.abs((col+.5)/scale-326.5);
+        const i=row*map.width+col;
+        map.data[4*i+3]=0;
+        let best=144;
+        for (const s of nearby) {
+          const rx=px-s.x, ry=py-s.y;
+          const t=Math.max(0,Math.min(1,(rx*s.dx+ry*s.dy)/(s.span*s.span)));
+          const d2=(rx-t*s.dx)**2+(ry-t*s.dy)**2;
+          if (d2>=best) continue;
+          best=d2;
+          const radius=s.r+t*s.dr;
+          const side=(s.dx*ry-s.dy*rx)/s.span;
+          map.data[4*i]=255*(.5+side/(2*radius));
+          map.data[4*i+3]=255*(.5+(radius-Math.sqrt(d2))*scale);
+          map.surface[i]=100;
+          map.v[i]=Math.round(380*(s.length+t*s.span)/length);
+        }
+      }
+    }
+  }
+
   function project(display, photo, map, crop, product, plain, named, leftTrim) {
     const {width, height} = display;
     const ctx = display.getContext("2d", {willReadFrequently: true});
@@ -716,7 +768,7 @@
         const below = topRow < texture.height - 1 ? texture.width * 4 : 0;
         const lum = output[index] * .299 + output[index + 1] * .587 + output[index + 2] * .114;
         const shade = map.model ? Math.pow(output[index + 1] / modelWhite, .88)
-          : product === "dress" ? .64 + lum / 110 : Math.pow(lum / white, 1.37);
+          : product === "dress" ? .64 + Math.min(lum, 46) / 110 : Math.pow(lum / white, 1.37);
         // Coverage is already in the alpha channel on the cutout. Mixing
         // the backdrop into these pixels a second time creates a pale rim.
         const alpha = cutout ? 1 : coverage / 255;
@@ -738,9 +790,9 @@
     if (!map.model) finishTextile(ctx, width, height, crop, product);
   }
 
-  function detailCrop(product, recipe, text) {
+  function detailCrop(product, recipe, focusName) {
     const config = products[product];
-    if (!text) return config.zoom;
+    if (!focusName) return config.zoom;
     const index = recipe.inscription_band;
     if (!recipe.bands[index]) return config.nameZoom;
     if (product === "pillow") {
@@ -750,21 +802,26 @@
     if (product === "dress") {
       const band = dressBandPosition(recipe.bands, index);
       const center = band.start + band.length / 2;
-      return [.46, Math.max(0, Math.min(.60, center - .20)), .31, .40];
+      return [.41, Math.max(0, Math.min(.76, center - .12)), .18, .24];
     }
-    return product === "scarf" ? [.34, .31, .58, .56] : [.31, .20, .40, .55];
+    // Vertical bands share the 9% selvage used by artwork(). Convert their
+    // midpoint to the photographed front panel using the warp coordinates.
+    const offset = .82 * ((index + .5) / recipe.bands.length - .5);
+    return product === "scarf"
+      ? [.43 + .45 * offset, .29, .42, .31]
+      : [.345 + .34 * offset, .30, .33, .29];
   }
 
   // Crop in source pixels, then project the pattern at screen resolution.
   // The zoomed name stays sharp even when the photo itself is magnified.
-  function previewCrop(bounds, recipe, {viewport, zoom = 1, pan, model}) {
+  function previewCrop(bounds, recipe, {viewport, zoom = 1, pan, model, letteringFocus}) {
     if (!viewport || zoom === 1) return bounds;
     const {width, height} = bounds;
     const fit = Math.min(viewport.width/width, viewport.height/height) * zoom;
     const w = Math.min(width, viewport.width/fit);
     const h = Math.min(height, viewport.height/fit);
     let cx = width/2, cy = height/2;
-    if (model && recipe.inscription?.trim()) {
+    if (model && (letteringFocus || recipe.inscription?.trim())) {
       const index = recipe.inscription_band;
       const band = recipe.bands[index];
       if (recipe.product === "dress") {
@@ -794,6 +851,7 @@
       const assets = model
         ? loadImage(key + ".webp").then(photo => [photo, modelMap(photo, product)])
         : loadMappedPhoto(prefix + (shopPhoto || config.photo), key).then(([photo, map]) => {
+            if (product === "dress" && !shopPhoto) fitHood(map);
             // Fringe curves use full-size photograph coordinates.
             if (thumbnail && fringeRegions[product]) {
               map.original = product === "scarf" ? [450,1024] : [416,860];
@@ -850,7 +908,7 @@
       : await artworkFor(product, options);
     if (renders.get(target) !== token) return;
     const text = (recipe.inscription || "").trim();
-    const [x, y, w, h] = options.detail ? detailCrop(product, recipe, options.stableDetail ? "" : text) : [0, 0, 1, 1];
+    const [x, y, w, h] = options.detail ? detailCrop(product, recipe, options.letteringFocus || (!options.stableDetail && text)) : [0, 0, 1, 1];
     const bounds = {x: x * photo.width, y: y * photo.height, width: w * photo.width, height: h * photo.height};
     const crop = previewCrop(bounds, recipe, options);
     const scale = previewScale(crop, options.viewport, target.id === "weave" || options.thumbnail);

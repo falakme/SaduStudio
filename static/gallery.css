@@ -1,0 +1,39 @@
+.page-studio .preview-panel .gallery-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  align-items: center;
+  flex: 1 1 390px;
+  max-width: 486px;
+}
+.gallery-controls > button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--wine);
+  width: 44px;
+  height: 44px;
+}
+.gallery-controls > button:hover { background:var(--blush); }
+#previous-view svg, [dir=rtl] #next-view svg { transform:rotate(90deg); }
+#next-view svg, [dir=rtl] #previous-view svg { transform:rotate(-90deg); }
+.page-studio .gallery-controls .segmented {
+  width: 100%;
+  grid-auto-columns: minmax(0,1fr);
+}
+.page-studio .preview-panel .gallery-controls .segmented button {
+  padding: 0 2px;
+  height: 44px;
+  min-width: 0;
+  white-space: normal;
+}
+@media(max-width:450px), (min-width:601px) and (max-width:1110px) {
+  .page-studio .gallery-controls .segmented svg { display:none; }
+}
+@media print { .gallery-controls { display:none!important; } }
+/* Allow room for the second row of tools when tablet columns are narrow. */
+@media(min-width:601px) and (max-width:790px) {
+  .page-studio #main .preview-panel .preview-surface {
+    height:clamp(250px,calc(100svh - 388px),650px);
+    min-height:0;
+  }
+}

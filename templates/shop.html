@@ -2,15 +2,35 @@
 {% from "components.html" import icon with context %}
 {% block title %}{{ tr('Shop Al Sadu-inspired textiles · Sadu Studio','تسوّق قطعاً مستوحاة من السدو · استوديو السدو') }}{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static',filename='collection.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='shop.css') }}">
 <script defer src="{{ url_for('static',filename='collection.js') }}"></script>
+<script defer src="{{ url_for('static',filename='shop.js') }}"></script>
 {% endblock %}
 {% block content %}
-<section class="market-shop" aria-labelledby="collection-title">
+<section class="shop-folio" aria-labelledby="collection-title">
   <header>
     <h1 id="collection-title">{{ tr('Choose your textile','اختر قطعتك') }}</h1>
-    <p>{{ tr('Select a piece to explore yarns, compose a pattern and add a name if you wish.', 'اختر قطعة لاستكشاف الخيوط وتنسيق النقوش وإضافة اسم إن رغبت.') }}</p>
+    <p>{{ tr('Choose a piece to design with your own colours, pattern and optional lettering.', 'اختر قطعة لتصمّمها بألوانك ونقوشك، وأضف اسمك إن رغبت.') }}</p>
   </header>
+  <section class="shop-gallery" aria-label="{{ tr('Textile gallery','معرض القطع') }}" aria-roledescription="{{ tr('carousel','عارض صور') }}">
+    <div class="gallery-stage">
+      <img data-position="current" src="{{ url_for('static',filename='collection/study-0.webp') }}" fetchpriority="high"
+           alt="{{ tr('Fringed burgundy scarf on a wooden rail','وشاح عنابي بأهداب على عارضة خشبية') }}" width="551" height="689">
+    </div>
+    <div class="gallery-bar" hidden>
+      <span class="gallery-caption" aria-live="off" aria-atomic="true">
+        <bdi dir="ltr"></bdi>
+        <a><span></span>{{ icon('arrow-up-right',16) }}</a>
+      </span>
+      <button type="button" class="gallery-toggle" data-pause="{{ tr('Pause slideshow','إيقاف العرض مؤقتاً') }}" data-play="{{ tr('Play slideshow','تشغيل العرض') }}">
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="pause" d="M7 4v12m6-12v12"/><path class="play" d="M6 4l10 6-10 6z"/>
+        </svg>
+      </button>
+      <button type="button" class="gallery-prev" aria-label="{{ tr('Previous textile','القطعة السابقة') }}">{{ icon('arrow',21) }}</button>
+      <button type="button" class="gallery-next" aria-label="{{ tr('Next textile','القطعة التالية') }}">{{ icon('arrow',21) }}</button>
+    </div>
+  </section>
   {% include "_collection.html" %}
 </section>
 {% endblock %}

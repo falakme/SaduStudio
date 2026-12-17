@@ -22,7 +22,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import inspection
 from addresses import init_addresses, parse_delivery, validate_delivery
 import store as s
-from design import (COLORS, DEFAULT_PRODUCT, MOTIFS, POLICY, PRODUCTS, ROUTES, SHIPPING_BASE, shipping_fee,
+from design import (COLORS, DEFAULT_PRODUCT, LETTER_LIMITS, MOTIFS, POLICY, PRODUCTS, ROUTES, SHIPPING_BASE, shipping_fee,
                     DesignError, draft_recipe, encode, product_for, starter, studio_products,
                     validate, worksheet)
 
@@ -588,7 +588,7 @@ def design_view(row, order_id=None, exact=False, route="pickup", product_key=DEF
         recipe["locale"] = session.get("locale", "en")
     order_delivery = s.order_row(db(), order_id) if order_id else None
     return render_template("studio.html", page="studio", product=product_for(recipe), boot={
-        "recipe": recipe, "starter": starter(rules, recipe["product"]), "rules": rules, "colors": COLORS,
+        "recipe": recipe, "letterLimits": LETTER_LIMITS, "starter": starter(rules, recipe["product"]), "rules": rules, "colors": COLORS,
         "motifs": MOTIFS, "product": studio_products()[recipe["product"]], "design": owned["id"] if owned else None,
         "version": owned["version"] if owned else None, "resume": owned["resume"] if owned else None,
         "order": order_id, "loaded": bool(row), "exact": exact, "route": route, "draft": bool(draft),

@@ -114,7 +114,6 @@
   .page-studio .preview-tools :is(.history button,#save-design) { min-height: 42px; min-width: 40px; font-size: 12px; }
   .page-studio .preview-note { font-size: 11px; line-height: 1.4; }
   .page-studio .editor-step h3 { font-size: 26px; }
-  .page-studio .editor-tab { min-height: 44px; }
 }
 
 @media screen and (max-width: 380px) {

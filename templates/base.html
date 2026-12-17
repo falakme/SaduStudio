@@ -39,7 +39,7 @@
   <link rel="preload" href="{{ fonts }}dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   {% if lang == 'ar' %}
   <link rel="preload" href="{{ fonts }}noto-sans-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  {% elif page in ['story','shop'] %}
+  {% elif page == 'story' %}
   <link rel="preload" href="{{ fonts }}instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
   {% endif %}
   <link rel="icon" href="{{ url_for('static',filename='brand/favicon.ico') }}">

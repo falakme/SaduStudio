@@ -71,4 +71,14 @@ Pay | Making
 
 [Desktop Shop](shop-en-1440.webp) · [Arabic mobile Shop](shop-ar-390.webp) · [Draft and saved design controls](library-ar-390.webp) · [Quote and Timeline](timeline.webp) · [Arabic passport](passport-ar-390.webp)
 
-The Shop and homepage use one product list. The Studio opens a single product and links back to the collection. The Timeline uses stored events and the original submission timestamp. Selecting Pay approves the quote for production without a charge. Only a recorded receipt can appear as a payment event.
+The Shop presents the collection in a rotating gallery with pause, keyboard and swipe controls. The homepage keeps its editorial grid. The Studio opens a single product and links back to the collection. The Timeline uses stored events and the original submission timestamp. Selecting Pay approves the quote for production without a charge. Only a recorded receipt can appear as a payment event.
+
+## Continuous Studio
+
+Customers scroll through colours, pattern and optional lettering with the same preview in view. Review checks the selections in sequence and opens the summary and delivery form below them. Only the final button requests a commission.
+
+The small tag allows 16 characters and the full band allows 32. Arabic vowel marks do not consume letter positions. A separate width check protects the available weaving area. Drafts retain unfinished text. Existing orders and their lettering are unchanged.
+
+[Automatic close-up](focus-390.webp) · [Lettering validation](lettering-validation.webp) · [Hood close-up](hood-detail.webp)
+
+Dress trim follows the arc length of the hood in the product image. If replacing that photograph, recalibrate the curve in fitHood as well as the dress warp asset.

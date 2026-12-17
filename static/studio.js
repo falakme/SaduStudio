@@ -217,7 +217,7 @@
   let colorwayKey;
   function refreshColorways() {
     const key = recipe.product + bandKey(recipe.bands);
-    if (colorwayKey === key || editorStep !== 0 || !review.hidden) return;
+    if (colorwayKey === key) return;
     const root = $("colorways");
     for (const [index, [, , yarns]] of colorways.entries()) {
       const tile = root.children[index].querySelector(".colorway-sample");
@@ -464,7 +464,40 @@
     }));
   }
 
+  // Zoom to the actual projected letters only during this editing step.
+  // Keep this transient camera out of history and saved view preferences.
+  let letteringStage = false;
+  let letteringOverride = false;
+  let previousView;
+  let inspectedPlacement;
+  function focusLetters() {
+    if (!letteringStage || noLettering.checked || !rules.allow_text) {
+      if (previousView) {
+        ({zoom, pan, lastFocus, detail} = previousView);
+        previousView = null;
+      }
+      inspectedPlacement = null;
+      if (!recipe.inscription.trim()) letteringOverride = false;
+      return;
+    }
+    if (letteringOverride) return;
+    const placement = recipe.inscription_band ?? "tag";
+    if (placement === inspectedPlacement) return;
+    inspectedPlacement = placement;
+    previousView ??= {zoom, pan, lastFocus, detail};
+    pan = null;
+    detail = !(modelView && hasModel());
+    const closeUp = recipe.product === "dress" || placement === "tag" ? 6 : 4;
+    zoom = detail ? 1 : closeUp;
+  }
+  document.addEventListener("studio-stage", ({detail: step}) => {
+    if (letteringStage === (step === 2)) return;
+    letteringStage = step === 2;
+    updatePreview();
+  });
+
   function updatePreview() {
+    focusLetters();
     const name = t(product.name,product.ar);
     const dayRange = product.days.join("–");
     const days = t(dayRange, `\u2066${dayRange}\u2069`);
@@ -497,6 +530,11 @@
     $("model-mode").setAttribute("aria-pressed", String(onModel));
     $("flat-mode").setAttribute("aria-pressed", String(!detail && !onModel));
     $("mock-mode").setAttribute("aria-pressed", String(detail));
+    const views = availableViews();
+    const active = views.findIndex(control => control.getAttribute("aria-pressed") === "true");
+    const label = previousView ? t("Lettering", "الكتابة") : views[active].textContent.trim();
+    const position = t(`${label}, ${active + 1} of ${views.length}`, `${label}، ${active + 1} من ${views.length}`);
+    if ($("gallery-position").textContent !== position) $("gallery-position").textContent = position;
 
   }
 
@@ -542,7 +580,7 @@
     } else {
       target.append(el("span",{class:"preview-message preview-message-overlay",text:t("Updating textile preview…","جارٍ تحديث معاينة النسيج…")}));
     }
-    const options = {detail, stableDetail:true, model, label, zoom, pan, viewport: previewViewport};
+    const options = {detail, stableDetail:!previousView, letteringFocus:!!previousView, model, label, zoom, pan, viewport: previewViewport};
     window.SaduWeave.paint(target, displayedRecipe, colors, options).then(frame => {
       if (ticket !== previewRender) return;
       lastFrame = frame;
@@ -583,7 +621,7 @@
     zoom = Math.min(zoom, zoomLimit());
     previewTarget.classList.toggle("zoomed", zoom > 1);
     $("zoom-level").textContent = `${Math.round(zoom*100)}%`;
-    $("pan-note").hidden = zoom <= 1;
+    $("pan-note").hidden = zoom <= 1 || !!previousView;
     $("zoom-out").disabled = zoom <= 1;
     $("zoom-in").disabled = zoom >= zoomLimit();
   }
@@ -591,6 +629,12 @@
   function setZoom(level) {
     level = Math.max(1, Math.min(zoomLimit(), level));
     if (level === zoom) return;
+    // Manual zoom takes precedence over a pending scroll or restored focus.
+    if (letteringStage || recipe.inscription.trim()) {
+      letteringOverride = true;
+      if (previousView) previousView.zoom = level;
+      syncLocation();
+    }
     zoom = level;
     updateZoom();
     paintCurrentPreview();
@@ -599,13 +643,23 @@
   // Keep the center in image coordinates when dragging a magnified preview.
   const pointers = new Map();
   let pendingFrame;
+  let swipe;
   previewTarget.onpointerdown = event => {
     if (event.target.tagName !== "CANVAS" || event.button !== 0) return;
-    if (zoom === 1 && event.pointerType !== "touch") return;
+    swipe = zoom === 1 && !pointers.size ? event : null;
     previewTarget.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, event);
   };
-  previewTarget.onlostpointercapture = event => pointers.delete(event.pointerId);
+  previewTarget.onpointerup = event => {
+    if (!swipe || swipe.pointerId !== event.pointerId || zoom !== 1) return;
+    const dx = event.clientX - swipe.clientX;
+    const dy = event.clientY - swipe.clientY;
+    if (Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.5)) moveView(dx < 0 ? 1 : -1, true);
+  };
+  previewTarget.onlostpointercapture = event => {
+    swipe = null;
+    pointers.delete(event.pointerId);
+  };
   previewTarget.onpointermove = event => {
     const previous = pointers.get(event.pointerId);
     if (!previous) return;
@@ -636,8 +690,8 @@
   function draw() {
     const focus = document.activeElement?.id;
     palette();
-    if (editorStep === 1) bands();
-    if (editorStep === 2) renderLettering();
+    bands();
+    renderLettering();
     $("inscription").value = recipe.inscription;
     syncLettering();
     updatePreview();
@@ -744,9 +798,22 @@
 
   $("undo").onclick = () => swapHistory(back,forward);
   $("redo").onclick = () => swapHistory(forward,back);
+  function availableViews() {
+    return [$("model-mode"), $("flat-mode"), $("mock-mode")].filter(control => !control.hidden);
+  }
+  function moveView(direction, physical = false) {
+    const views = availableViews();
+    const current = views.findIndex(control => control.getAttribute("aria-pressed") === "true");
+    if (physical && data.locale === "ar") direction *= -1;
+    views[(current + direction + views.length) % views.length].click();
+  }
+  $("previous-view").onclick = () => moveView(-1);
+  $("next-view").onclick = () => moveView(1);
   for (const mode of ["model","flat","mock"]) {
     $(mode+"-mode").onclick = () => {
-      if ($(mode+"-mode").getAttribute("aria-pressed") === "true") return;
+      if (!previousView && $(mode+"-mode").getAttribute("aria-pressed") === "true") return;
+      letteringOverride = letteringStage || !!recipe.inscription.trim();
+      previousView = null;
       chooseMode(mode === "mock" ? "detail" : mode,true);
       zoom = 1;
       syncLocation();
@@ -760,20 +827,24 @@
     const delta = {ArrowLeft:[48,0], ArrowRight:[-48,0], ArrowUp:[0,48], ArrowDown:[0,-48]};
     if (event.key === "+" || event.key === "=") $("zoom-in").click();
     else if (event.key === "-") $("zoom-out").click();
-    else if (event.key === "0") setZoom(1);
+    else if (event.key === "0") $("zoom-reset").click();
+    else if (zoom === 1 && ["ArrowRight","ArrowLeft"].includes(event.key)) moveView(event.key === "ArrowRight" ? 1 : -1, true);
     else if (zoom > 1 && delta[event.key]) panBy(...delta[event.key]);
     else return;
     event.preventDefault();
   });
-  $("zoom-reset").onclick = () => setZoom(1);
+  $("zoom-reset").onclick = () => {
+    if (previousView) {
+      letteringOverride = true;
+      detail = previousView.detail;
+      previousView = null;
+      zoom = 1;
+      syncLocation();
+      updatePreview();
+    } else setZoom(1);
+  };
   $("inspect-text").onclick = () => setZoom(recipe.product === "dress" ? 6 : 4);
-  const editorTabs = [...$("editor-steps").querySelectorAll('[role="tab"]')];
-  const editorPanels = editorTabs.map(tab => $(tab.getAttribute("aria-controls")));
-  const nextSteps = [
-    t("Continue to pattern", "تابع إلى الزخارف"),
-    t("Continue to lettering", "تابع إلى الكتابة"),
-    t("Review your design", "راجع تصميمك"),
-  ];
+  const editorPanels = [...$("editor-content").querySelectorAll(".editor-step")];
   let editorStep = 0;
   let completed = 0;
   let proof = null;
@@ -799,60 +870,102 @@
     if (editorStep) url.searchParams.set("step",editorStep);
     else url.searchParams.delete("step");
     // Keep mode in this history entry even when persistent storage is blocked.
-    for (const param of ["mode","zoom","yarn","band"]) url.searchParams.delete(param);
+    for (const param of ["mode","zoom","yarn","band","manual"]) url.searchParams.delete(param);
     if (!review.hidden) url.searchParams.set("review","1");
     else url.searchParams.delete("review");
-    const state = {product:recipe.product, design, step:editorStep, review:!review.hidden, mode:preferredMode};
+    const state = {product:recipe.product, design, step:editorStep, review:!review.hidden, mode:preferredMode, letteringOverride};
     // Avoid rate-limited history writes on every keystroke and color change.
     if (url.href === location.href && Object.entries(state).every(([key,value]) => history.state?.[key] === value)) return;
     history[push && url.href !== location.href ? "pushState" : "replaceState"](state,"",url);
   }
 
   function syncSteps() {
-    editorTabs.forEach((tab, index) => {
-      tab.disabled = index > completed;
-      tab.classList.toggle("is-complete", index < completed);
-      if (index < completed) tab.setAttribute("aria-description",t("Completed","مكتمل"));
-      else tab.removeAttribute("aria-description");
-      tab.setAttribute("aria-selected", String(review.hidden && index === editorStep));
-      tab.tabIndex = index === editorStep ? 0 : -1;
-      editorPanels[index].hidden = index !== editorStep;
-    });
-    $("editor-tab-review").disabled = completed !== 3;
-    $("editor-tab-review").setAttribute("aria-current", review.hidden ? "false" : "step");
     $("editor-next").disabled = advancing || restoring;
     $("editor-next").setAttribute("aria-busy",String(advancing));
-    $("editor-back").hidden = editorStep === 0;
-    $("editor-back").setAttribute("aria-label", editorStep === 2
-      ? t("Back to pattern","العودة إلى الزخارف") : t("Back to materials","العودة إلى الخيوط"));
-    const nextLabel = editorStep === 2 && !recipe.inscription.trim()
-      ? t("Review without lettering","مراجعة بدون كتابة") : nextSteps[editorStep];
-    $("editor-next").firstElementChild.textContent = advancing ? t("Checking…","جارٍ التحقق…") : nextLabel;
-    $("edit-band-lettering").disabled = completed < 2;
+    $("editor-next").firstElementChild.textContent = advancing
+      ? t("Checking…","جارٍ التحقق…") : t("Review your design","راجع تصميمك");
+    $("edit-band-lettering").disabled = false;
   }
 
-  function openEditorStep(index, focusHeading = false, push = false) {
-    if (index > completed || index < 0) return;
-    const changed = index !== editorStep;
-    editorStep = index;
-    if (changed) {
-      $("editor-error").hidden = true;
-      $("editor-content").scrollTop = 0;
+  // The document is the only scroll container. Observe the section beside
+  // the textile, without trapping the wheel or moving keyboard focus.
+  let visibleSection = -1;
+  function highlight(index) {
+    if (index === visibleSection) return;
+    visibleSection = index;
+    editorStep = Math.min(index,2);
+    document.dispatchEvent(new CustomEvent("studio-stage", {detail:index}));
+    if (!restoring) syncLocation();
+  }
+  function trackSection() {
+    const line = innerHeight * (innerWidth <= 600 ? .62 : .45);
+    let active = 0;
+    for (const [index, panel] of [...editorPanels, review].entries()) {
+      if (!panel.hidden && panel.getBoundingClientRect().top <= line) active = index;
     }
-    syncSteps();
-    if (index === 0 && prepared) refreshColorways();
-    if (index === 1) bands();
-    if (index === 2) renderLettering();
-    syncLocation(push);
-    if (focusHeading) {
-      editorPanels[index].querySelector("h3").focus({preventScroll:true});
-      if (matchMedia("(max-width: 850px)").matches) {
-        $("atelier-editor").scrollIntoView({block:"start",behavior:"instant"});
-      }
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 3) active = review.hidden ? 2 : 3;
+    highlight(active);
+  }
+  let scrollFrame;
+  function queueSection() {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = null;
+      if (!restoring) trackSection();
+    });
+  }
+  window.addEventListener("scroll", queueSection, {passive:true});
+  window.addEventListener("resize", queueSection);
+  editorPanels.forEach((panel,index) => {
+    panel.addEventListener("focusin", () => highlight(index));
+    panel.addEventListener("pointerdown", () => highlight(index));
+  });
+  function openEditorStep(index, focusHeading = false) {
+    const panel = editorPanels[index];
+    if (!panel) return;
+    highlight(index);
+    if (focusHeading) panel.querySelector("h3").focus({preventScroll:true});
+    if (focusHeading || index) panel.scrollIntoView({block:"start"});
+  }
+
+  // Count the normalized letters, not UTF-16 units or Arabic vowel marks.
+  function checkLetters(focus = false) {
+    const input = $("inscription");
+    const text = recipe.inscription.normalize("NFC").trim();
+    const band = Number.isInteger(recipe.inscription_band);
+    const limit = data.letterLimits[band ? "band" : "tag"];
+    const chars = [...text];
+    const letters = chars.filter(c => !/\p{M}/u.test(c));
+    const width = letters.reduce((n,c) => n + ("WMم".includes(c) ? 2 : 1), 0);
+    const supported = c => "0123456789 .-–'’".includes(c) ||
+      (/\p{Script=Latin}/u.test(c) && /\p{L}/u.test(c)) ||
+      (/[\u0600-\u06ff]/u.test(c) && /[\p{L}\p{M}\p{N}]/u.test(c));
+    let error = "";
+    if (text && (!chars.every(supported) || !/[\p{L}\p{N}]/u.test(text))) {
+      error = t("Use Arabic or Latin letters or numbers. Remove unsupported symbols.",
+                "استخدم حروفاً عربية أو لاتينية أو أرقاماً واحذف الرموز غير المدعومة.");
+    } else if (letters.length > limit || chars.length > (band ? 64 : 40)) {
+      error = t("Shorten your text to fit the limit.", "اختصر النص ليلائم الحد المسموح.");
+    } else if (width > (band ? 48 : product.text_units)) {
+      error = t("These letters are too wide. Shorten the text or change placement.",
+                "عرض الحروف أكبر من المساحة. اختصر النص أو غيّر موضعه.");
+    } else if (band && text && !recipe.bands.length) {
+      error = t("Add a pattern band or select Small tag.", "أضف شريطاً أو اختر بطاقة صغيرة.");
     }
+    $("letter-count").textContent = letters.length + " / " + limit;
+    input.setCustomValidity(error);
+    input.setAttribute("aria-invalid", String(Boolean(error)));
+    const note = $("letter-error");
+    note.hidden = !error;
+    if (note.textContent !== error) note.textContent = error;
+    if (error && focus) {
+      input.focus({preventScroll:true});
+      input.scrollIntoView({block:"center"});
+    }
+    return !error;
   }
 
   function syncLettering() {
+    checkLetters();
     $("inscription").disabled = !rules.allow_text || noLettering.checked;
     if (rules.allow_text) {
       $("lettering-tag").disabled = $("lettering-full-band").disabled = noLettering.checked;
@@ -870,7 +983,7 @@
       ({proof,completed} = progress);
       noLettering.checked = completed === 3 && !recipe.inscription.trim();
       syncLettering();
-      openEditorStep(Math.min(completed,showReview ? 2 : step));
+      openEditorStep(showReview && completed !== 3 ? 0 : step);
       if (showReview && completed === 3) reviewDesign(false);
     } catch (error) {
       if (ticket === restoreTicket) {
@@ -902,17 +1015,16 @@
       heldLettering = null;
     }
     syncLettering();
-    if (editorStep > completed) openEditorStep(completed);
-    else {
-      syncSteps();
-      syncLocation();
-    }
+    if (!review.hidden) showReview(false);
+    syncSteps();
+    syncLocation();
   }
 
   // Skipping is reversible within this edit. Drafts and commissions always
   // contain only the visible choice. Never persist the hidden string.
   let heldLettering;
   noLettering.onchange = () => {
+    if (!review.hidden) showReview(false);
     if (noLettering.checked) {
       heldLettering = {text:recipe.inscription, band:recipe.inscription_band};
       patch(next => {
@@ -932,20 +1044,12 @@
     $("editor-error").hidden = true;
     syncLettering();
     syncSteps();
+    updatePreview();
   };
-  editorTabs.forEach((tab, index) => {
-    const activate = () => {
-      if (review.hidden && editorStep !== index) openEditorStep(index,false,true);
-    };
-    tab.addEventListener("focus",activate);
-    tab.addEventListener("click", () => review.hidden ? activate() : editFromReview(index));
-  });
-  $("editor-back").onclick = () => openEditorStep(editorStep - 1,true);
-  $("editor-tab-review").onclick = () => reviewDesign();
   $("editor-next").onclick = async () => {
+    if (!checkLetters(true)) return;
     if (busy || advancing || restoring) return;
-    const stage = editorStep + 1;
-    if (stage === 3) {
+    {
       // Match server normalization so the approval is still valid on refresh.
       const text = recipe.inscription.normalize("NFC").trim();
       if (text !== recipe.inscription || (!text && Number.isInteger(recipe.inscription_band))) {
@@ -961,15 +1065,16 @@
     $("editor-error").hidden = true;
     try {
       if (!await flushDrafts()) throw new Error(t("Draft not saved. Retry to continue.", "تعذّر حفظ المسودة. أعد المحاولة للمتابعة."));
-      if (recipe !== snapshot || editorStep + 1 !== stage) return;
-      if (completed < stage) {
-        const progress = await send("/api/studio/advance", {stage,proof,no_lettering:!snapshot.inscription});
+      // Keep server validation in order even when the customer accepts
+      // defaults or scrolls directly to the last choice.
+      while (recipe === snapshot && completed < 3) {
+        const progress = await send("/api/studio/advance", {
+          stage:completed + 1, proof, no_lettering:!snapshot.inscription
+        });
         if (recipe !== snapshot) return;
         ({proof,completed} = progress);
       }
-      if (editorStep + 1 !== stage) return;
-      if (stage === 3) reviewDesign();
-      else openEditorStep(stage,true,true);
+      if (recipe === snapshot) reviewDesign();
     } catch (error) {
       if (recipe === snapshot) report(error,"editor-error");
     } finally {
@@ -978,30 +1083,16 @@
     }
   };
 
-  // Move the live canvas and progress indicator, keeping their focus
-  // handlers, pending render, selected mode and crop across both layouts.
-  const grid = document.querySelector(".studio-grid");
-  const toolbar = document.querySelector(".atelier-mast");
-  const stage = document.querySelector(".preview-panel");
-  const steps = document.querySelector(".studio-workflow");
   function showReview(active) {
-    grid.hidden = toolbar.hidden = active;
     review.hidden = !active;
-    if (active) {
-      $("review-preview").append(stage);
-      $("review-steps").append(steps);
-    } else {
-      grid.prepend(stage);
-      $("editor-content").before(steps);
-    }
-    resizePreview();
+    document.querySelector(".studio-actions").hidden = active;
     syncSteps();
   }
   function editFromReview(index) {
     if (busy) return;
     showReview(false);
-    window.scrollTo({top:0,behavior:"instant"});
     openEditorStep(index,true);
+    syncLocation();
   }
   $("review-back").onclick = () => editFromReview(2);
   $("choose-textile").addEventListener("click", async event => {
@@ -1021,7 +1112,7 @@
       return;
     }
     if (!review.hidden && !state.review) showReview(false);
-    openEditorStep(Math.min(state.step,completed));
+    openEditorStep(state.step,true);
     if (state.review && review.hidden) reviewDesign(false);
   });
 
@@ -1064,6 +1155,7 @@
   });
 
   $("save-design").onclick = async () => {
+    if (!checkLetters(true)) return;
     if (busy || advancing) return;
     busy = true;
     $("save-design").disabled = true;
@@ -1102,7 +1194,8 @@
     showReview(true);
     syncLocation(push);
     $("review-title").focus({preventScroll:true});
-    window.scrollTo({top:0,behavior:"instant"});
+    review.scrollIntoView({block:"start"});
+    highlight(3);
     const yarnName = index => t(...colors[recipe.palette[index]]);
     $("review-yarns").replaceChildren(...recipe.palette.map((color, i) => el("li", {}, [
       el("span", {class: `yarn-chip yarn-${color}`}), t(...yarnLabels[i]), " · ", yarnName(i)
@@ -1133,6 +1226,7 @@
     event.preventDefault();
     if (busy || completed !== 3 || !proof || review.hidden) return;
     busy = true;
+    $("editor-content").inert = true;
     const submit = event.currentTarget.querySelector('button[type="submit"]');
     submit.disabled = true;
     $("sending").hidden = false;
@@ -1158,6 +1252,7 @@
       report(error,"request-error");
     } finally {
       busy = false;
+      $("editor-content").inert = false;
       submit.disabled = false;
       $("sending").hidden = true;
     }
@@ -1201,8 +1296,9 @@
     } else destination.searchParams.set("product", recipe.product);
     destination.searchParams.set("step", editorStep);
     destination.searchParams.set("mode",preferredMode);
+    if (letteringOverride) destination.searchParams.set("manual","1");
     if (!review.hidden) destination.searchParams.set("review","1");
-    destination.searchParams.set("zoom", zoom);
+    destination.searchParams.set("zoom", previousView?.zoom ?? zoom);
     destination.searchParams.set("band", selected);
     destination.searchParams.set("yarn", selectedYarn);
     if (data.exact && location.pathname.startsWith("/resume/") && JSON.stringify(recipe) === savedRecipeFingerprint) {
@@ -1226,6 +1322,7 @@
   const position = (name, count) => Math.max(0, Math.min(count - 1, Number(view.get(name)) | 0));
   selected = position("band", recipe.bands.length);
   selectedYarn = position("yarn", recipe.palette.length);
+  letteringOverride = view.get("manual") === "1" || !!history.state?.letteringOverride;
   let initialMode = view.get("mode") || history.state?.mode;
   if (!initialMode) {
     try { initialMode = localStorage.getItem(preferenceKey); }
@@ -1236,5 +1333,5 @@
   chooseMode(["detail","model","flat"].includes(initialMode) ? initialMode : "model");
   zoom = Math.max(1, Math.min(zoomLimit(), Number(view.get("zoom")) || 1));
   draw();
-  restoreProgress(position("step", editorTabs.length), view.get("review") === "1");
+  restoreProgress(position("step", editorPanels.length), view.get("review") === "1");
 })();

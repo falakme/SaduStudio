@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-studio.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='studio-art.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='gallery.css') }}">
 <script id="studio-data" type="application/json">{{ boot|tojson }}</script>
 <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
 <script src="{{ url_for('static', filename='select-menu.js') }}" defer></script>
@@ -27,15 +28,20 @@
   <section class="panel preview-panel" aria-label="{{ tr('Live textile preview','معاينة النسيج') }}">
     <div class="panel-head">
       <div>{{ icon(boot.recipe.product, 17) }}<p id="preview-state" class="preview-state" aria-live="polite">{{ tr('Your current design','تصميمك الحالي') }}</p></div>
-      <div class="segmented" role="group" data-refinement="roving-group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
-        <button type="button" id="model-mode" aria-pressed="false" hidden>{{ icon('model', 16) }}<span>{{ tr('On model','على العارضة') }}</span></button>
-        <button type="button" id="flat-mode" aria-pressed="true">{{ icon('image', 16) }}<span>{{ tr('Product','القطعة') }}</span></button>
-        <button type="button" id="mock-mode" aria-pressed="false">{{ icon('grid', 16) }}<span>{{ tr('Detail','التفاصيل') }}</span></button>
+      <div class="gallery-controls">
+        <button id="previous-view" type="button" aria-controls="weave" aria-label="{{ tr('Previous view','العرض السابق') }}">{{ icon('chevron',18) }}</button>
+        <div class="segmented" role="group" data-refinement="roving-group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
+          <button type="button" id="model-mode" aria-pressed="false" hidden>{{ icon('model', 16) }}<span>{{ tr('On model','على العارضة') }}</span></button>
+          <button type="button" id="flat-mode" aria-pressed="true">{{ icon('image', 16) }}<span>{{ tr('Product','القطعة') }}</span></button>
+          <button type="button" id="mock-mode" aria-pressed="false">{{ icon('grid', 16) }}<span>{{ tr('Detail','التفاصيل') }}</span></button>
+        </div>
+        <button id="next-view" type="button" aria-controls="weave" aria-label="{{ tr('Next view','العرض التالي') }}">{{ icon('chevron',18) }}</button>
+        <span class="sr-only" id="gallery-position" role="status"></span>
       </div>
     </div>
     <div class="preview-surface">
       <div id="weave" class="weave" tabindex="0" aria-describedby="pan-help"></div>
-      <span id="pan-help" class="sr-only">{{ tr('Zoom with plus or minus. Drag or use arrow keys to pan. Press 0 to fit.','كبّر وصغّر بمفتاحي الجمع والطرح. اسحب أو استخدم الأسهم للتنقّل واضغط 0 للعودة للحجم الأصلي.') }}</span>
+      <span id="pan-help" class="sr-only">{{ tr('Swipe or use left and right arrows to change views. Zoom with plus or minus. Drag or use arrow keys to pan. Press 0 to fit.','مرّر أفقياً أو استخدم السهمين الأيمن والأيسر لتغيير العرض. كبّر وصغّر بمفتاحي الجمع والطرح. اسحب أو استخدم الأسهم للتنقّل واضغط 0 للعودة للحجم الأصلي.') }}</span>
       <div class="preview-reference">
         <img src="{{ url_for('static',filename=reference_images[boot.recipe.product]) }}" alt="{{ tr(product.name,product.ar) }}" loading="lazy">
         <a href="{{ request.full_path.rstrip('?') }}">{{ tr('Reference photo · Reload live preview','صورة مرجعية · إعادة تحميل المعاينة') }}</a>
@@ -65,21 +71,9 @@
       <div class="panel-head">
         <h2 id="atelier-editor-title">{{ tr('Customize your design','خصّص تصميمك') }}</h2>
       </div>
-      <div class="studio-workflow">
-        <div id="editor-steps" class="editor-steps" role="tablist" aria-label="{{ tr('Design steps','خطوات التصميم') }}" data-refinement="roving-group">
-        {% for step, label in [('materials', tr('Materials','الخيوط')), ('pattern', tr('Pattern','الزخارف')), ('lettering', tr('Lettering','الكتابة'))] %}
-        <button type="button" id="editor-tab-{{ step }}" class="editor-tab" role="tab" aria-controls="editor-{{ step }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}">
-          <span class="editor-tab-number" aria-hidden="true"><span>{{ loop.index }}</span>{{ icon('check',14) }}</span>{{ label }}
-        </button>
-        {% endfor %}
-        </div>
-        <button type="button" class="editor-tab" id="editor-tab-review" aria-controls="request-dialog" disabled>
-          <span class="editor-tab-number" aria-hidden="true">4</span>{{ tr('Review','المراجعة') }}
-        </button>
-      </div>
       <div class="editor-content" id="editor-content">
-        <section id="editor-materials" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-materials">
-          <h3 tabindex="-1">{{ tr('Choose your colors','اختر ألوانك') }}</h3>
+        <section id="editor-materials" class="editor-step" aria-labelledby="materials-label">
+          <h3 id="materials-label" tabindex="-1">{{ tr('Choose your colors','اختر ألوانك') }}</h3>
           <div class="editor-field">
             <p class="editor-label" id="colorways-label">{{ tr('Compare colorways','قارن مجموعات الألوان') }}</p>
             <div id="colorways" class="colorways" role="group" aria-labelledby="colorways-label" data-refinement="roving-group"></div>
@@ -91,7 +85,7 @@
             <div id="yarn-choices" class="yarn-choices" role="group" aria-labelledby="active-yarn" data-refinement="roving-group"></div>
           </div>
         </section>
-        <section id="editor-pattern" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-pattern" hidden>
+        <section id="editor-pattern" class="editor-step" aria-labelledby="pattern-label">
           <h3 id="pattern-label" tabindex="-1">{{ tr('Choose a pattern','اختر زخرفة') }}</h3>
           <div id="pattern-presets" class="pattern-presets" role="group" aria-labelledby="pattern-label" data-refinement="roving-group"></div>
           <div id="band-editor">
@@ -151,8 +145,8 @@
             </div>
           </div>
         </section>
-        <section id="editor-lettering" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-lettering" hidden>
-          <h3 tabindex="-1">{{ tr('Lettering (optional)','الكتابة (اختيارية)') }}</h3>
+        <section id="editor-lettering" class="editor-step" aria-labelledby="lettering-label">
+          <h3 id="lettering-label" tabindex="-1">{{ tr('Lettering (optional)','الكتابة (اختيارية)') }}</h3>
           <label class="lettering-skip">
             <input type="checkbox" id="lettering-none">
             {{ tr('Leave unlettered','بدون كتابة') }}
@@ -178,11 +172,12 @@
           </div>
           {% endif %}
           <div class="editor-field">
-            <label class="editor-label" for="inscription">{{ tr('Name or short text','اسم أو عبارة قصيرة') }}</label>
-            <input id="inscription" dir="auto" maxlength="40" placeholder="{{ tr('e.g. Amna','مثال: آمنة') }}" aria-describedby="inscription-hint">
+            <div class="letter-count"><label class="editor-label" for="inscription">{{ tr('Name or short text','اسم أو عبارة قصيرة') }}</label><bdi dir="ltr" id="letter-count"></bdi></div>
+            <input id="inscription" dir="auto" maxlength="40" placeholder="{{ tr('e.g. Amna','مثال: آمنة') }}" aria-describedby="letter-count inscription-hint letter-error">
+            <p id="letter-error" role="alert" hidden></p>
             <p id="inscription-hint" class="editor-hint">
-              {% if boot.rules.allow_text %}{{ tr('Arabic or Latin letters, digits, spaces, dots, hyphens and apostrophes. Up to 24 characters on a tag or 40 on a band, depending on width.',
-                'استخدم حروفاً عربية أو لاتينية وأرقاماً ومسافات ونقاطاً وشرطات وفواصل علوية. حتى ٢٤ حرفاً على البطاقة أو ٤٠ على الشريط حسب العرض.') }}
+              {% if boot.rules.allow_text %}{{ tr('Arabic or Latin letters, digits, spaces, dots, hyphens and apostrophes.',
+                'استخدم حروفاً عربية أو لاتينية وأرقاماً ومسافات ونقاطاً وشرطات وفواصل علوية.') }}
               {% else %}{{ tr('Lettering is unavailable under the current studio rules.','الكتابة غير متاحة وفق قواعد الاستوديو الحالية.') }}{% endif %}
             </p>
           </div>
@@ -195,33 +190,16 @@
         </div>
         <p id="editor-error" role="alert" hidden></p>
         <div class="editor-footer">
-          <button type="button" class="editor-back" id="editor-back" hidden>{{ icon('arrow', 16) }}{{ tr('Back','رجوع') }}</button>
-          <button type="button" class="editor-next" id="editor-next"><span>{{ tr('Continue to pattern','تابع إلى الزخارف') }}</span>{{ icon('arrow', 17) }}</button>
+          <button type="button" class="editor-next" id="editor-next"><span>{{ tr('Review your design','راجع تصميمك') }}</span>{{ icon('arrow', 17) }}</button>
         </div>
       </div>
-    </section>
-
-  </aside>
-</div>
-
-<div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('The preview illustrates the design. Yarn shades and texture may vary.',
-                'تعرض المعاينة تصميماً تقريبياً. قد تختلف درجات الخيوط وملمسها.') }}</span></div>
-<dialog id="save-dialog">
-  <div class="dialog-head"><h2>{{ tr('Design saved','تم حفظ التصميم') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
-  <p>{{ tr('Keep this private link to reopen this exact revision. Anyone with it can view a copy.',
-            'احتفظ بهذا الرابط الخاص لفتح هذا الإصدار. يمكن لمن لديه الرابط الاطلاع على نسخة.') }}</p>
-  <label class="field-label" for="resume-link">{{ tr('Resume link','رابط المتابعة') }}</label>
-  <input id="resume-link" readonly dir="ltr">
-  <button id="copy-link" type="button" class="button primary wide">{{ icon('link', 17) }}<span>{{ tr('Copy link','نسخ الرابط') }}</span></button>
-</dialog>
-
 <section id="request-dialog" aria-labelledby="review-title" hidden>
   <header class="review-header">
-    <h1 id="review-title" tabindex="-1">{{ tr('Review your design','راجع تصميمك') }}</h1>
-    <div id="review-steps"></div>
+    <h2 id="review-title" tabindex="-1">{{ tr('Review your design','راجع تصميمك') }}</h2>
+
   </header>
   <div class="review-layout">
-    <div id="review-preview"></div>
+
     <div class="review-sections">
       <section aria-labelledby="request-product" class="design-summary">
         <header>
@@ -286,4 +264,20 @@
     </div>
   </div>
 </section>
+    </section>
+
+  </aside>
+</div>
+
+<div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('The preview illustrates the design. Yarn shades and texture may vary.',
+                'تعرض المعاينة تصميماً تقريبياً. قد تختلف درجات الخيوط وملمسها.') }}</span></div>
+<dialog id="save-dialog">
+  <div class="dialog-head"><h2>{{ tr('Design saved','تم حفظ التصميم') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
+  <p>{{ tr('Keep this private link to reopen this exact revision. Anyone with it can view a copy.',
+            'احتفظ بهذا الرابط الخاص لفتح هذا الإصدار. يمكن لمن لديه الرابط الاطلاع على نسخة.') }}</p>
+  <label class="field-label" for="resume-link">{{ tr('Resume link','رابط المتابعة') }}</label>
+  <input id="resume-link" readonly dir="ltr">
+  <button id="copy-link" type="button" class="button primary wide">{{ icon('link', 17) }}<span>{{ tr('Copy link','نسخ الرابط') }}</span></button>
+</dialog>
+
 {% endblock %}

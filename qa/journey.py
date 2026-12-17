@@ -16,7 +16,7 @@ from auth import register
 
 BASE = os.getenv("SADU_BASE_URL", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path(os.getenv("SADU_JOURNEY_OUTPUT", "qa/output/journey"))
-STAGES = ("materials", "pattern", "lettering", "review")
+
 
 
 def snap(page, name):
@@ -57,12 +57,15 @@ def collection(page, specs, lang):
             expect(page.locator("#colorway-1")).to_have_attribute("aria-pressed", "true")
 
 
-def stage(page, current, locked=()):
+def stage(page, current):
     expect(page.locator("#request-dialog")).to_be_hidden()
     expect(page.locator("#show-request")).to_be_hidden()
     expect(page.locator("#request-form button[type=submit]")).to_be_hidden()
-    expect(page.locator(f"#editor-tab-{current}")).to_have_attribute("aria-selected", "true")
-    expect(page.locator(f"#editor-{current}")).to_be_visible()
+    expect(page.locator(".editor-tab")).to_have_count(0)
+    panel = page.locator(f"#editor-{current}")
+    panel.evaluate("el=>el.scrollIntoView({block:'start'})")
+    expect(panel.locator("h3")).to_be_in_viewport()
+    expect(page.locator("#weave")).to_be_in_viewport()
     expect(page.locator("#product-price")).to_be_visible()
     expect(page.locator("#editor-next")).to_be_visible()
     if page.viewport_size["width"] <= 600:
@@ -71,15 +74,11 @@ def stage(page, current, locked=()):
             const r = button.getBoundingClientRect();
             return button.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-2));
         }"""), "Next action is obscured"
-        assert page.locator("#editor-content").evaluate("el => el.scrollHeight === el.clientHeight")
-
-    for name in locked:
-        expect(page.locator(f"#editor-tab-{name}")).to_be_disabled()
-
+        assert page.locator("#editor-content").evaluate('el => getComputedStyle(el).overflowY === "visible"')
 
 def review(page, inscription=None):
     expect(page.locator("#request-dialog")).to_be_visible()
-    expect(page.locator("#review-preview canvas").first).to_be_visible()
+    expect(page.locator("#weave canvas").first).to_be_visible()
     expect(page.locator("#request-form button[type=submit]")).to_be_enabled()
     expect(page.locator("#request-product")).to_have_text(page.locator("#product-name").inner_text())
     expect(page.locator("#request-total")).to_contain_text(page.locator("#product-price").inner_text())
@@ -98,21 +97,14 @@ def journey(page, specs, lang, width):
     prefix = f"{lang}-{width}"
     page.goto(BASE + "/studio?product=scarf&step=2&review=1")
     product(page, "scarf", specs["scarf"], lang)
-    stage(page, "materials", STAGES[1:])
+    stage(page, "materials")
     snap(page, prefix + "-materials")
     advance = page.locator("#editor-next")
-    advance.click()
-    stage(page, "pattern", STAGES[2:])
+    stage(page, "pattern")
     page.reload()
-    stage(page, "pattern", STAGES[2:])
+    stage(page, "pattern")
     snap(page, prefix + "-pattern")
-    page.go_back()
-    stage(page, "materials")
-    page.go_forward()
-    stage(page, "pattern", STAGES[2:])
-    advance.click()
-    stage(page, "lettering", ["review"])
-    expect(advance).to_contain_text("without lettering" if lang == "en" else "بدون كتابة")
+    stage(page, "lettering")
     expect(page.locator("#lettering-none")).not_to_be_checked()
     snap(page, prefix + "-lettering")
     advance.click()
@@ -121,23 +113,20 @@ def journey(page, specs, lang, width):
 
     page.locator('[data-edit-step="0"]').click()
     page.locator("#colorway-1").click()
-    stage(page, "materials", ["review"])
+    stage(page, "materials")
     page.locator("#undo").click()
     expect(page.locator("#colorway-1")).to_have_attribute("aria-pressed", "false")
     page.locator("#redo").click()
     expect(page.locator("#colorway-1")).to_have_attribute("aria-pressed", "true")
-    advance.click()
     stage(page, "pattern")
-    advance.click()
     stage(page, "lettering")
     skip = page.locator("#lettering-none")
     if skip.is_checked():
         skip.uncheck()
     name = "آمنة Ali"
     page.locator("#inscription").fill(name)
-    page.locator("#editor-back").click()
     stage(page, "pattern")
-    advance.click()
+    stage(page, "lettering")
     expect(page.locator("#inscription")).to_have_value(name)
     other = "ar" if lang == "en" else "en"
     switch(page, other)

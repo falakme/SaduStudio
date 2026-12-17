@@ -4,6 +4,15 @@ from design import BASE_RULES, PRODUCTS, DesignError, starter, validate, workshe
 
 
 class DesignTests(unittest.TestCase):
+    def test_short_lettering_limits(self):
+        for placement, limit in (({}, 16), ({"inscription_band": 1}, 32)):
+            recipe = {**starter(BASE_RULES), **placement}
+            for letter in ("A", "بِ"):
+                text = letter * limit
+                self.assertEqual(validate({**recipe, "inscription": text}, BASE_RULES)["inscription"], text)
+                with self.assertRaises(DesignError):
+                    validate({**recipe, "inscription": text + letter}, BASE_RULES)
+
     def test_all_products_preserve_supported_lettering(self):
         for product_key, product in PRODUCTS.items():
             for inscription in ("Amna-12", "آمنة", "آمنة Ali"):

@@ -78,6 +78,9 @@ def product_for(recipe):
     return PRODUCTS[recipe.get("product", DEFAULT_PRODUCT)]
 
 
+LETTER_LIMITS = {"tag": 16, "band": 32}
+
+
 def studio_products():
     return {key: {field: value for field, value in product.items() if field != "payout"}
             for key, product in PRODUCTS.items()}
@@ -164,8 +167,8 @@ def validate(recipe, rules):
                 raise DesignError("Use Arabic or Latin letters, digits, spaces and simple date separators.")
         glyphs = [ch for ch in inscription if not unicodedata.combining(ch)]
         width = sum(2 if ch in "WMم" else 1 for ch in glyphs)
-        glyph_limit, input_limit, width_limit = ((24, 40, product["text_units"]) if inscription_band is None
-                                                 else (40, 64, 48))
+        glyph_limit, input_limit, width_limit = ((LETTER_LIMITS["tag"], 40, product["text_units"]) if inscription_band is None
+                                                 else (LETTER_LIMITS["band"], 64, 48))
         if (len(glyphs) > glyph_limit or len(inscription) > input_limit or width > width_limit
                 or not any(ch.isalnum() for ch in glyphs)):
             raise DesignError("Shorten the inscription to fit the woven band.")

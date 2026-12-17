@@ -3,15 +3,14 @@ from playwright.sync_api import expect
 
 
 def advance_to_lettering(page):
-    for stage in ("materials", "pattern"):
-        expect(page.locator(f"#editor-tab-{stage}")).to_have_attribute("aria-selected", "true")
-        expect(page.locator("#product-price")).to_be_visible()
-        expect(page.locator("#product-days")).to_be_visible()
+    expect(page.locator(".studio-workflow")).to_have_count(0)
+    for name in ("materials","pattern","lettering"):
+        panel = page.locator("#editor-" + name)
+        expect(panel).to_be_visible()
+        panel.evaluate("el => el.scrollIntoView({block:'start'})")
+        expect(panel.locator("h3")).to_be_in_viewport()
+        expect(page.locator("#weave")).to_be_in_viewport()
         expect(page.locator("#request-form button[type=submit]")).to_be_hidden()
-        page.locator("#editor-next").click()
-    expect(page.locator("#editor-tab-lettering")).to_have_attribute("aria-selected", "true")
-    expect(page.locator("#product-price")).to_be_visible()
-    expect(page.locator("#product-days")).to_be_visible()
 
 
 def review_design(page):
@@ -19,7 +18,7 @@ def review_design(page):
     expect(page.locator("#request-form button[type=submit]")).to_be_hidden()
     page.locator("#editor-next").click()
     expect(page.locator("#request-dialog")).to_be_visible()
-    expect(page.locator("#editor-tab-review")).to_have_attribute("aria-current", "step")
+    expect(page.locator("#review-title")).to_be_in_viewport()
     expect(page.locator("#request-form button[type=submit]")).to_be_visible()
     expect(page.locator("#request-estimate")).to_have_text(price)
     expect(page.locator("#request-product")).to_have_text(page.locator("#product-name").text_content())
