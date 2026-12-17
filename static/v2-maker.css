@@ -27,7 +27,7 @@
   gap: 3px;
   font-size: 14px;
   flex: 0 1 310px;
-  border-radius: 4px;
+  border-radius:var(--radius);
 }
 .loom-hours strong { font-size: 16px }
 .loom-hours meter { width: 100%; accent-color: var(--wine) }
@@ -41,9 +41,9 @@
   background: transparent;
 }
 .loom-capacity, .loom-capacity label { display: flex; align-items: center; flex-wrap:wrap; gap:12px }
-.loom-capacity input { width: 6em; padding: 10px; border: 1px solid var(--muted); background: var(--paper); border-radius: 4px }
+.loom-capacity input { width: 6em; padding: 10px; border: 1px solid var(--muted); background: var(--paper); border-radius:var(--radius) }
 .weaver-page .weaver-availability .weaver-secondary { width: auto }
-.weaver-page .weaver-section-title>span, .weaver-page .weaver-completed summary span { background: var(--blush); border-radius: 4px }
+.weaver-page .weaver-section-title>span, .weaver-page .weaver-completed summary span { background: var(--blush); border-radius:var(--radius) }
 .weaver-page .weaver-section-title { margin:0 }
 .weaver-page .weaver-cards { gap:0 }
 .weaver-page .weaver-work-card {
@@ -57,7 +57,7 @@
 .weaver-page .weaver-work-copy strong { font-size: 26px }
 .weaver-page .weaver-price, .weaver-page .weaver-order-terms strong { color: var(--wine) }
 .weaver-page :is(.weaver-thumb,.weaver-design,.weaver-order-terms,.weaver-action-panel,.inspection,.inspection-result,.inspection-notes,.weaver-earnings-total,.weaver-cashout) {
-  border-radius: 4px;
+  border-radius:var(--radius);
   box-shadow: none;
 }
 .weaver-page .weaver-thumb { background: var(--sand) }
@@ -84,8 +84,8 @@
 #finish-form button { margin-top: 16px }
 .weaver-sheet .sheet-toolbar, .weaver-order .inspection-notes { background: var(--sand); color: var(--text) }
 .weaver-sheet .worksheet-table tbody tr:focus-within, .weaver-sheet .worksheet-table tbody tr:hover { background: var(--sage) }
-.weaver-sheet .worksheet-table tbody tr { border-radius:4px }
-#photo-form .photo-picker { background: var(--sand); border-radius:4px }
+.weaver-sheet .worksheet-table tbody tr { border-radius:var(--radius) }
+#photo-form .photo-picker { background: var(--sand); border-radius:var(--radius) }
 #photo-form .photo-picker:focus-within { outline: 2px solid var(--wine); outline-offset: 3px }
 #photo-form #photo-preview-image { object-fit:contain; max-height: 45vh }
 #photo-form[aria-busy] { cursor:progress }
@@ -170,7 +170,7 @@
   font-size:15px;
   background:var(--paper);
   padding:10px;
-  border-radius:4px;
+  border-radius:var(--radius);
 }
 .craft-choices label:has(:checked) { background:var(--sage) }
 .craft-choices input, #photo-form .photo-permission input {
@@ -197,14 +197,14 @@
   padding:16px;
   white-space:pre-wrap;
   overflow-wrap:anywhere;
-  border-radius:4px;
+  border-radius:var(--radius);
 }
 .shipment-entry label { display:grid; gap:6px; font:var(--type-label) }
-.shipment-entry input { font-size:16px; min-height:46px; min-width:0; width:100%; padding:8px; border:1px solid var(--muted); border-radius:4px }
+.shipment-entry input { font-size:16px; min-height:46px; min-width:0; width:100%; padding:8px; border:1px solid var(--muted); border-radius:var(--radius) }
 .weaver-action-panel p { overflow-wrap:anywhere }
 .page-photo .market-reading h1 { font:var(--type-title); letter-spacing:0; color:var(--wine) }
-#photo-form, #photo-form :is(.photo-preview,.photo-choose,.photo-error) { border-radius:4px }
-#photo-form .photo-permission { padding:14px; background:var(--sage); border-radius:4px }
+#photo-form, #photo-form :is(.photo-preview,.photo-choose,.photo-error) { border-radius:var(--radius) }
+#photo-form .photo-permission { padding:14px; background:var(--sage); border-radius:var(--radius) }
 #photo-form .photo-permission p { color:var(--text); font-size:15px; margin:0 0 10px }
 #photo-form .photo-permission label { padding:6px; margin:0 }
 #photo-form .photo-choose { min-height:48px; font-size:15px !important }
@@ -241,6 +241,6 @@
 }
 #revise-price { display:grid; gap:12px; max-width:600px; padding:16px; background:var(--sand) }
 #revise-price label { font:var(--type-label); margin:0 }
-#revise-price :is(input,textarea) { width:100%; min-width:0; padding:12px; border-radius:4px; font:var(--type-body); font-size:16px; background:var(--paper); border:1px solid var(--muted) }
+#revise-price :is(input,textarea) { width:100%; min-width:0; padding:12px; border-radius:var(--radius); font:var(--type-body); font-size:16px; background:var(--paper); border:1px solid var(--muted) }
 #revise-price output { font-weight:700; color:var(--wine) }
 #revise-price p { margin:0; font-size:15px }

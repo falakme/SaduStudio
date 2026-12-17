@@ -85,9 +85,42 @@ def check_language_and_review(page):
         assert page.locator("#request-dialog").evaluate("el => el.scrollWidth <= el.clientWidth"), width
 
 
+def check_camera(browser):
+    base = os.environ.get("SADU_BASE_URL", "http://127.0.0.1:3000")
+    for width, motion in [(1440, "no-preference"), (390, "reduce")]:
+        page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion=motion)
+        page.goto(base + "/studio?product=dress", wait_until="networkidle")
+        expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
+        page.evaluate("""() => {
+          window.moves = 0;
+          new MutationObserver(records => {
+            for (const record of records) for (const el of record.addedNodes)
+              if (el.classList?.contains('camera-frame')) window.moves++;
+          }).observe(document.querySelector('#weave'), {childList:true});
+        }""")
+        for outer, inner in [(".preview-surface", ".preview-zoom"), ("#band-selectors", ".band-tab"),
+                             (".lettering-placement", ".placement-sample")]:
+            delta = page.locator(outer).first.evaluate("""(el, selector) => {
+                const child = el.querySelector(selector);
+                const r = node => parseFloat(getComputedStyle(node).borderTopRightRadius);
+                return r(el) - r(child) - (child.getBoundingClientRect().top - el.getBoundingClientRect().top);
+            }""", inner)
+            assert abs(delta) < 1, (width, outer, delta)
+        gap = page.locator("#editor-content").evaluate("el => parseFloat(getComputedStyle(el).rowGap)")
+        assert gap >= 200 if width > 900 else gap < 90
+        for section, level in [("lettering", "600%"), ("materials", "100%")]:
+            page.locator("#editor-" + section).evaluate("el => el.scrollIntoView({behavior:'instant'})")
+            expect(page.locator("#zoom-level")).to_have_text(level)
+            expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
+            expect(page.locator(".camera-frame")).to_have_count(0)
+        assert page.evaluate("window.moves") == (0 if motion == "reduce" else 2)
+        page.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
         check_language_and_review(browser.new_page())
+        check_camera(browser)
         browser.close()
     print("Studio language switch, keyboard zoom and commission review passed.")

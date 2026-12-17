@@ -22,7 +22,7 @@
   font: var(--type-label);
   letter-spacing: normal;
 }
-#main :is(.button, .weaver-primary, .weaver-secondary) { min-height: 44px; border-radius: 4px; }
+#main :is(.button, .weaver-primary, .weaver-secondary) { min-height: 44px; border-radius:var(--radius); }
 #main :is(.role-mast-copy, .settings-heading, .weaver-welcome, .market-reading) > p,
 #main :is(.role-empty, .weaver-empty, .message-placeholder, .message-nav) > p {
   font: var(--type-body);

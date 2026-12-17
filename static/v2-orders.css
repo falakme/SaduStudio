@@ -40,8 +40,8 @@
 .commission-steps [aria-current] { border-color:var(--wine); color:var(--wine); font-weight:700; }
 .commission-steps .done svg { vertical-align:middle; color:var(--green); margin-inline-end:3px; }
 .order-jump { display:inline-flex; gap:6px; min-height:44px; align-items:center; margin-top:8px; color:var(--wine); font-weight:650; }
-.commission-page .commission-card { box-shadow:none; border:0; border-radius:4px; }
-.commission-page .commission-heading .pill { background:var(--lilac); color:var(--text); border-radius:4px; border:0; white-space:normal; }
+.commission-page .commission-card { box-shadow:none; border:0; border-radius:var(--radius); }
+.commission-page .commission-heading .pill { background:var(--lilac); color:var(--text); border-radius:var(--radius); border:0; white-space:normal; }
 .commission-heading .pill:is(.changes,.payment_failed,.waitlisted,.canceled) { background:var(--blush); color:var(--wine); }
 .commission-heading .pill:is(.paid,.delivered) { background:var(--sage); }
 .commission-page .commission-card h2, .commission-journey summary { font:600 18px/1.45 var(--sans); letter-spacing:0; }
@@ -115,7 +115,7 @@
 .commission-page .customer-checkout .checkout-error,
 .commission-page .customer-checkout .checkout-failed { color:var(--wine); font-size:15px; }
 .commission-page .payment-confirmation.payment-pending { background:var(--lilac); font:var(--type-body); }
-.commission-page .payment-confirmation { background:var(--sage); border:0; border-radius:4px; }
+.commission-page .payment-confirmation { background:var(--sage); border:0; border-radius:var(--radius); }
 .commission-page .quote-note strong { display:block; margin-bottom:4px; }
 .buyer-commission-list .buyer-designs a span { font-size:14px; }
 @media(min-width:960px) {

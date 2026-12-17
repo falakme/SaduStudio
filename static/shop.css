@@ -13,6 +13,7 @@
 .gallery-stage {
   position:relative;
   width:100%;
+  border-radius:var(--frame-radius);
   aspect-ratio:4/5;
   overflow:hidden;
   background:var(--sand);
@@ -39,13 +40,13 @@
 .gallery-toggle.paused .pause, .gallery-toggle:not(.paused) .play { display:none; }
 .shop-folio .market-product {
   display:flex; align-items:center; gap:clamp(14px,1.5vw,24px);
-  padding:12px; margin-inline:-12px;
+  padding:var(--frame-inset); margin-inline:calc(-1 * var(--frame-inset)); border-radius:var(--frame-radius);
   min-height:108px;
 }
 .shop-folio .market-product[data-featured] { background:var(--sand); }
 .shop-folio .market-product:is(:hover,:focus-visible) { background:var(--blush); }
 .shop-folio .study { flex:none; width:clamp(70px,6vw,86px); aspect-ratio:4/5; }
-.shop-folio .study-photo { width:100%; height:100%; object-fit:cover; display:block; }
+.shop-folio .study-photo { border-radius:var(--radius); width:100%; height:100%; object-fit:cover; display:block; }
 .shop-folio img.reference-photo { object-fit:contain; }
 .shop-folio .market-product-info {
   flex:1; display:grid; grid-template-columns:minmax(0,1fr) auto;
@@ -62,14 +63,15 @@
 @media (max-width:860px) {
   .shop-folio { display:block; max-width:600px; margin-inline:auto; }
   .shop-gallery { margin-bottom:10px; }
-  .gallery-stage { width:auto; height:clamp(215px,38svh,440px); margin-inline:calc(-1 * var(--sadu-gutter)); aspect-ratio:auto; }
+  .gallery-stage { border-radius:0; width:auto; height:clamp(215px,38svh,440px); margin-inline:calc(-1 * var(--sadu-gutter)); aspect-ratio:auto; }
   .gallery-stage img {
+    border-radius:var(--frame-radius);
     inset:0; margin:auto; height:100%; width:auto; max-width:90%; aspect-ratio:4/5;
   }
   .gallery-stage:has(img + img) { background:transparent; }
   .gallery-stage img[data-position=before] { transform:translateX(calc(-100% - 10px)); opacity:.72; }
   .gallery-stage img[data-position=after] { transform:translateX(calc(100% + 10px)); opacity:.72; }
-  .shop-folio .market-product { margin-inline:-8px; padding:10px 8px; }
+  .shop-folio .market-product { --frame-inset:8px; border-radius:calc(var(--frame-inset) + var(--radius)); }
 }
 @media (max-width:430px) {
   .shop-folio .market-product-info small { grid-column:1/-1; justify-self:start; }

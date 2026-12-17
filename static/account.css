@@ -37,8 +37,8 @@
 .auth-form { display: grid; gap: 6px; margin-top: 22px; }
 .auth-form .field-label, .settings-form .field-label { font:var(--type-label); }
 .auth-form .field-label { margin: 7px 0 0; }
-.auth-form input { min-height: 44px; border-radius: 4px; font-size: 16px; min-width: 0; }
-.auth-form .button { min-height: 44px; margin-top: 12px; border-radius: 4px; }
+.auth-form input { min-height: 44px; border-radius:var(--radius); font-size: 16px; min-width: 0; }
+.auth-form .button { min-height: 44px; margin-top: 12px; border-radius:var(--radius); }
 .auth-hint { color: var(--muted); font-size: 13px; }
 .auth-roles { min-width: 0; border: 0; padding: 0; margin: 7px 0 0; }
 .auth-roles .field-label { padding: 0; margin: 0 0 6px; }
@@ -50,7 +50,7 @@
   min-height: 44px;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius:var(--radius);
   background: var(--paper);
   cursor: pointer;
 }
@@ -85,7 +85,7 @@
 .settings-page .settings-nav { background: transparent; border: 0; padding: 0; }
 .settings-page .settings-content { border: 0; border-inline-start: 1px solid var(--line); background: transparent; padding-block: 0; }
 .settings-page .settings-form input { background: var(--paper); }
-.settings-page .settings-symbol { background: var(--sand); border-radius: 4px; }
+.settings-page .settings-symbol { background: var(--sand); border-radius:var(--radius); }
 :lang(ar) .settings-heading h1, :lang(ar) .settings-content h2 { line-height: 1.6; }
 @media(max-width: 680px) {
   .settings-layout .settings-content:not(.message-content) { border: 0; padding-inline: 0; }
@@ -94,20 +94,20 @@
 .settings-heading p { margin-top: 8px; color: var(--muted); }
 .settings-symbol, .settings-back { display: none; }
 .settings-layout { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); gap: 24px; align-items: start; }
-.settings-nav { padding: 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+.settings-nav { padding: 9px; border: 1px solid var(--line); border-radius:var(--radius); background: var(--paper); }
 .settings-nav:not(.message-nav) { display: flex; flex-direction: column; gap: 5px; }
-.settings-nav a, .settings-nav button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 46px; padding: 10px 12px; border: 0; border-radius: 4px; background: transparent; text-align: start; color: #514447; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.settings-nav a, .settings-nav button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 46px; padding: 10px 12px; border: 0; border-radius:var(--radius); background: transparent; text-align: start; color: #514447; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
 .settings-nav a[aria-current="page"] { background: var(--blush); color: var(--wine); font-weight: 700; }
 @media (min-width: 681px) {
   .settings-page:not(.settings-detail) .settings-nav a:first-child { background: var(--blush); color: var(--wine); font-weight: 700; }
 }
 .settings-nav :is(a,button):hover { background: #f2ebe2; }
 .settings-nav form { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-.settings-content { min-width: 0; min-height: 370px; padding: clamp(22px, 4vw, 42px); border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+.settings-content { min-width: 0; min-height: 370px; padding: clamp(22px, 4vw, 42px); border: 1px solid var(--line); border-radius:var(--radius); background: var(--paper); }
 .settings-content h2 { margin: 0; font: var(--type-section); }
 .settings-content > p { max-width: 64ch; margin: 10px 0 24px; color: var(--muted); line-height: 1.6; }
 .settings-form { display: grid; gap: 18px; max-width: 540px; margin-top: 26px; }
-.settings-form input { margin-top: 7px; min-height: 46px; border-radius: 4px; background: #fffdf9; }
+.settings-form input { margin-top: 7px; min-height: 46px; border-radius:var(--radius); background: #fffdf9; }
 .settings-form .button { justify-self: start; min-height: 44px; }
 .settings-note { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .settings-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 24px; color: var(--wine); }

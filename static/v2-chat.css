@@ -1,7 +1,7 @@
 /* Keep terms outside the live conversation. Only an order action can change them. */
 .messages-page .message-nav,
 .account-page .message-content {
-  border-radius: 4px;
+  border-radius:var(--radius);
   border-color: var(--line);
   background: var(--paper);
   box-shadow: none;
@@ -45,17 +45,17 @@
 .chat-thread li .chat-bubble {
   max-width: 100%;
   overflow-wrap: anywhere;
-  border-radius: 4px;
+  border-radius:var(--radius);
   background: var(--sand);
   box-shadow: none;
 }
-.chat-thread li.own-message .chat-bubble { background: var(--wine); border-radius: 4px; }
+.chat-thread li.own-message .chat-bubble { background: var(--wine); border-radius:var(--radius); }
 .chat-thread .chat-bubble p { font-size: 15px; line-height: 1.6; white-space: pre-wrap; }
 .chat-thread .chat-meta { overflow-wrap: anywhere; max-width: 100%; color: var(--muted); }
 .chat-thread .chat-meta :is(time,strong) { font-size: 12px; }
 .chat-content .chat-composer { border-color: var(--line); background: var(--bg); }
 .chat-content .chat-composer textarea, .chat-content .chat-composer button.button {
-  border-radius: 4px;
+  border-radius:var(--radius);
   font-size: 16px;
   min-height: 46px;
 }
@@ -81,11 +81,11 @@
 .page-notifications .market-activity-list li > form .activity-entry:hover { background: var(--blush); }
 .market-reading .support-queue-header .support-case-status { background: var(--blush); color: var(--wine); border-radius: 3px; }
 .market-reading .support-queue-header .is-resolved { background: var(--sage); color: var(--text); }
-.market-reading .support-queue li > form button { background: var(--wine); border-radius: 4px; }
+.market-reading .support-queue li > form button { background: var(--wine); border-radius:var(--radius); }
 .market-reading .support-queue .support-queue-header a,
 .market-reading .support-queue li > .support-conversation-link,
 .market-reading .support-cases li > .support-case-link { min-height: 44px; }
-.page-support .market-message-form textarea { background: var(--paper); border-radius: 4px; font-size: 16px; }
+.page-support .market-message-form textarea { background: var(--paper); border-radius:var(--radius); font-size: 16px; }
 
 @media (max-width: 760px) {
   .page-thread .account-page { margin-block: 0 12px; }

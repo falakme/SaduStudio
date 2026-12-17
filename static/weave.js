@@ -898,6 +898,43 @@
     return summaries.get(product);
   }
 
+  // Match the same source point on the full textile and its detail crop.
+  // Only the endpoints need a weave projection. The compositor moves the
+  // two aligned frames together and hands off to the sharp close-up.
+  const cameraFrames = new WeakMap();
+  function moveCamera(target, display, before, after) {
+    const dx = before.x - after.x;
+    const dy = before.y - after.y;
+    const ratio = after.scale / before.scale;
+    const from = `translate(${-dx * before.scale}px,${-dy * before.scale}px) scale(${1/ratio})`;
+    const to = `translate(${dx * after.scale}px,${dy * after.scale}px) scale(${ratio})`;
+    const timing = {duration: 680, easing: "cubic-bezier(.32,0,.18,1)"};
+    const old = before.snapshot;
+    old.setAttribute("aria-hidden", "true");
+    old.className = display.className + " camera-frame";
+    target.append(old);
+    const outgoing = old.animate([
+      {transform:"none", opacity:1},
+      {opacity:1, offset:ratio > 1 ? .65 : .1},
+      {transform:to, opacity:0}
+    ], timing);
+    const incoming = display.animate([
+      {transform:from, opacity:0},
+      {opacity:0, offset:ratio > 1 ? .58 : .04},
+      {opacity:1, offset:ratio > 1 ? .98 : .42},
+      {transform:"none", opacity:1}
+    ], timing);
+    function clear() {
+      old.remove();
+      outgoing.cancel();
+      incoming.cancel();
+      before.snapshot = null;
+      after.stop = null;
+    }
+    after.stop = clear;
+    incoming.onfinish = clear;
+  }
+
   async function paint(target, recipe, colors, options = {}) {
     const product = recipe.product || "bookmark";
     const token = {};
@@ -933,6 +970,19 @@
     const height = Math.ceil(crop.height * scale);
     const current = target.querySelector(":scope > canvas");
     const display = current || canvas(width, height);
+    const before = cameraFrames.get(target);
+    before?.stop?.();
+    const view = options.viewport;
+    const after = target.id === "weave" && view ? {
+      key, focus:options.letteringFocus,
+      x:crop.x + crop.width/2, y:crop.y + crop.height/2,
+      scale:Math.min(view.width/crop.width,view.height/crop.height)
+    } : null;
+    if (after && current && before?.key === key && before.focus !== after.focus &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      before.snapshot = canvas(current.width,current.height);
+      before.snapshot.getContext("2d").drawImage(current,0,0);
+    }
     const extend = map.model && crop.width === photo.width && options.viewport.width / options.viewport.height > width / height;
     const layer = extend ? canvas(width, height) : display;
     if (layer.width !== width) layer.width = width;
@@ -946,6 +996,10 @@
     display.setAttribute("role", "img");
     display.setAttribute("aria-label", options.label || "Woven " + product);
     if (!current) target.replaceChildren(display);
+    if (after) {
+      cameraFrames.set(target, after);
+      if (before?.snapshot) moveCamera(target, display, before, after);
+    }
     return {
       x: (crop.x - bounds.x + crop.width/2) / bounds.width,
       y: (crop.y - bounds.y + crop.height/2) / bounds.height,

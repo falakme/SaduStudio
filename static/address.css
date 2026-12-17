@@ -3,7 +3,7 @@
 #destination fieldset { min-width:0; margin:0; padding:0; border:0; }
 #destination legend { font:var(--type-label); margin-bottom:10px; padding:0; }
 #destination .destination-choices { display:flex; flex-wrap:wrap; gap:8px; }
-#destination .destination-choices label { display:flex; flex:1 1 118px; gap:8px; align-items:center; cursor:pointer; border:1px solid var(--line); padding:12px; border-radius:4px; }
+#destination .destination-choices label { display:flex; flex:1 1 118px; gap:8px; align-items:center; cursor:pointer; border:1px solid var(--line); padding:12px; border-radius:var(--radius); }
 #destination .destination-choices label:has(:checked) { background:var(--blush); border-color:var(--wine); }
 #destination input[type=radio] { accent-color:var(--wine); margin:0; width:17px; height:17px; min-height:0; flex:none; }
 #destination :is(small,p) { color:var(--muted); font:var(--type-support); margin:0; }
@@ -11,7 +11,7 @@
 #destination .destination-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px; }
 .destination-field { min-width:0; display:flex; flex-direction:column; gap:5px; }
 .destination-grid :is([data-key=name],[data-key=country],[data-key=line1],[data-key=line2],[data-key=instructions],p) { grid-column:1/-1; }
-#destination :is(select,input:not([type=radio])) { min-width:0; width:100%; height:46px; border:1px solid #a49791; background:var(--paper); font:400 16px/1.5 var(--sans); padding-inline:10px; color:var(--text); border-radius:4px; }
+#destination :is(select,input:not([type=radio])) { min-width:0; width:100%; height:46px; border:1px solid #a49791; background:var(--paper); font:400 16px/1.5 var(--sans); padding-inline:10px; color:var(--text); border-radius:var(--radius); }
 #destination :is(input,select):focus-visible { outline:2px solid var(--wine); outline-offset:2px; }
 #destination :is(.destination-error,#address-feedback),#destination button { color:var(--wine); }
 #destination [aria-invalid=true] { border-color:var(--wine); }
@@ -35,7 +35,7 @@
   min-width:100%; width:min(320px,94cqi); max-height:min(238px,32svh);
   overflow:auto; overscroll-behavior:contain;
   color:var(--text); background:var(--paper); border:1px solid var(--wine);
-  border-radius:4px; box-shadow:0 6px 16px #3218281a; font:var(--type-label);
+  border-radius:var(--radius); box-shadow:0 6px 16px #3218281a; font:var(--type-label);
 }
 #destination .destination-options [role=option] {
   display:flex; align-items:center; justify-content:space-between; gap:8px;

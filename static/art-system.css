@@ -43,6 +43,9 @@
   --focus: #85224c;
   --shadow: 0 8px 28px #38203214;
   --radius: 4px;
+  /* Nested surfaces add their inset to the shared control radius. */
+  --frame-inset: 12px;
+  --frame-radius: calc(var(--frame-inset) + var(--radius));
   --atelier-ink: var(--sadu-ink);
   --atelier-chalk: var(--sadu-paper);
   --atelier-accent: var(--sadu-wine);
@@ -120,3 +123,7 @@ body { font-optical-sizing: auto; }
 
 .nav-messages, .nav-updates { position: relative; gap: 7px; }
 .nav-unread-dot { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; background: #ee595b; box-shadow: 0 0 0 2px var(--paper); }
+
+@media (max-width: 600px) {
+  :root { --frame-inset: 8px; }
+}

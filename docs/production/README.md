@@ -82,3 +82,5 @@ The small tag allows 16 characters and the full band allows 32. Arabic vowel mar
 [Automatic close-up](focus-390.webp) · [Lettering validation](lettering-validation.webp) · [Hood close-up](hood-detail.webp)
 
 Dress trim follows the arc length of the hood in the product image. If replacing that photograph, recalibrate the curve in fitHood as well as the dress warp asset.
+
+The desktop [pattern controls](studio-pattern.webp) use viewport-relative spacing. Entering and leaving [lettering](studio-placement.webp) aligns the old and new render using their source crop centres and scales. Reduced motion uses the final crop directly. The shared frame radius adds the inset to the control radius. Nested controls include the border when measuring their inset.
