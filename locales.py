@@ -1,6 +1,11 @@
 """User-facing server message translations for the bilingual demo."""
 
 DESIGN_ERRORS = {
+    "Choose a different price that covers the costs and your work.": "اختر سعراً آخر يغطي التكاليف وأجر العمل.",
+    "Enter the carrier and tracking reference from the shipment receipt.": "أدخل شركة الشحن ورقم التتبع من إيصال الشحنة.",
+    "Check the delivery details and contact number.": "تحقّق من بيانات التوصيل ورقم التواصل.",
+    "Resolve the fulfilment issue before continuing.": "يجب حل مشكلة التسليم قبل المتابعة.",
+    "Too many attempts. Please try again in a few minutes.": "محاولات كثيرة. حاول مجدداً بعد بضع دقائق.",
     "Choose a textile design.": "اختر تصميماً للنسيج.",
     "Choose an available textile.": "اختر منتجاً نسيجياً متاحاً.",
     "This product version is unavailable.": "إصدار هذا المنتج غير متاح.",
@@ -25,7 +30,7 @@ DESIGN_ERRORS = {
     "Confirm that the woven inscription proof was reviewed.": "أكّد مراجعة نموذج الحروف المنسوجة.",
     "The item price must cover the modeled maker payout, materials and packaging.": "يجب أن يغطي سعر القطعة أجر الحرفية والمواد والتغليف وفق تقديرات النموذج.",
     "Set delivery to zero for pickup.": "اجعل رسوم التوصيل صفراً عند الاستلام.",
-    "Confirm the demo inspection before issuing provenance.": "أكّد الفحص التجريبي قبل إصدار سجل المصدر.",
+    "Confirm the inspection before issuing provenance.": "أكّد الفحص قبل إصدار سجل المصدر.",
 }
 
 HTTP_ERRORS = {
@@ -37,7 +42,7 @@ HTTP_ERRORS = {
     "The commission is not awaiting this revision.": "هذا الطلب لا ينتظر هذه النسخة من التصميم.",
     "This action is unavailable at the current commission stage. Refresh to see its status.": "هذا الإجراء غير متاح في مرحلة الطلب الحالية. حدّث الصفحة للاطلاع على حالته.",
     "The offer changed or expired.": "تغيّر العرض أو انتهت صلاحيته.",
-    "Confirm the current design, quote and demo terms.": "أكّد التصميم الحالي وعرض السعر وشروط العرض التجريبي.",
+    "Confirm the current design, quote and commission terms.": "أكّد التصميم الحالي وعرض السعر وشروط الطلب.",
 }
 
 HTTP_STATUS = {

@@ -1,0 +1,19 @@
+{% if row.marketplace and row.state in ['ready_handover','ready_pickup','dispatched'] %}
+<section class="handover-help" aria-label="{{ tr('Handover support','دعم التسليم') }}">
+  {% if row.fulfilment_issue %}
+    <p class="warning" role="status"><strong>{{ tr('Handover paused for Operations review','أُوقف التسليم مؤقتاً لمراجعة فريق العمليات') }}</strong><br><bdi>{{ row.fulfilment_issue }}</bdi></p>
+  {% endif %}
+  {% if not row.fulfilment_issue or role == 'operator' %}
+    <details class="change-form">
+      <summary>{{ tr('Resolve handover issue','حل مشكلة التسليم') if row.fulfilment_issue else tr('Report a handover issue','الإبلاغ عن مشكلة في التسليم') }}</summary>
+      <form method="post" action="{{ url_for('fulfilment_issue',order_id=row.id,action='resolve' if row.fulfilment_issue else 'report') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>{{ tr('How was it resolved?','كيف حُلّت المشكلة؟') if row.fulfilment_issue else tr('Describe the issue for the customer, weaver and Operations. Omit private details.','صِف المشكلة للعميل والحرفية وفريق العمليات دون ذكر بيانات خاصة.') }}
+          <textarea required name="note" maxlength="300" rows="2"></textarea>
+        </label>
+        <button class="button">{{ tr('Resume handover','متابعة التسليم') if row.fulfilment_issue else tr('Pause handover and report','إيقاف التسليم وإبلاغ الفريق') }}</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+{% endif %}

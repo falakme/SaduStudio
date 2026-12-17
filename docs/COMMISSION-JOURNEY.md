@@ -1,3 +1,5 @@
+> Historical screenshots from the earlier release. See [current checkout and review](REFINEMENT.md).
+
 # Commission journey
 
 [Collection](journey/collection-en-1440.webp) · [Mobile band controls](journey/editor-bands-mobile.webp) · [Release and rollback](RELEASE.md)

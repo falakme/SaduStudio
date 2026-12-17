@@ -16,7 +16,7 @@
   padding:18px 8px;
 }
 .buyer-list a:hover { background:var(--paper); }
-.buyer-list .order-title small { font-size:12px; }
+.buyer-list .order-title small { font-size:13px; }
 .buyer-list .order-title strong { font-size:17px; }
 .commission-yarns { display:flex; width:54px; height:48px; align-items:stretch; }
 .commission-yarns i { flex:1; box-shadow:inset 0 0 0 1px #34252a0c; }
@@ -59,16 +59,6 @@
 .commission-journey summary { cursor:pointer; padding-block:12px; border-block:1px solid var(--line); }
 .commission-journey .commission-timeline { margin:18px 8px; }
 .commission-next h2 { scroll-margin-top:100px; }
-.commission-page .checkout-confirm-total,.route-fees span {
-  display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap; align-items:center;
-}
-.route-fees { color:var(--muted); font-size:14px; }
-.route-fees span { padding-block:4px; }
-.route-fees b { color:var(--text); }
-.checkout-confirm-total { padding-block:14px; border-top:1px solid var(--line); }
-.checkout-confirm-total output { color:var(--wine); font-size:21px; font-weight:650; unicode-bidi:isolate; }
-.commission-page .checkout-payment,.commission-page .payment-confirmation { background:var(--sage); border:0; border-radius:4px; }
-.commission-page .customer-checkout textarea { font-size:16px; }
 @media(max-width:600px) {
   .buyer-commission-list .buyer-list a { grid-template-columns:auto minmax(0,1fr) auto; gap:6px 12px; }
   .commission-yarns { grid-row:1/3; width:36px; }
@@ -80,9 +70,36 @@
 }
 
 .commission-quote .breakdown dd { unicode-bidi:isolate; text-align:end; }
-.commission-quote .payment-state { margin-top:12px; color:var(--muted); font-size:14px; }
-.commission-quote .payment-state[data-confirmed="yes"] { color:var(--green); font-weight:650; }
-.delivery-recap summary { cursor:pointer; padding-block:12px; font-weight:600; }
-.delivery-recap p { white-space:pre-wrap; overflow-wrap:anywhere; }
-.customer-checkout .reprice-note { padding:12px; background:var(--lilac); color:var(--text); }
-.customer-checkout .checkout-payment { line-height:1.55; font-size:14px; }
+
+.commission-page .commission-quote .total { border-top:1px solid var(--line); padding-block:14px; align-items:baseline; }
+.commission-quote .total dd { font-size:clamp(20px,2vw,24px); font-weight:650; color:var(--wine); }
+.commission-quote .previous-term { color:var(--muted); font-size:14px; }
+.delivery-recap summary { cursor:pointer; min-height:44px; padding-block:12px; font-weight:600; }
+.delivery-recap p { white-space:pre-line; unicode-bidi:plaintext; line-height:1.65; color:var(--muted); }
+.shipment-details dd, .delivery-recap p, .commission-page .quote-note { overflow-wrap:anywhere; }
+.commission-page .customer-checkout { margin-top:0; }
+.commission-page .customer-checkout button { width:100%; justify-content:center; min-height:48px; }
+.commission-page .customer-checkout .checkout-error,
+.commission-page .customer-checkout .checkout-failed { color:var(--wine); font-size:15px; }
+.commission-page .payment-confirmation { background:var(--sage); border:0; border-radius:4px; }
+.commission-page .order-message-link {
+  min-height:44px;
+  margin:0;
+  border:none;
+  padding-inline:0;
+  background:transparent;
+  font-size:14px;
+}
+.commission-page .order-message-link:hover { text-decoration:underline; text-underline-offset:.3em; }
+.commission-page .quote-note strong { display:block; margin-bottom:4px; }
+.buyer-commission-list .buyer-designs a span { font-size:14px; }
+@media(min-width:960px) {
+  .commission-page .order-jump { display:none; }
+}
+.buyer-commission-list .buyer-designs a { min-height:48px; }
+.buyer-commission-list .buyer-designs a:hover { color:var(--wine); background:var(--paper); }
+@media(max-width:440px) {
+  .commission-steps { font-size:12px; gap:3px; }
+  .commission-steps li { overflow-wrap:anywhere; }
+  .commission-steps:lang(ar) { line-height:1.8; }
+}

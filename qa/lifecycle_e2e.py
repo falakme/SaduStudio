@@ -13,6 +13,8 @@ import argparse
 import os
 from pathlib import Path
 from auth import register
+from address_flow import fill_uae, select_route
+from urllib.parse import urlsplit
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
@@ -26,6 +28,8 @@ parser.add_argument("--output", default=os.environ.get("SADU_E2E_OUTPUT", "qa/li
 parser.add_argument("--matrix", action="store_true", help="Capture persistent workflow pages at three widths in both languages")
 args = parser.parse_args()
 BASE = args.base_url.rstrip("/")
+if urlsplit(BASE).hostname not in {"localhost", "127.0.0.1", "::1"}:
+    raise ValueError("Use an isolated local app for test payments and tracking data")
 OUT = Path(args.output).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -95,9 +99,13 @@ def main():
         customer.locator("#inscription").fill("Amna")
         review_design(customer)
         expect(customer.locator("#request-personalization")).to_have_text("Amna")
-        customer.locator("#request-route").select_option(args.route, force=True)
+        select_route(customer, args.route)
         if args.route == "uae":
-            customer.locator("#request-address").fill("Al Dhafra, Abu Dhabi")
+            fill_uae(customer)
+            with customer.expect_response(lambda r: r.url == BASE + "/api/addresses" and r.request.method == "POST") as saved:
+                customer.locator("#address-save").click()
+            assert saved.value.ok
+            address = saved.value.json()["entries"][0]
         total = "AED 60" if args.route == "uae" else "AED 35"
         expect(customer.locator("#request-total")).to_have_text(total)
         snap(customer, "request")
@@ -106,6 +114,13 @@ def main():
         order_id = customer.url.rsplit("/", 1)[-1]
         expect(customer.get_by_text("Finding your weaver")).to_be_visible(timeout=1000) if customer.get_by_text("Finding your weaver").count() else None
         snap(customer, "assigned")
+        if args.route == "uae":
+            # Changing an address after submission must not alter the order snapshot.
+            address["address"]["building"] = "Changed after submission"
+            token = customer.locator('input[name="csrf"]').first.input_value()
+            result = customer.request.post(BASE + "/api/addresses", headers={"X-CSRF-Token": token},
+                                           data={**address, "action": "update"})
+            assert result.ok and result.json()["entries"][0]["address"]["building"] == "Changed after submission"
 
         # The registered weaver is the only eligible account in this isolated database.
         weaver.goto(f"{BASE}/maker")
@@ -116,6 +131,10 @@ def main():
 
         weaver.get_by_role("button", name="Accept request").click()
         weaver.wait_for_url(f"**/orders/{order_id}")
+        # Even an assigned weaver cannot start production before checkout.
+        token = weaver.locator('input[name="csrf"]').first.input_value()
+        premature = weaver.request.post(f"{BASE}/orders/{order_id}/start", form={"csrf": token})
+        assert premature.status == 409, premature.status
         weaver.get_by_role("link", name="Message customer").click()
         weaver.wait_for_url(f"**/orders/{order_id}/messages*")
         expect(weaver.locator("#chat-terms")).to_contain_text("Your compensation")
@@ -139,22 +158,51 @@ def main():
         customer.goto(f"{BASE}/orders/{order_id}")
         expect(customer.locator(".customer-checkout")).to_be_visible()
         checkout = customer.locator(".customer-checkout")
-        route = checkout.locator("#checkout-route")
-        expect(route).to_have_value(args.route)
-        expect(checkout.locator("output")).to_have_text(total)
-        # Preview a different fee. A changed total must not offer one-click payment.
-        route.select_option("pickup" if args.route == "uae" else "uae", force=True)
-        expect(checkout.locator("output")).to_have_text("AED 35" if args.route == "uae" else "AED 60")
-        expect(checkout.get_by_role("button", name="Review revised total")).to_be_visible()
-        expect(checkout.locator(".checkout-testing")).to_be_hidden()
-        route.select_option(args.route, force=True)
-        expect(checkout.locator("output")).to_have_text(total)
-        expect(checkout.get_by_role("button", name="Confirm test payment")).to_be_visible()
-        checkout.locator(".checkout-testing summary").click()
-        checkout.get_by_role("button", name="Simulate a failed payment").click()
+        expect(checkout.locator("[name=route], [name=address], #checkout-route")).to_have_count(0)
+        expect(customer.locator("#checkout-grand-total")).to_have_text(total)
+        if args.route == "uae":
+            expect(customer.locator(".delivery-recap")).to_contain_text("QA Building")
+        # A stale price must never cause a successful payment.
+        approved = checkout.locator("[name=approved_total]")
+        amount = approved.input_value()
+        pay = checkout.get_by_role("button", name="Pay", exact=True)
+        expect(checkout.locator("input:not([type=hidden])")).to_have_count(0)
+        expect(checkout.locator("button")).to_have_count(1)
+        compensation = "AED 25"
+        if args.route == "pickup":
+            # The buyer keeps the original checkout open while the weaver revises it.
+            weaver.goto(f"{BASE}/orders/{order_id}")
+            weaver.locator("#maker-quote-edit summary").click()
+            revision = weaver.locator("#revise-price")
+            revision.locator("[name=item]").fill("40")
+            revision.locator("[name=note]").fill("Extra finishing time for the lettering")
+            compensation = "AED 30"
+            expect(revision.locator("output")).to_contain_text(compensation)
+            snap(weaver, "revised-price")
+            revision.locator("button").click()
+            expect(weaver.locator(".weaver-order-terms")).to_contain_text(compensation)
+            stale = checkout.evaluate("form => Object.fromEntries(new FormData(form))")
+            response = customer.request.post(f"{BASE}/orders/{order_id}/checkout",
+                                             headers={"X-CSRF-Token": stale["csrf"]}, data=stale)
+            assert response.ok and response.json()["state"] == "approval_required"
+            assert response.json()["total"] == 4000
+            customer.reload()
+            expect(customer.locator("#checkout-grand-total")).to_have_text("AED 40")
+            expect(approved).to_have_value("4000")
+            amount = "4000"
+            snap(customer, "revised-checkout")
+        approved.evaluate("el => el.value = '1'")
+        pay.click()
+        expect(customer.locator(".payment-confirmation")).to_have_count(0)
+        expect(approved).to_have_value(amount)
+        # Exercise the local sandbox failure path without adding UI controls.
+        customer.route(f"**/orders/{order_id}/checkout",
+                       lambda route: route.continue_(post_data=route.request.post_data + "&payment_result=failed"),
+                       times=1)
+        pay.click()
         expect(checkout.locator(".checkout-failed")).to_be_visible()
         snap(customer, "payment-retry")
-        checkout.get_by_role("button", name="Confirm test payment").click()
+        pay.click()
         expect(customer.locator(".payment-confirmation")).to_contain_text("Order confirmed")
         snap(customer, "paid")
 
@@ -196,6 +244,13 @@ def main():
         expect(weaver.get_by_text("Ready for handover")).to_be_visible()
         snap(weaver, "ready-mobile")
 
+        if args.route != "pickup":
+            expect(weaver.locator(".shipment-entry address")).to_contain_text("QA Building")
+            carrier = weaver.locator("input[name=carrier]")
+            tracking = weaver.locator("input[name=tracking]")
+            expect(tracking).to_have_value("")
+            carrier.fill("QA courier")
+            tracking.fill("QA123456789")
         weaver.get_by_role("button", name="Confirm handover").click()
         weaver.wait_for_url(f"**/orders/{order_id}")
         customer.goto(f"{BASE}/orders/{order_id}")
@@ -203,6 +258,7 @@ def main():
             expect(customer.get_by_role("button", name="Confirm pickup")).to_be_visible()
             customer.get_by_role("button", name="Confirm pickup").click()
         else:
+            expect(customer.locator("body")).to_contain_text("QA123456789")
             expect(customer.get_by_role("button", name="Confirm I received it")).to_be_visible()
             customer.get_by_role("button", name="Confirm I received it").click()
         customer.wait_for_url(f"**/orders/{order_id}")
@@ -219,7 +275,7 @@ def main():
         weaver.goto(f"{BASE}/maker/earnings")
         credit = weaver.locator(".weaver-earning-row").filter(has_text=order_id[:8].upper())
         expect(credit).to_contain_text("Completed")
-        expect(credit).to_contain_text("AED 25")
+        expect(credit).to_contain_text(compensation)
         snap(weaver, "earnings")
         customer.goto(f"{BASE}/orders")
         snap(customer, "orders")

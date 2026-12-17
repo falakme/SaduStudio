@@ -104,7 +104,7 @@ def request_body(recipe, photo, reference):
         content.extend([{"type": "input_text", "text": "Digital design preview"}, image_part(reference)])
     content.extend([{"type": "input_text", "text": "Finished textile photograph"}, image_part(photo)])
     return {
-        "model": MODEL, "store": False, "max_output_tokens": 4096,
+        "model": os.environ.get("SADU_INSPECTION_MODEL", "").strip() or MODEL, "store": False, "max_output_tokens": 4096,
         "reasoning": {"effort": "low"},
         "instructions": INSTRUCTIONS, "input": [{"role": "user", "content": content}],
         "text": {"format": {"type": "json_schema", "strict": True, "name": "textile_inspection",
@@ -154,18 +154,18 @@ def compare(recipe, photo, reference=None):
     return checks
 
 
-def schedule(connection, row, photo):
+def schedule(connection, row, photo, *, manual=False):
     """Run inside the photo transaction. Only the latest upload may publish a report."""
     digest = hashlib.sha256(photo).hexdigest()
     previous = connection.execute("""SELECT status, started FROM textile_inspections
         WHERE order_id=? AND revision=? AND photo_hash=?""", (row["id"], row["revision"], digest)).fetchone()
-    if previous and current_status(previous) in ("pending", "ready"):
+    if not manual and previous and current_status(previous) in ("pending", "ready"):
         return None
-    job = store.uid() if enabled() else ""
+    job = "manual" if manual else store.uid() if enabled() else ""
     connection.execute("""INSERT OR REPLACE INTO textile_inspections
         (order_id, revision, photo_hash, job, started, status) VALUES (?, ?, ?, ?, ?, ?)""",
-        (row["id"], row["revision"], digest, job, store.now(), "pending" if job else "unavailable"))
-    return job
+        (row["id"], row["revision"], digest, job, store.now(), "pending" if job and not manual else "unavailable"))
+    return None if manual else job
 
 
 def current_status(row):
@@ -181,7 +181,9 @@ def report_for(connection, order):
     if not row:
         return None
     checks = json.loads(row["report"]) if row["report"] else {}
-    return {"status": current_status(row), "checks": checks, "labels": CHECKS, "states": STATES,
+    return {"manual": row["job"] == "manual", "digest": row["photo_hash"],
+            "retryable": enabled() and order["state"] == "weaving",
+            "status": current_status(row), "checks": checks, "labels": CHECKS, "states": STATES,
             "review": any(item["status"] == "review" for item in checks.values()),
             "unclear": any(item["status"] == "unclear" for item in checks.values())}
 

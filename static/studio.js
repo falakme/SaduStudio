@@ -21,6 +21,20 @@
   let forward = [];
   let detail = false;
   let modelView = true;
+  let preferredMode = "model";
+  const preferenceKey = "sadu-preview-mode";
+  function chooseMode(mode, persist = false) {
+    preferredMode = mode;
+    modelView = mode === "model";
+    detail = mode === "detail";
+    if (persist) {
+      try { localStorage.setItem(preferenceKey, mode); } catch { /* Private mode. */ }
+    }
+  }
+  function price(fils) {
+    const amount = (fils / 100).toLocaleString("en-US", {minimumFractionDigits:fils % 100 ? 2 : 0});
+    return t(`AED ${amount}`, `${amount} د.إ`);
+  }
   const hasModel = () => ["scarf", "dress"].includes(recipe.product);
   let zoom = 1;
   let pan, lastFrame, lastFocus;
@@ -427,39 +441,22 @@
     updateZoom();
     paintCurrentPreview();
     $("product-name").textContent = name;
-    if ($("request-product")) $("request-product").textContent = name;
-    if ($("request-design-note")) {
-      const bandCount = recipe.bands.length;
-      const yarnCount = recipe.palette.length;
-      const personalized = Boolean(recipe.inscription);
-      $("request-design-note").textContent = data.locale === "ar"
-        ? `${bandCount} أشرطة · ${yarnCount} ألوان${personalized ? " · اسم مضاف" : ""}`
-        : `${bandCount} bands · ${yarnCount} yarns${personalized ? " · name added" : ""}`;
-    }
+    $("request-product").textContent = name;
     $("product-size").textContent = `${product.width} × ${product.length} mm`;
-    $("product-price").textContent = t(`AED ${product.item/100}`,`${product.item/100} د.إ`);
+    $("product-price").textContent = price(product.item);
     $("launch-price").textContent = $("product-price").textContent;
     document.title = t(`Design a ${name.toLowerCase()} · Sadu Studio`, `صمّم ${name} · استوديو السدو`);
     $("product-days").textContent = `${days} ${t("days to make","يوماً للنسج")}`;
-    if ($("request-size")) $("request-size").textContent = `${product.width} × ${product.length} mm`;
-    if ($("request-estimate")) $("request-estimate").textContent = t(`AED ${product.item/100}`,`${product.item/100} د.إ`);
-    if ($("request-window")) $("request-window").textContent = `${days} ${t("days","يوماً")}`;
-    if ($("request-personalization")) {
-      const text = recipe.inscription.trim();
-      $("request-personalization").textContent = text || t("None", "لا يوجد");
-      const placement = $("request-lettering-placement");
-      placement.hidden = !text;
-      placement.textContent = Number.isInteger(recipe.inscription_band)
-        ? t(`Full band · Band ${recipe.inscription_band + 1}`, `شريط كامل · الشريط ${recipe.inscription_band + 1}`)
-        : t("Small tag", "بطاقة صغيرة");
-    }
-    if ($("request-status")) {
-      const saved = Boolean(version) && JSON.stringify(recipe) === savedRecipeFingerprint;
-      $("request-status").textContent = saved
-        ? t(`Saved revision ${version}`,`إصدار محفوظ ${version}`)
-        : version ? t("Unsaved changes · will save a new revision","تعديلات غير محفوظة · سيُحفظ إصدار جديد")
-          : t("New design","تصميم جديد");
-    }
+    $("request-size").textContent = $("product-size").textContent;
+    $("request-estimate").textContent = $("product-price").textContent;
+    $("request-window").textContent = `${days} ${t("days","يوماً")}`;
+    const text = recipe.inscription.trim();
+    $("request-personalization").textContent = text || t("None", "لا يوجد");
+    const placement = $("request-lettering-placement");
+    placement.hidden = !text;
+    placement.textContent = Number.isInteger(recipe.inscription_band)
+      ? t(`Full band · Band ${recipe.inscription_band + 1}`, `شريط كامل · الشريط ${recipe.inscription_band + 1}`)
+      : t("Small tag", "بطاقة صغيرة");
     $("preview-state").textContent = t(...colors[recipe.palette[0]]) + " · " +
       t(`${recipe.bands.length} bands`, `${recipe.bands.length} أشرطة`);
     document.querySelectorAll("[data-product]").forEach(button => {
@@ -480,7 +477,7 @@
   const previewTarget = $("weave");
   let previewViewport;
   let previewRender = 0;
-  let lastPreviewView;
+  let prepared = false;
   function measurePreview() {
     const styles = getComputedStyle(previewTarget);
     const width = previewTarget.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
@@ -525,10 +522,10 @@
     window.SaduWeave.paint(target, displayedRecipe, colors, options).then(frame => {
       if (ticket !== previewRender) return;
       lastFrame = frame;
-      if (lastPreviewView && lastPreviewView !== view && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-        target.querySelector("canvas")?.animate([{opacity: .55}, {opacity: 1}], {duration: 230, easing: "ease-out"});
+      if (!prepared) {
+        prepared = true;
+        window.SaduWeave.prepareStudio(displayedRecipe.product);
       }
-      lastPreviewView = view;
       target.querySelector(".preview-message")?.remove();
       target.setAttribute("aria-busy","false");
       target.classList.remove("preview-error");
@@ -724,9 +721,9 @@
   $("redo").onclick = () => swapHistory(forward,back);
   for (const mode of ["model","flat","mock"]) {
     $(mode+"-mode").onclick = () => {
-      modelView = mode === "model";
-      detail = mode === "mock";
+      chooseMode(mode === "mock" ? "detail" : mode,true);
       zoom = 1;
+      syncLocation();
       updatePreview();
     };
   }
@@ -774,9 +771,12 @@
     if (design && !data.order && url.pathname === data.studioUrl) url.searchParams.set("design",design);
     if (editorStep) url.searchParams.set("step",editorStep);
     else url.searchParams.delete("step");
-    if (review.open) url.searchParams.set("review","1");
+    // View preference is local. Remove transient language handoff parameters
+    // so stale URLs cannot override later preview choices on reload.
+    for (const param of ["mode","zoom","yarn","band"]) url.searchParams.delete(param);
+    if (!review.hidden) url.searchParams.set("review","1");
     else url.searchParams.delete("review");
-    const state = {product:recipe.product, design, step:editorStep, review:review.open};
+    const state = {product:recipe.product, design, step:editorStep, review:!review.hidden};
     history[push && url.href !== location.href ? "pushState" : "replaceState"](state,"",url);
   }
 
@@ -786,12 +786,12 @@
       tab.classList.toggle("is-complete", index < completed);
       if (index < completed) tab.setAttribute("aria-description",t("Completed","مكتمل"));
       else tab.removeAttribute("aria-description");
-      tab.setAttribute("aria-selected", String(index === editorStep));
+      tab.setAttribute("aria-selected", String(review.hidden && index === editorStep));
       tab.tabIndex = index === editorStep ? 0 : -1;
       editorPanels[index].hidden = index !== editorStep;
     });
     $("editor-tab-review").disabled = completed !== 3;
-    $("editor-tab-review").setAttribute("aria-expanded",String(review.open));
+    $("editor-tab-review").setAttribute("aria-current", review.hidden ? "false" : "step");
     $("editor-next").disabled = advancing || restoring;
     $("editor-next").setAttribute("aria-busy",String(advancing));
     $("editor-back").hidden = editorStep === 0;
@@ -865,10 +865,8 @@
     if (switched) {
       productDrafts.set(previous.product, clone(previous));
       selected = selectedYarn = 0;
-      detail = false;
-      modelView = true;
+      chooseMode(preferredMode);
       zoom = 1;
-      $("product-change-note").textContent = t("Each textile keeps its own choices.", "تُحفظ اختيارات كل قطعة على حدة.");
     }
     if (switched || recipe.inscription.trim()) noLettering.checked = false;
     syncLettering();
@@ -896,10 +894,10 @@
   };
   editorTabs.forEach((tab, index) => {
     const activate = () => {
-      if (editorStep !== index) openEditorStep(index,false,true);
+      if (review.hidden && editorStep !== index) openEditorStep(index,false,true);
     };
     tab.addEventListener("focus",activate);
-    tab.addEventListener("click",activate);
+    tab.addEventListener("click", () => review.hidden ? activate() : editFromReview(index));
   });
   $("editor-back").onclick = () => openEditorStep(editorStep - 1,true);
   $("editor-tab-review").onclick = () => reviewDesign();
@@ -938,25 +936,44 @@
     }
   };
 
-  review.addEventListener("close", () => {
+  // Move the live canvas and progress indicator, keeping their focus
+  // handlers, pending render, selected mode and crop across both layouts.
+  const grid = document.querySelector(".studio-grid");
+  const toolbar = document.querySelector(".atelier-mast");
+  const stage = document.querySelector(".preview-panel");
+  const steps = document.querySelector(".studio-workflow");
+  function showReview(active) {
+    grid.hidden = toolbar.hidden = active;
+    review.hidden = !active;
+    if (active) {
+      $("review-preview").append(stage);
+      $("review-steps").append(steps);
+    } else {
+      grid.prepend(stage);
+      $("editor-content").before(steps);
+    }
+    resizePreview();
     syncSteps();
-    syncLocation();
-  });
+  }
+  function editFromReview(index) {
+    if (busy) return;
+    showReview(false);
+    window.scrollTo({top:0,behavior:"instant"});
+    if (mobileEditorLayout.matches) $("mobile-editor-open").click();
+    openEditorStep(index,true);
+  }
+  $("review-back").onclick = () => editFromReview(2);
   review.querySelectorAll("[data-edit-step]").forEach(control => {
-    control.onclick = () => {
-      review.close();
-      if (mobileEditorLayout.matches) $("mobile-editor-open").click();
-      openEditorStep(Number(control.dataset.editStep),true);
-    };
+    control.onclick = () => editFromReview(Number(control.dataset.editStep));
   });
   window.addEventListener("popstate", ({state}) => {
     if (!state || state.design !== design || state.product !== recipe.product) {
       flushDrafts().then(() => location.reload());
       return;
     }
-    if (review.open && !state.review) review.close();
+    if (!review.hidden && !state.review) showReview(false);
     openEditorStep(Math.min(state.step,completed));
-    if (state.review && !review.open) reviewDesign(false);
+    if (state.review && review.hidden) reviewDesign(false);
   });
 
   const mobileEditorLayout = matchMedia("(max-width: 600px)");
@@ -1025,9 +1042,6 @@
   $("product-picker").addEventListener("click", event => {
     const button = event.target.closest("[data-product]");
     if (!button) return;
-    detail = false;
-    modelView = true;
-    zoom = 1;
     const product = button.dataset.product;
     if (product === recipe.product) {
       updatePreview();
@@ -1073,7 +1087,7 @@
     $("save-design").disabled = true;
     try {
       if (!data.authenticated) {
-        await signInForDesign();
+        await signInForDesign(!review.hidden);
         return;
       }
       await save(true);
@@ -1096,7 +1110,7 @@
     }
   };
   function reviewDesign(push = true) {
-    if (!proof || completed !== 3 || review.open) return;
+    if (!proof || completed !== 3 || !review.hidden) return;
     const paletteName = colorways.find(([, , yarns]) => yarns.slice(0,rules.max_colors).join() === recipe.palette.join());
     $("request-colorway").textContent = paletteName ? t(...paletteName) : t("Custom yarns","خيوط مخصصة");
     const pattern = patternOptions().find(([, , bands]) => bandKey(bands) === bandKey(recipe.bands));
@@ -1104,18 +1118,10 @@
     if (isMobileEditorOpen()) closeMobileEditor();
     updateRequestDelivery();
     $("request-error").hidden = true;
-    const preview = $("review-preview");
-    preview.textContent = t("Loading preview…", "جارٍ تحميل المعاينة…");
-    review.showModal();
+    showReview(true);
     syncLocation(push);
-    syncSteps();
-    $("request-dialog").scrollTop = 0;
-    const label = $("request-product").textContent;
-    window.SaduWeave.paint(preview, recipe, colors, {label, viewport: {
-      width: preview.clientWidth, height: preview.clientHeight
-    }}).catch(() => {
-      preview.textContent = t("Preview unavailable. Reopen to retry.", "المعاينة غير متاحة. أعد الفتح للمحاولة مجدداً.");
-    });
+    $("review-title").focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:"instant"});
     const yarnName = index => t(...colors[recipe.palette[index]]);
     $("review-yarns").replaceChildren(...recipe.palette.map((color, i) => el("li", {}, [
       el("span", {class: `yarn-chip yarn-${color}`}), t(...yarnLabels[i]), " · ", yarnName(i)
@@ -1127,60 +1133,46 @@
         description, " · ", yarnName(band.color)]);
     }));
   }
-  const requestRoute = $("request-route"), requestAddress = $("request-address"), requestRegion = $("request-region");
-  const deliveryDraftKey = `sadu-delivery:${data.reviewKey}:${data.order || "new"}`;
-  if (data.deliveryAddress) requestAddress.value = data.deliveryAddress;
-  if (["gulf", "world"].includes(data.shippingRegion)) {
-    requestRegion.value = data.shippingRegion;
-    requestRegion.dispatchEvent(new Event("change", {bubbles:true}));
-  }
-  try {
-    const savedDelivery = JSON.parse(sessionStorage.getItem(deliveryDraftKey) || "null");
-    if (savedDelivery && ["pickup", "uae", "international"].includes(savedDelivery.route)) {
-      requestRoute.value = savedDelivery.route;
-      requestAddress.value = savedDelivery.address || "";
-      requestRegion.value = ["gulf", "world"].includes(savedDelivery.region) ? savedDelivery.region : "world";
-      requestRoute.dispatchEvent(new Event("change", {bubbles:true}));
-      requestRegion.dispatchEvent(new Event("change", {bubbles:true}));
-    }
-  } catch { /* Storage may be unavailable. */ }
   function updateRequestDelivery() {
-    const international = requestRoute.value === "international";
-    const delivery = requestRoute.value !== "pickup";
-    document.querySelector(".request-address").hidden = !delivery;
-    document.querySelector("#request-form .shipping-region").hidden = !international;
-    document.querySelector("#request-form .shipping-disclosure").hidden = !international;
-    requestAddress.required = delivery;
-    const amount = window.shippingEstimate(requestRoute.value, requestRegion.value, data.products[recipe.product].item, $("request-shipping").dataset);
-    const total = (amount + products[recipe.product].item) / 100;
-    $("request-total").textContent = t(`AED ${total}`, `${total} د.إ`);
-    $("request-shipping").textContent = t(`AED ${amount / 100}`, `${amount / 100} د.إ`);
-    try { sessionStorage.setItem(deliveryDraftKey, JSON.stringify({route:requestRoute.value,address:requestAddress.value,region:requestRegion.value})); } catch { /* Optional draft storage. */ }
+    const {route,shipping_region,address} = window.SaduAddress?.values() || {
+      route:$("request-route").value, shipping_region:$("request-region").value
+    };
+    const item = products[recipe.product].item;
+    const amount = window.shippingEstimate(route,shipping_region,item,$("request-shipping").dataset);
+    $("request-delivery-line").hidden = route === "pickup";
+    $("international-note").hidden = route !== "international";
+    const pending = route === "international" && !Array.from($("country-options").options)
+      .some(option => option.value === address?.country);
+    $("request-total").toggleAttribute("data-pending", pending);
+    $("request-total").textContent = pending ? t("To be quoted","يُحدّد لاحقاً") : price(item + amount);
+    $("request-shipping").textContent = pending ? t("Choose a country","اختر البلد") : price(amount);
   }
-  requestRoute.addEventListener("change", updateRequestDelivery);
-  requestRegion.addEventListener("change", updateRequestDelivery);
-  requestAddress.addEventListener("input", updateRequestDelivery);
-  updateRequestDelivery();
+  $("request-route").addEventListener("change",updateRequestDelivery);
+  $("request-region").addEventListener("change",updateRequestDelivery);
   $("request-form").onsubmit = async event => {
     event.preventDefault();
-    if (busy || completed !== 3 || !proof || !review.open) return;
+    if (busy || completed !== 3 || !proof || review.hidden) return;
     busy = true;
     const submit = event.currentTarget.querySelector('button[type="submit"]');
     submit.disabled = true;
     $("sending").hidden = false;
-    $("sending").textContent = data.authenticated ? t("Sending your design…","جارٍ إرسال تصميمك…")
-      : t("Saving before sign-in…","جارٍ الحفظ قبل تسجيل الدخول…");
+    $("sending").textContent = t("Checking delivery options…","جارٍ التحقق من خيارات الاستلام…");
     $("request-error").hidden = true;
     try {
+      if (!window.SaduAddress) throw new Error(t("Delivery options could not load. Reload the page to retry.", "تعذّر تحميل خيارات التوصيل. أعد تحميل الصفحة للمحاولة."));
+      const delivery = await window.SaduAddress.read();
+      if (!delivery) return;
+      $("sending").textContent = data.authenticated ? t("Sending your design…","جارٍ إرسال تصميمك…")
+        : t("Saving before sign-in…","جارٍ الحفظ قبل تسجيل الدخول…");
       if (!data.authenticated) {
         await signInForDesign(true);
         return;
       }
       const submission_key = submissionKey();
       await save(false);
-      const response = await send("/api/quote-requests", {proof,order:data.order,submission_key,route:requestRoute.value,address:requestAddress.value,shipping_region:requestRegion.value});
+      const response = await send("/api/quote-requests", {proof,order:data.order,submission_key,...delivery});
       clearSubmissionKey();
-      try { sessionStorage.removeItem(deliveryDraftKey); } catch { /* Optional draft storage. */ }
+      window.SaduAddress.clearDraft();
       window.location.assign(response.url);
     } catch (error) {
       report(error,"request-error");
@@ -1201,8 +1193,9 @@
     if (event.persisted) {
       paintCurrentPreview();
       // A commission in another history entry may have consumed the proof.
-      if (review.open) review.close();
-      restoreProgress(editorStep);
+      const reviewing = !review.hidden;
+      if (reviewing) showReview(false);
+      restoreProgress(editorStep,reviewing);
     }
     else resizePreview();
   });
@@ -1225,7 +1218,8 @@
     else if (design) destination.searchParams.set("design", design);
     else destination.searchParams.set("product", recipe.product);
     destination.searchParams.set("step", editorStep);
-    destination.searchParams.set("mode", detail ? "detail" : modelView ? "model" : "flat");
+    destination.searchParams.set("mode",preferredMode);
+    if (!review.hidden) destination.searchParams.set("review","1");
     destination.searchParams.set("zoom", zoom);
     destination.searchParams.set("band", selected);
     destination.searchParams.set("yarn", selectedYarn);
@@ -1250,8 +1244,11 @@
   const position = (name, count) => Math.max(0, Math.min(count - 1, Number(view.get(name)) | 0));
   selected = position("band", recipe.bands.length);
   selectedYarn = position("yarn", recipe.palette.length);
-  detail = view.get("mode") === "detail";
-  modelView = !detail && view.get("mode") !== "flat";
+  let initialMode = view.get("mode");
+  if (!initialMode) {
+    try { initialMode = localStorage.getItem(preferenceKey); } catch { /* Use the default. */ }
+  }
+  chooseMode(["detail","model","flat"].includes(initialMode) ? initialMode : "model");
   zoom = Math.max(1, Math.min(zoomLimit(), Number(view.get("zoom")) || 1));
   draw();
   restoreProgress(position("step", editorTabs.length), view.get("review") === "1");

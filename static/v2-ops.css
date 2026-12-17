@@ -17,7 +17,7 @@
 }
 .operator-mast .role-mast-copy h1 {
   color: var(--wine);
-  font: 400 clamp(32px,4vw,46px)/1.25 var(--serif);
+  font: var(--type-title);
   letter-spacing: normal;
 }
 .operator-mast .role-mast-copy p { margin-top: 4px; color: var(--muted); }
@@ -28,7 +28,7 @@
 }
 .operator-rail .load-sheet h2,
 .role-workspace-operator .operator-queue-heading h2 {
-  font: 650 19px/1.5 var(--sans);
+  font: var(--type-section);
   letter-spacing: normal;
 }
 .operator-rail .loads li {

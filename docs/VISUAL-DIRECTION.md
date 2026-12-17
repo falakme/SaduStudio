@@ -20,7 +20,22 @@ Use the supplied paths in [static/brand](../static/brand). Horizontal.svg is the
 | --sand | #f2ebdf | Neutral comparison and specification surfaces |
 | --line / --focus | #dfd6ce / #85224c | Separators and keyboard indicators |
 
-Only burgundy and peach are exact SVG definitions. The supporting palette and typography are interpretations of the film. Instrument Serif gives Latin headings a narrow measure. DM Sans carries controls and numerals. Local Noto Sans Arabic uses generous leading, with no decorative letter spacing. Use bdi for dimensions and identifiers. Mirror directional cues in RTL, keeping textile coordinates, photographs and yarn sequences intact.
+Only burgundy and peach are exact SVG definitions. The supporting palette and typography are interpretations of the film.
+
+## Typography
+
+Use `font: var(--type-display)` for Latin editorial titles. Reserve Instrument Serif for expressions of the brand, such as the collection and introductions. Use DM Sans for working interfaces. Use the Arabic tokens for Noto Sans Arabic, with extra room for connected forms and vowel marks. Keep letter spacing normal in Arabic.
+
+| Token | Use |
+|---|---|
+| `--type-title` | Workspace titles, 24–34px in English and 23–32px in Arabic |
+| `--type-section` | Decision points, product details and form headings |
+| `--type-label` | Navigation, form labels and actions |
+| `--type-body` | Body copy with 1.55 English or 1.75 Arabic line height |
+| `--type-price` | Primary amount in the estimate or order |
+| `--type-support` | Secondary help, timestamps and labels |
+
+Preload the locally served WOFF2 faces relevant to the page and language. The Arabic font is a lossless WOFF2 conversion of the supplied regular TTF using fontTools, retaining 1,561 Unicode mappings and the shaping tables. Keep the OFL notices with the assets. Align numerals in prices, quantities and times. Use bdi for dimensions and identifiers. Mirror directional cues in RTL, keeping textile coordinates, photographs and yarn sequences intact.
 
 ## Composition and interaction
 
@@ -30,6 +45,6 @@ Only burgundy and peach are exact SVG definitions. The supporting palette and ty
 - Group content with space and rules. Reserve shadows for floating surfaces. Use a 4px corner on actions and keep primary touch targets at least 44px high. Keep selected, current, complete and error states legible without relying on hue.
 - Use native links, forms, details and dialogs. Use short feedback transitions and respect reduced motion. Keyboard users can focus the preview and use +, −, arrows and 0. Focus must return to the trigger after a dialog closes.
 - Route-specific styles load from base.html. Collection styles live in collection.css. Studio, maker, orders, chat and operations styles use v2-*.css. Keep page-specific selectors scoped. Extend common controls and tokens before adding local variants.
-- Keep role access on the server. Only Operations can switch demo views. An offer, a revised quote, an approved amount and a simulated payment are distinct. Never treat a chat reply as approval. The public record excludes private lettering, and withdrawal replaces the design with a status message.
+- Keep role access on the server. Only Operations can switch workspace views. An offer, a revised quote, an approved amount and a simulated payment are distinct. Never treat a chat reply as approval. The public record excludes private lettering, and withdrawal replaces the design with a status message.
 
 See [art direction](ART-DIRECTION.md), [reference research](REFERENCES.md) and [visual QA](V2-QA.md).

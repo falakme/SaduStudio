@@ -28,8 +28,8 @@
       <h2 id="settings-title">{{ tr('Your details','بياناتك') }}</h2><p>{{ tr('Update how your name appears on Sadu Studio.','حدّث الاسم الذي يظهر في استوديو السدو.') }}</p>
       <form class="settings-form" method="post" action="{{ url_for('account_profile') }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="field-label">{{ tr('Name','الاسم') }}<input name="name" value="{{ account.name }}" maxlength="100" autocomplete="name" required></label>
-        <label class="field-label">{{ tr('Email','البريد الإلكتروني') }}<input value="{{ account.email }}" dir="ltr" disabled></label>
+        <label class="field-label">{{ tr('Name','الاسم') }}<input name="name" dir="auto" value="{{ account.name }}" maxlength="100" autocomplete="name" required></label>
+        <label class="field-label">{{ tr('Email','البريد الإلكتروني') }}<input value="{{ account.email }}" dir="ltr" readonly></label>
         <p class="settings-note">{{ tr('Account type','نوع الحساب') }} · {{ {'maker':tr('Weaver','حرفية'),'buyer':tr('Buyer','مشتري'),'operator':tr('Operations admin','مسؤول العمليات')}[account_role] }}</p>
         <button class="button primary">{{ tr('Save changes','احفظ التغييرات') }}</button>
       </form>
@@ -42,13 +42,18 @@
         <label class="field-label">{{ tr('Confirm new password','تأكيد كلمة المرور الجديدة') }}<input type="password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
         <button class="button primary">{{ tr('Update password','تحديث كلمة المرور') }}</button></form>
       {% elif section == 'payouts' %}
-      <h2 id="settings-title">{{ tr('Payout settings','إعدادات الدفع') }}</h2><p>{{ tr('Simulated payouts only. Use test bank details, never your real IBAN.','الدفعات تجريبية فقط. استخدمي بيانات مصرفية تجريبية ولا تدخلي رقم الآيبان الحقيقي.') }}</p>
+      <h2 id="settings-title">{{ tr('Payout settings','إعدادات الدفع') }}</h2>
+      {% if payouts_enabled %}
+      <p>{{ tr('Use fictional bank details only. No money will be transferred.','استخدمي بيانات مصرفية وهمية فقط. لن تُحوّل أي أموال.') }}</p>
       {% if pending %}<p class="settings-note">{{ tr('Bank details are locked while a cash-out request is pending.','لا يمكن تغيير التفاصيل البنكية أثناء مراجعة طلب السحب.') }}</p>{% else %}
       <form class="settings-form" method="post" action="{{ url_for('save_bank_details') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="return_to" value="settings">
         <label class="field-label">{{ tr('Account holder','اسم صاحب الحساب') }}<input name="account_holder" maxlength="100" value="{{ bank.account_holder if bank else '' }}" required></label>
         <label class="field-label">{{ tr('Bank name','اسم البنك') }}<input name="bank_name" maxlength="100" value="{{ bank.bank_name if bank else '' }}" required></label>
         <label class="field-label">{{ tr('IBAN','رقم الآيبان') }}{% if bank %}<span class="settings-note">•••• {{ bank.iban[-4:] }} · {{ tr('Enter the full IBAN to update.','أدخل رقم الآيبان كاملاً للتحديث.') }}</span>{% endif %}<input name="iban" dir="ltr" maxlength="34" autocomplete="off" required></label>
         <button class="button primary">{{ tr('Save bank details','احفظ التفاصيل البنكية') }}</button></form>{% endif %}
+      {% else %}
+      <p>{{ tr('Transfers are unavailable. No bank details are required.','التحويلات غير متاحة حالياً. لا حاجة لبيانات مصرفية.') }}</p>
+      {% endif %}
       <a class="settings-link" href="{{ url_for('maker_earnings') }}">{{ tr('View earnings','عرض الأرباح') }} {{ icon('arrow',16) }}</a>
       {% elif section == 'support' %}
       <h2 id="settings-title">{{ tr('Support','الدعم') }}</h2>

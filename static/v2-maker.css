@@ -136,3 +136,112 @@
   .weaver-page .weaver-availability .weaver-secondary, .loom-capacity button { width:100% }
   .weaver-page .weaver-design { align-items:start }
 }
+
+/* Give decisions, measurements and amounts consistent type across the workroom. */
+.weaver-page :is(.weaver-welcome,.weaver-order-head) h1,
+.weaver-sheet .sheet-head h1 { font:var(--type-title); color:var(--wine); letter-spacing:0 }
+.weaver-page :is(h2,.weaver-work-copy strong,.weaver-earning-row strong),
+.weaver-sheet .worksheet h2 { font:var(--type-section); letter-spacing:0 }
+.weaver-page :is(.weaver-primary,.weaver-secondary,.weaver-decline,.weaver-confirm) {
+  font-size:16px;
+  line-height:1.5;
+  min-height:48px;
+}
+.weaver-page :is(.weaver-earnings-total,.weaver-order-terms) strong { font:var(--type-price) }
+.weaver-page .weaver-earning-row:hover { background:var(--blush) }
+.weaver-page .earnings-note { padding:14px 0; color:var(--muted) }
+.weave-spec summary, #craft-preferences summary { cursor:pointer; min-height:44px; line-height:1.5 }
+.weave-spec summary { padding:10px 0; font:var(--type-label); color:var(--wine) }
+.weave-spec ol { margin:0; padding-inline-start:20px; font-size:14px; line-height:1.8 }
+#craft-preferences { border-top:none }
+#craft-preferences p { font-size:15px; color:var(--muted) }
+#craft-preferences fieldset { border:none; margin:6px 0 16px; padding:0; min-width:0 }
+#craft-preferences legend { font:var(--type-label); margin-block-end:6px; padding:0 }
+.craft-choices {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+  gap:6px;
+}
+.craft-choices label, .photo-permission label {
+  cursor:pointer;
+  min-height:48px;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  font-size:15px;
+  background:var(--paper);
+  padding:10px;
+  border-radius:4px;
+}
+.craft-choices label:has(:checked) { background:var(--sage) }
+.craft-choices input, #photo-form .photo-permission input {
+  inline-size:20px;
+  block-size:20px;
+  margin:0;
+  accent-color:var(--wine);
+  flex:none;
+}
+.weaver-page .weaver-thumb.product-media {
+  inline-size:98px;
+  block-size:116px;
+  flex-basis:98px;
+}
+.weaver-page .weaver-thumb canvas { max-height:100% }
+.weaver-page .work-jumps { display:flex; gap:16px; flex-wrap:wrap; margin-top:14px }
+.work-jumps a { display:inline-flex; align-items:center; gap:6px; color:var(--wine); min-height:44px; font-size:15px }
+.work-jumps a:hover { text-decoration:underline }
+.weaver-page .weaver-welcome > div { min-width:0; overflow-wrap:anywhere }
+.shipment-entry { display:grid; gap:12px; margin-block:14px; max-width:600px }
+.shipment-entry address {
+  background:var(--sand);
+  font-style:normal;
+  padding:16px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  border-radius:4px;
+}
+.shipment-entry label { display:grid; gap:6px; font:var(--type-label) }
+.shipment-entry input { font-size:16px; min-height:46px; min-width:0; width:100%; padding:8px; border:1px solid var(--muted); border-radius:4px }
+.weaver-action-panel p { overflow-wrap:anywhere }
+.page-photo .market-reading h1 { font:var(--type-title); letter-spacing:0; color:var(--wine) }
+#photo-form, #photo-form :is(.photo-preview,.photo-choose,.photo-error) { border-radius:4px }
+#photo-form .photo-permission { padding:14px; background:var(--sage); border-radius:4px }
+#photo-form .photo-permission p { color:var(--text); font-size:15px; margin:0 0 10px }
+#photo-form .photo-permission label { padding:6px; margin:0 }
+#photo-form .photo-choose { min-height:48px; font-size:15px !important }
+#photo-form .photo-picker p, #photo-form .photo-filename { font:var(--type-support); color:var(--muted) }
+#photo-progress, .inspection progress { width:100%; height:10px; accent-color:var(--wine) }
+#photo-status:empty { display:none }
+.inspection-retry { margin-top:12px; display:grid; gap:12px; justify-items:start }
+.inspection-retry p { font:var(--type-support); color:var(--muted) }
+#textile-inspection .inspection-body dl div { gap:8px; min-height:44px; align-items:center }
+#textile-inspection .inspection-body dt { font-size:15px }
+#textile-inspection .inspection-body dd { padding:4px 8px; border-radius:3px }
+#textile-inspection .finding-consistent { background:var(--sage) }
+#textile-inspection :is(.finding-review,.finding-unclear) { background:var(--blush); color:var(--wine) }
+@media (max-width:700px) {
+  .craft-choices { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .craft-choices label { font-size:14px; gap:6px; padding:8px }
+  .weaver-page :is(.weaver-work-link,.active-card) { grid-template-columns:85px minmax(0,1fr) }
+  .weaver-page .weaver-thumb.product-media { grid-row:span 2; inline-size:85px; block-size:128px }
+  .weaver-page .weaver-price { grid-column:2; display:flex; align-items:baseline; flex-wrap:wrap; gap:6px }
+  .weaver-page .work-jumps { gap:0 12px }
+  .weaver-page .weaver-earnings-total { padding:16px }
+  .weaver-page .weaver-earnings-total > div { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px 14px }
+  .weaver-page .weaver-earnings-total p { font-size:14px }
+  .weaver-order .weaver-design { grid-template-columns:minmax(0,1fr); gap:4px }
+  .weaver-order .weaver-design #order-preview {
+    height:clamp(185px,29svh,280px);
+    grid-template: minmax(0,1fr) / minmax(0,1fr);
+  }
+  .weaver-order .weaver-design #order-preview canvas { min-height:0; max-height:100%; height:100% }
+  .weaver-order .weaver-design-info { padding:6px }
+  .weaver-order .weaver-design-info .weaver-eyebrow { display:none }
+  .weaver-order #inspect-design { margin-top:4px; width:100% }
+  .weaver-page .weaver-order-terms strong { font-size:18px }
+}
+#revise-price { display:grid; gap:12px; max-width:600px; padding:16px; background:var(--sand) }
+#revise-price label { font:var(--type-label); margin:0 }
+#revise-price :is(input,textarea) { width:100%; min-width:0; padding:12px; border-radius:4px; font:var(--type-body); font-size:16px; background:var(--paper); border:1px solid var(--muted) }
+#revise-price output { font-weight:700; color:var(--wine) }
+#revise-price p { margin:0; font-size:15px }

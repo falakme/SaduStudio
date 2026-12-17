@@ -10,3 +10,4 @@ gevent==25.9.1
 packaging==26.4
 qrcode==8.2
 Pillow==13.0.0
+phonenumberslite==9.0.45

@@ -10,6 +10,7 @@ from werkzeug.exceptions import HTTPException
 
 import inspection
 import store
+from design import MOTIFS, PRODUCTS
 
 
 SCHEMA = """
@@ -328,6 +329,23 @@ def register(app, db, scoped_order):
             return redirect(url_for("market.thread", order_id=order_id, maker=message["maker"]), code=303)
         return redirect(url_for("order", order_id=order_id), code=303)
 
+    @market.post("/maker/preferences")
+    def preferences():
+        if g.account_role != "maker":
+            abort(403)
+        products = set(request.form.getlist("products"))
+        skills = set(request.form.getlist("skills"))
+        if (not products or not products.issubset(PRODUCTS)
+                or not skills.intersection(MOTIFS) or not skills.issubset({*MOTIFS, "woven_text"})):
+            flash("اختاري قطعة وزخرفة على الأقل." if session.get("locale") == "ar"
+                  else "Choose at least one product and one motif.")
+            return redirect(url_for("seller", _anchor="craft-preferences"), code=303)
+        values = sorted(skills) + ["product:" + key for key in sorted(products)]
+        with store.write(db()):
+            db().execute("UPDATE makers SET skills=? WHERE id=?", (",".join(values), g.account["id"]))
+        flash("تم حفظ اختيارات العمل." if session.get("locale") == "ar" else "Work preferences saved.")
+        return redirect(url_for("seller"), code=303)
+
     def approved_design(row):
         return json.loads(store.revision(db(), row["design"], row["revision"])["recipe"])
 
@@ -345,6 +363,28 @@ def register(app, db, scoped_order):
         if not report:
             abort(404)
         return render_template("inspection.html", row=row, inspection=report)
+
+    @market.post("/orders/<order_id>/inspection/retry")
+    def retry_inspection(order_id):
+        if g.account_role != "maker":
+            abort(403)
+        connection = db()
+        with store.write(connection):
+            row, _ = active_participants(order_id)
+            if row["state"] != "weaving":
+                abort(409)
+            report = inspection.report_for(connection, row)
+            if not report or report["digest"] != request.form.get("photo_version"):
+                abort(409)
+            if report["status"] == "unavailable" and inspection.enabled():
+                photo = connection.execute("SELECT content FROM market_photos WHERE order_id=?",
+                                           (order_id,)).fetchone()["content"]
+                job = inspection.schedule(connection, row, photo)
+            else:
+                job = None
+        if job:
+            inspection.start(app, db, order_id, job, approved_design(row), photo, None)
+        return redirect(url_for("order", order_id=order_id, _anchor="textile-inspection"), code=303)
 
     @market.get("/orders/<order_id>/photo/edit")
     def photo_form(order_id):
@@ -372,7 +412,8 @@ def register(app, db, scoped_order):
                 from locales import translate_error
                 return photo_page(row, translate_error(error.description, session.get("locale", "en"), error.code)), error.code
             reference = None
-            if inspection.enabled() and request.files.get("design_preview"):
+            manual = request.form.get("manual_only") == "yes"
+            if not manual and inspection.enabled() and request.files.get("design_preview"):
                 try:
                     reference = normalized_photo(request.files["design_preview"])
                 except HTTPException:
@@ -384,15 +425,22 @@ def register(app, db, scoped_order):
                 connection.execute("""INSERT INTO market_photos VALUES (?, ?, 'image/jpeg', ?)
                     ON CONFLICT(order_id) DO UPDATE SET content=excluded.content, uploaded=excluded.uploaded""",
                     (order_id, contents, store.now()))
-                job = inspection.schedule(connection, row, contents)
+                job = inspection.schedule(connection, row, contents, manual=manual)
             if job:
                 inspection.start(app, db, order_id, job, approved_design(row), contents, reference)
             return redirect(url_for("order", order_id=order_id, _anchor="textile-inspection"), code=303)
-        scoped_order(order_id)
+        row = scoped_order(order_id)
+        # Draft photographs are private even if the customer knows the endpoint.
+        if row["state"] not in {"ready_handover", "ready_pickup", "dispatched", "delivered"}:
+            if g.account_role != "maker":
+                abort(404)
+            active_participants(order_id)
         saved = connection.execute("SELECT content, mime FROM market_photos WHERE order_id=?", (order_id,)).fetchone()
         if not saved:
             abort(404)
-        return send_file(BytesIO(saved["content"]), mimetype=saved["mime"], max_age=0)
+        response = send_file(BytesIO(saved["content"]), mimetype=saved["mime"], max_age=0)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     @market.route("/orders/<order_id>/support", methods=["GET", "POST"])
     def support(order_id):

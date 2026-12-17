@@ -20,6 +20,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import inspection
+from addresses import init_addresses, parse_delivery, validate_delivery
 import store as s
 from design import (COLORS, DEFAULT_PRODUCT, MOTIFS, POLICY, PRODUCTS, ROUTES, SHIPPING_BASE, shipping_fee,
                     DesignError, draft_recipe, encode, product_for, starter, studio_products,
@@ -36,6 +37,7 @@ if public_origin:
             or parsed_origin.username or parsed_origin.password or parsed_origin.path
             or parsed_origin.query or parsed_origin.fragment):
         raise RuntimeError("SADU_PUBLIC_ORIGIN must be a bare HTTPS origin, such as https://studio.example")
+app.config["PAYOUTS_ENABLED"] = not public_origin
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=bool(public_origin), SESSION_REFRESH_EACH_REQUEST=False,
                   MAX_CONTENT_LENGTH=32 * 1024)
@@ -69,7 +71,7 @@ STATES = {
     "weaving": ("Weaving", "قيد النسج"), "quality": ("Quality review", "مراجعة الجودة"),
     "dispatch_ready": ("Ready to dispatch", "جاهز للتسليم"), "dispatched": ("Dispatched / pickup", "تم الإرسال أو جاهز للاستلام"),
     "delivered": ("Delivered", "تم التسليم"), "canceled": ("Canceled", "ملغى"),
-    "checkout_ready": ("Ready to order", "جاهز للطلب"), "payment_failed": ("Payment needs another try", "أعد محاولة الدفع"),
+    "checkout_ready": ("Ready for checkout", "جاهز للدفع"), "payment_failed": ("Payment needs another try", "أعد محاولة الدفع"),
     "paid": ("Order confirmed", "تم تأكيد الطلب"), "ready_handover": ("Ready for collection", "جاهز للاستلام"),
     "ready_pickup": ("Ready for collection", "جاهز للاستلام"),
 }
@@ -98,7 +100,11 @@ def date(stamp):
     if not stamp:
         return ""
     uae = timezone(timedelta(hours=4))
-    return datetime.fromtimestamp(stamp, tz=uae).strftime("%d %b %Y, %H:%M GST")
+    local = datetime.fromtimestamp(stamp, tz=uae)
+    if session.get("locale") == "ar":
+        months = "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split()
+        return f"{local.day} {months[local.month - 1]} {local.year}، {local:%H:%M} بتوقيت الإمارات"
+    return local.strftime("%d %b %Y, %H:%M GST")
 
 
 @app.url_defaults
@@ -106,10 +112,12 @@ def version_assets(endpoint, values):
     if endpoint != "static":
         return
     filename = values.get("filename", "")
-    if filename.endswith((".css", ".js", ".webp")):
+    if filename.endswith((".css", ".js", ".webp", ".svg", ".png", ".ico")):
         # Keep reference images and the renderer on the same cache revision.
-        source = "weave.js" if filename.endswith(".webp") else filename
-        values["v"] = (Path(app.static_folder) / source).stat().st_mtime_ns
+        source = "weave.js" if filename.endswith((".webp", ".png")) else filename
+        path = Path(app.static_folder) / source
+        if path.is_file():
+            values["v"] = path.stat().st_mtime_ns
 
 
 @app.context_processor
@@ -118,6 +126,7 @@ def template_context():
             "csrf": session.get("csrf"), "state_name": state_name, "aed": aed,
             "date": date, "products": PRODUCTS, "colors": COLORS, "motifs": MOTIFS,
             "routes": ROUTES, "shipping_base": SHIPPING_BASE, "policy": POLICY, "account": g.get("account"),
+            "payouts_enabled": app.config["PAYOUTS_ENABLED"],
             "account_role": g.get("account_role", "buyer"),
             "sign_in_url": url_for("sign_in", next=request.full_path.rstrip("?"))}
 
@@ -128,7 +137,7 @@ def require(*roles):
 
 
 ACCOUNT_ENDPOINTS = {
-    "account_page", "sign_out", "change_view", "save", "request_quote", "orders", "seller",
+    "revise_price", "fulfilment_issue", "account_page", "sign_out", "change_view", "save", "request_quote", "orders", "seller",
     "capacity", "operator", "update_rules", "order", "command", "work_order", "checkout", "maker_earnings",
     "update_maker_name", "save_bank_details", "request_cashout",
     "account_profile", "account_password", "account_delete",
@@ -159,12 +168,25 @@ def start_account_session(account, destination):
         session["review_key"] = review_key
     session.update(account=account["id"], buyer=account["id"], csrf=secrets.token_urlsafe(24),
                    locale=account["locale"], role=role)
+    session["session_version"] = db().execute("SELECT session_version FROM accounts WHERE id=?", (account["id"],)).fetchone()[0]
     session.permanent = True
     if role == "maker":
         session["maker"] = account["id"] if account["role"] == "maker" else "b"
     if not destination:
         destination = url_for({"buyer": "account_page", "maker": "seller", "operator": "operator"}[role])
     return redirect(destination)
+
+
+def limit_attempts(scope, identity, limit, window=300):
+    """Fixed-window budget shared by all workers without retaining cleartext IPs or emails."""
+    stamp = s.now()
+    key = hmac.new(app.secret_key.encode(), f"{scope}:{identity}".encode(), "sha256").hexdigest()
+    with s.write(db()):
+        db().execute("DELETE FROM request_limits WHERE expires <= ?", (stamp,))
+        hits = db().execute("""INSERT INTO request_limits VALUES (?, ?, 1)
+            ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 RETURNING hits""", (key, stamp + window)).fetchone()[0]
+    if hits > limit:
+        abort(429, "Too many attempts. Please try again in a few minutes.")
 
 
 @app.before_request
@@ -175,7 +197,8 @@ def session_and_expiry():
         return
     account_id = session.get("account")
     g.account = db().execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone() if account_id else None
-    if g.account and g.account["email"] == f"deleted-{account_id}@invalid.local":
+    if g.account and (g.account["email"] == f"deleted-{account_id}@invalid.local"
+                      or session.get("session_version", 0) != g.account["session_version"]):
         session.clear()
         g.account = None
     if g.account:
@@ -205,6 +228,9 @@ def session_and_expiry():
         token = request.headers.get("X-CSRF-Token") or request.form.get("csrf", "")
         if not hmac.compare_digest(token.encode(), session["csrf"].encode()):
             abort(403)
+    if (request.method == "POST" and g.account and
+            request.endpoint in ("market.photo", "market.retry_inspection", "request_quote")):
+        limit_attempts(request.endpoint, g.account["id"], 30)
     needs_account = request.endpoint in ACCOUNT_ENDPOINTS or (
         request.endpoint == "studio" and (request.args.get("design") or request.args.get("order")))
     if needs_account and not g.account:
@@ -226,6 +252,12 @@ def headers(response):
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
         "script-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
     )
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if request.endpoint == "static" and response.status_code in (200, 206, 304):
+        if request.args.get("v", "").isdigit():
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif request.path.endswith((".woff2", ".ttf")):
+            response.headers["Cache-Control"] = "public, max-age=86400"
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
         if request.endpoint != "story" or request.query_string:
@@ -309,6 +341,8 @@ def account_entry(signup):
         return render_template("auth.html", page="auth", destination=destination, email="", signup_role=signup_role, signup=signup)
 
     email = request.form.get("email", "").strip().casefold()
+    limit_attempts("auth-ip", request.remote_addr, 120)
+    limit_attempts("auth-email", email, 20)
     password = request.form.get("password", "")
     name = request.form.get("name", "").strip()
     signup_role = request.form.get("role", "buyer")
@@ -375,7 +409,7 @@ def set_operations_password(password):
     with s.write(db()):
         db().execute("""INSERT INTO accounts (id, email, password_hash, locale, created, role)
             VALUES (?, ?, ?, 'en', ?, 'operator')
-            ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, role = excluded.role""",
+            ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, role = excluded.role, session_version=session_version+1""",
             (s.uid(), s.OPERATIONS_EMAIL, password_hash, s.now()))
     click.echo(f"Operations password set for {s.OPERATIONS_EMAIL}.")
 
@@ -418,6 +452,7 @@ def account_profile():
 
 @app.post("/account/security")
 def account_password():
+    limit_attempts("password", g.account["id"], 10)
     current = request.form.get("current_password", "")
     new = request.form.get("new_password", "")
     if not check_password_hash(g.account["password_hash"], current):
@@ -425,7 +460,12 @@ def account_password():
     if not 8 <= len(new) <= 128 or new != request.form.get("confirm_password", ""):
         raise DesignError("Use matching passwords between 8 and 128 characters.")
     with s.write(db()):
-        db().execute("UPDATE accounts SET password_hash = ? WHERE id = ?", (generate_password_hash(new), g.account["id"]))
+        updated = db().execute("""UPDATE accounts SET password_hash=?, session_version=session_version+1
+            WHERE id=? AND session_version=? RETURNING session_version""",
+            (generate_password_hash(new), g.account["id"], g.account["session_version"])).fetchone()
+        if not updated:
+            abort(409)
+        session["session_version"] = updated[0]
     session["csrf"] = secrets.token_urlsafe(24)
     flash(tr("Password updated.", "تم تحديث كلمة المرور."))
     return redirect(url_for("account_page", section="security"))
@@ -435,6 +475,7 @@ def account_password():
 def account_delete():
     if g.account_role == "operator":
         abort(403)
+    limit_attempts("password", g.account["id"], 10)
     if not check_password_hash(g.account["password_hash"], request.form.get("password", "")) or request.form.get("confirm") != "DELETE":
         raise DesignError("Enter your password and type DELETE to confirm.")
     account_id = g.account["id"]
@@ -522,7 +563,7 @@ def design_view(row, order_id=None, exact=False, route="pickup", product_key=DEF
         "order": order_id, "loaded": bool(row), "exact": exact, "route": route, "drafts": drafts,
         "reviewKey": session.setdefault("review_key", secrets.token_urlsafe(16)),
         "shippingRegion": order_delivery["shipping_region"] if order_delivery else None,
-        "deliveryAddress": order_delivery["delivery_address"] if order_delivery else None,
+        "deliverySnapshot": json.loads(order_delivery["address_snapshot"]) if order_delivery and order_delivery["address_snapshot"] else None,
         "authenticated": bool(g.account), "explicitProduct": "product" in request.args,
         "draftProduct": next(iter(drafts), None), "claimBrowserDrafts": session.get("claim_browser_drafts", False),
         "accountRequired": url_for("register"), "draftUrl": url_for("save_draft"),
@@ -535,9 +576,7 @@ def story():
     editor = {key: request.args[key] for key in ("design", "order", "product") if request.args.get(key)}
     if editor:
         return redirect(url_for("studio", **editor))
-    rules = s.workspace_rules_for(db(), session["buyer"])
-    return render_template("story.html", page="story", brand_origin=public_origin or "https://sadustudio.falak.me",
-                           samples={key: starter(rules, key) for key in PRODUCTS})
+    return render_template("story.html", page="story", brand_origin=public_origin or "https://sadustudio.falak.me")
 
 
 @app.get("/studio")
@@ -742,24 +781,19 @@ def advance_studio():
     return {"completed": stage, "proof": proof}
 
 
+def save_snapshot(order_id, route, payload):
+    snapshot = encode(validate_delivery(dict(payload))[0]) if route != "pickup" else None
+    db().execute("UPDATE orders SET address_snapshot=? WHERE id=?", (snapshot, order_id))
+
+
 @app.post("/api/quote-requests")
 def request_quote():
     require("buyer")
     payload = body()
-    route = payload.get("route", "pickup")
-    if not isinstance(route, str) or route not in ROUTES:
-        raise DesignError("Choose a fulfilment route.")
-    address = payload.get("address", "")
-    if not isinstance(address, str) or len(address.strip()) > 500:
-        raise DesignError("Enter a valid delivery address.")
-    address = address.strip()
-    if route in {"uae", "international"} and not address:
-        raise DesignError("Enter a delivery address.")
-    region = payload.get("shipping_region") if route == "international" else None
-    if route == "international" and region not in SHIPPING_BASE:
+    payload.setdefault("route", "pickup")
+    route, address, region = parse_delivery(payload)
+    if route == "international" and payload.get("shipping_region", region) != region:
         raise DesignError("Choose an international shipping region.")
-    if route == "pickup":
-        address = ""
     submission_key = payload.get("submission_key")
     if submission_key is not None and (not isinstance(submission_key, str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", submission_key)):
@@ -800,6 +834,7 @@ def request_quote():
                           s.now(), submission_key, address or None, region))
             s.change(db(), order_id, "eligible", "buyer", "Design request submitted.")
             s.allocate(db(), order_id)
+        save_snapshot(order_id, route, payload)
     return {"url": url_for("order", order_id=order_id)}
 
 
@@ -878,7 +913,8 @@ def maker_earnings():
     requested = db().execute("SELECT COALESCE(SUM(amount), 0) FROM cashout_requests WHERE maker = ? AND status IN ('pending', 'paid')", (maker["id"],)).fetchone()[0] if not workspace else 0
     return render_template("weaver_earnings.html", page="maker_earnings", maker=maker,
                            earnings=with_products(rows), total=credit, expected=expected, bank=bank, pending=pending,
-                           available=max(0, credit - requested), can_cashout=not workspace)
+                           paid_total=db().execute("SELECT COALESCE(SUM(amount),0) FROM cashout_requests WHERE maker=? AND status='paid'", (maker["id"],)).fetchone()[0],
+                           available=max(0, credit - requested), can_cashout=not workspace and app.config["PAYOUTS_ENABLED"])
 
 
 @app.post("/maker/name")
@@ -898,6 +934,8 @@ def update_maker_name():
 
 @app.post("/maker/bank-details")
 def save_bank_details():
+    if not app.config["PAYOUTS_ENABLED"]:
+        abort(403)
     require("maker")
     if g.account_role != "maker":
         abort(403)
@@ -921,6 +959,8 @@ def save_bank_details():
 
 @app.post("/maker/cashout")
 def request_cashout():
+    if not app.config["PAYOUTS_ENABLED"]:
+        abort(403)
     require("maker")
     if g.account_role != "maker":
         abort(403)
@@ -989,10 +1029,8 @@ def operator():
     workspace = session["buyer"]
     rows = db().execute("SELECT * FROM orders ORDER BY created DESC").fetchall()
     makers = s.registered_makers(db())
-    example = PRODUCTS["bookmark"]
     return render_template("dashboard.html", page="operator", rows=with_products(rows),
                            rules=s.workspace_rules_for(db(), workspace),
-                           scenario_components=quote_components(example, example["item"], example["payout"]),
                            loads=[(maker, s.usage(db(), maker, s.now())) for maker in makers])
 
 
@@ -1053,6 +1091,7 @@ def order(order_id):
     delivery_estimate = shipping_fee(row["route"], item=product["item"], region=row["shipping_region"] or "world")
     return render_template("order.html", page="commission", row=row, events=events, offer=offer, quote=quote,
                            record=record, recipe=recipe, product=product, item=product["item"],
+                           previous_quote=db().execute("SELECT * FROM quotes WHERE order_id=? ORDER BY version DESC LIMIT 1 OFFSET 1", (order_id,)).fetchone(),
                            delivery=delivery_estimate,
                            photo_available=marketplace_services.has_photo(db(), order_id))
 
@@ -1088,7 +1127,7 @@ def review_action(row, action):
         if recipe["inscription"] and request.form.get("proof") != "yes":
             raise DesignError("Confirm that the woven inscription proof was reviewed.")
         db().execute("UPDATE orders SET review_note = NULL WHERE id = ?", (order_id,))
-        s.change(db(), order_id, "eligible", "operator", note() or "Design reviewed for the demo.")
+        s.change(db(), order_id, "eligible", "operator", note() or "Design reviewed by Operations.")
         s.allocate(db(), order_id)
     elif action == "changes":
         expect(state, "review", "offer_accepted", "quote_issued", "offer_open", "waitlisted")
@@ -1127,10 +1166,10 @@ def maker_action(row, action):
             delivery = shipping_fee(row["route"], product["item"], row["shipping_region"] or "world")
             components = quote_components(product, product["item"], offer["payout"])
             s.issue_quote(db(), s.order_row(db(), order_id), product["item"], delivery,
-                          "Standard marketplace pricing", components)
+                          "Standard marketplace pricing", components, actor="system")
             s.change(db(), order_id, "checkout_ready", "system", "The accepted design and standard price are ready for checkout.")
         elif action == "accept":
-            s.change(db(), order_id, "offer_accepted", "maker", "The demo maker confirmed availability.")
+            s.change(db(), order_id, "offer_accepted", "maker", "The weaver confirmed availability.")
         else:
             db().execute("INSERT INTO events (order_id, at, actor, state, note) VALUES (?, ?, 'maker', 'offer_open', ?)",
                          (order_id, s.now(), "A weaver declined the request."))
@@ -1153,7 +1192,7 @@ def maker_action(row, action):
                          (secrets.token_urlsafe(22), order_id, s.now()))
             s.change(db(), order_id, "ready_handover", "maker", "The weaver completed the product and submitted the finishing checks.")
         else:
-            s.change(db(), order_id, "quality", "maker", "Submitted for demo quality review.")
+            s.change(db(), order_id, "quality", "maker", "Submitted for quality review.")
     elif action == "handover":
         expect(state, "ready_handover")
         if row["route"] == "pickup":
@@ -1161,9 +1200,15 @@ def maker_action(row, action):
                          (secrets.token_hex(3).upper(), order_id))
             s.change(db(), order_id, "ready_pickup", "maker", "The finished product is ready for customer pickup.")
         else:
-            db().execute("UPDATE orders SET shipment_reference = COALESCE(shipment_reference, ?) WHERE id = ?",
-                         (order_id[:8].upper(), order_id))
-            s.change(db(), order_id, "dispatched", "system", "Simulated courier collection arranged.")
+            carrier = request.form.get("carrier", "").strip()
+            tracking = request.form.get("tracking", "").strip()
+            if (not carrier or not tracking or len(carrier) > 80 or len(tracking) > 100
+                    or not (carrier + tracking).isprintable()):
+                raise DesignError("Enter the carrier and tracking reference from the shipment receipt.")
+            db().execute("UPDATE orders SET shipment_reference=?, carrier=? WHERE id=?",
+                         (tracking, carrier, order_id))
+            s.change(db(), order_id, "dispatched", "maker", "The weaver recorded dispatch.")
+
 
 
 def fulfilment_action(row, action):
@@ -1171,26 +1216,73 @@ def fulfilment_action(row, action):
     if action == "quality_pass":
         expect(state, "quality")
         if request.form.get("inspection") != "yes":
-            raise DesignError("Confirm the demo inspection before issuing provenance.")
+            raise DesignError("Confirm the inspection before issuing provenance.")
         db().execute("INSERT INTO records (token, order_id, issued) VALUES (?, ?, ?)",
                      (secrets.token_urlsafe(22), order_id, s.now()))
-        s.change(db(), order_id, "dispatch_ready", "operator", "Demo inspection passed and provenance issued.")
+        s.change(db(), order_id, "dispatch_ready", "operator", "Inspection passed and provenance issued.")
     elif action == "rework":
         expect(state, "quality")
         s.change(db(), order_id, "weaving", "operator", note(required=True))
     elif action == "dispatch":
         expect(state, "dispatch_ready")
-        s.change(db(), order_id, "dispatched", "operator", "Demo dispatch or pickup recorded.")
+        s.change(db(), order_id, "dispatched", "operator", "Dispatch or pickup recorded.")
     elif action == "deliver":
         expect(state, "dispatched")
-        s.change(db(), order_id, "delivered", "operator", "Demo delivery recorded.")
+        s.change(db(), order_id, "delivered", "operator", "Delivery recorded.")
         _credit_earnings(row)
     elif action == "revoke":
         record = db().execute("SELECT * FROM records WHERE order_id = ?", (order_id,)).fetchone()
         if not record or record["revoked"]:
             abort(409)
         db().execute("UPDATE records SET revoked = ? WHERE order_id = ?", (s.now(), order_id))
-        s.change(db(), order_id, state, "operator", "Demo provenance revoked.")
+        s.change(db(), order_id, state, "operator", "Public record revoked.")
+
+
+@app.post("/orders/<order_id>/revise-price")
+def revise_price(order_id):
+    require("maker")
+    with s.write(db()):
+        row = scoped_order(order_id)
+        offer = s.live_offer(db(), order_id, session.get("maker"))
+        if not row["marketplace"] or not offer or offer["state"] != "accepted":
+            abort(403)
+        expect(row["state"], "checkout_ready", "payment_failed")
+        quote = s.latest_quote(db(), order_id)
+        if request.form.get("quote") != quote["id"] or quote["expires"] <= s.now():
+            abort(409, "The offer changed or expired.")
+        item = money("item")
+        payout = offer["payout"] + item - quote["item"]
+        if item == quote["item"] or payout <= 0:
+            raise DesignError("Choose a different price that covers the costs and your work.")
+        components = {key: quote[key] for key in ("materials", "packaging", "coordination_fee")}
+        components["maker_payout"] = payout
+        delivery = shipping_fee(row["route"], item, row["shipping_region"] or "world")
+        s.issue_quote(db(), row, item, delivery, note(required=True), components, actor="maker")
+        db().execute("UPDATE offers SET payout=? WHERE id=?", (payout, offer["id"]))
+        s.change(db(), order_id, "checkout_ready", "maker", "Revised price sent for customer approval.")
+    return redirect(url_for("order", order_id=order_id), code=303)
+
+
+@app.post("/orders/<order_id>/fulfilment/<action>")
+def fulfilment_issue(order_id, action):
+    require("maker", "operator", "buyer")
+    if action not in ("report", "resolve"):
+        abort(404)
+    with s.write(db()):
+        row = scoped_order(order_id)
+        if not row["marketplace"]:
+            abort(404)
+        expect(row["state"], "ready_handover", "ready_pickup", "dispatched")
+        if bool(row["fulfilment_issue"]) != (action == "resolve"):
+            abort(409)
+        actor = session["role"]
+        if action == "resolve" and actor != "operator":
+            abort(403)
+        detail = note(required=True)
+        db().execute("UPDATE orders SET fulfilment_issue=? WHERE id=?",
+                     (detail if action == "report" else None, order_id))
+        s.change(db(), order_id, row["state"], actor, f"Fulfilment {action}: {detail}")
+    return redirect(url_for("order", order_id=order_id), code=303)
 
 
 @app.post("/orders/<order_id>/<action>")
@@ -1217,6 +1309,10 @@ def command(order_id, action):
     with s.write(db()):
         row = scoped_order(order_id)
         state = row["state"]
+        if row["fulfilment_issue"] and action in {"handover", "confirm_delivery", "confirm_pickup", "deliver"}:
+            abort(409, "Resolve the fulfilment issue before continuing.")
+        if row["marketplace"] and action in {"deliver", "dispatch"}:
+            abort(409)
         if action in {"review", "changes", "retry"}:
             review_action(row, action)
         elif action in maker_actions:
@@ -1252,7 +1348,7 @@ def command(order_id, action):
             quote = s.latest_quote(db(), order_id)
             if (quote["id"] != request.form.get("quote") or quote["revision"] != row["revision"]
                     or quote["expires"] <= s.now() or request.form.get("assent") != "yes"):
-                abort(409, "Confirm the current design, quote and demo terms.")
+                abort(409, "Confirm the current design, quote and commission terms.")
             recipe = json.loads(s.revision(db(), row["design"], row["revision"])["recipe"])
             validate(recipe, s.workspace_rules_for(db(), row["buyer"]))
             db().execute("UPDATE orders SET accepted_quote = ? WHERE id = ?", (quote["id"], order_id))
@@ -1279,7 +1375,7 @@ def checkout(order_id):
     is_json = request.is_json
     result = payload.get("payment_result", "success")
     if not isinstance(result, str) or result not in {"success", "failed", "cancelled"}:
-        abort(400, "Choose a supported demo payment result.")
+        abort(400, "Choose a supported simulated payment result.")
     with s.write(db()):
         row = scoped_order(order_id)
         if not row["marketplace"]:
@@ -1290,22 +1386,11 @@ def checkout(order_id):
                 return {"state": "paid", "reference": existing["reference"].removeprefix("DEMO-"), "url": url_for("order", order_id=order_id)}
             return redirect(url_for("order", order_id=order_id))
         expect(row["state"], "checkout_ready", "payment_failed")
-        route = payload.get("route", row["route"])
-        if not isinstance(route, str) or route not in ROUTES:
-            raise DesignError("Choose a supported delivery or pickup option.")
-        address = payload.get("address", "")
-        if not isinstance(address, str):
-            raise DesignError("Enter a valid delivery address.")
-        address = address.strip()
-        if route in {"uae", "international"} and not address:
+        route, address, region = row["route"], row["delivery_address"], row["shipping_region"]
+        if any(key in payload for key in ("address", "route", "shipping_region")):
+            route, address, region = parse_delivery(dict(payload))
+        if route != "pickup" and not address:
             raise DesignError("Enter a delivery address.")
-        if len(address) > 500:
-            raise DesignError("Keep the delivery address under 500 characters.")
-        if route == "pickup":
-            address = ""
-        region = payload.get("shipping_region") if route == "international" else None
-        if route == "international" and region not in SHIPPING_BASE:
-            raise DesignError("Choose an international shipping region.")
         quote = s.latest_quote(db(), order_id)
         if quote["expires"] <= s.now():
             db().execute("UPDATE offers SET state='released' WHERE order_id=? AND state='accepted'", (order_id,))
@@ -1315,22 +1400,29 @@ def checkout(order_id):
             flash(tr("The checkout window expired. We will find another available weaver.",
                      "انتهت مهلة إتمام الطلب. سنبحث عن حرفية متاحة أخرى."))
             return redirect(url_for("order", order_id=order_id))
-        delivery_fee = shipping_fee(route, quote["item"], region)
-        db().execute("UPDATE orders SET route = ?, delivery_address = ?, shipping_region = ? WHERE id = ?", (route, address or None, region, order_id))
-        if quote["delivery"] != delivery_fee:
-            components = {key: quote[key] for key in ("maker_payout", "materials", "packaging", "coordination_fee")}
-            s.issue_quote(db(), row, quote["item"], delivery_fee, quote["note"], components)
-            s.change(db(), order_id, "checkout_ready", "system", "Delivery choice updated; confirm the revised total before paying.")
-            quote = s.latest_quote(db(), order_id)
-        amount = quote["item"] + delivery_fee
+        # A stale checkout must not replace the current delivery snapshot.
         approved_total = payload.get("approved_total")
-        if (payload.get("quote") != quote["id"] or isinstance(approved_total, bool)
-                or not str(approved_total or "").isdecimal() or int(approved_total) != amount):
+        amount = quote["item"] + quote["delivery"]
+        current = (payload.get("quote") == quote["id"] and not isinstance(approved_total, bool)
+                   and str(approved_total) == str(amount))
+        if current and ("address" in payload or route != row["route"]):
+            delivery_fee = (quote["delivery"] if (route, region) == (row["route"], row["shipping_region"])
+                            else shipping_fee(route, quote["item"], region))
+            save_snapshot(order_id, route, payload)
+            db().execute("UPDATE orders SET route=?, delivery_address=?, shipping_region=? WHERE id=?",
+                         (route, address or None, region, order_id))
+            if quote["delivery"] != delivery_fee:
+                components = {key: quote[key] for key in ("maker_payout", "materials", "packaging", "coordination_fee")}
+                s.issue_quote(db(), row, quote["item"], delivery_fee, quote["note"], components, actor="system")
+                s.change(db(), order_id, "checkout_ready", "system", "Delivery choice updated. Review the new total.")
+                quote = s.latest_quote(db(), order_id)
+                current = False
+        if not current:
             if is_json:
-                return {"state": "approval_required", "quote": quote["id"], "total": amount,
-                        "item": quote["item"], "delivery": delivery_fee}
-            flash(tr("Your delivery choice changed the total. Review the updated amount, then confirm again.",
-                     "غيّر خيار التوصيل المبلغ الإجمالي. راجع المبلغ المحدّث ثم أكّد مجدداً."))
+                return {"state": "approval_required", "quote": quote["id"], "total": quote["item"] + quote["delivery"],
+                        "item": quote["item"], "delivery": quote["delivery"]}
+            flash(tr("Review the current quote and total before paying.",
+                     "راجع عرض السعر والإجمالي الحالي قبل الدفع."))
             return redirect(url_for("order", order_id=order_id))
         reference = secrets.token_hex(5).upper()
         db().execute("INSERT INTO demo_payments VALUES (?, ?, 'simulated', ?, ?, ?, ?)",
@@ -1404,3 +1496,5 @@ import marketplace_services
 with app.app_context():
     marketplace_services.initialize(db())
 marketplace_services.register(app, db, scoped_order)
+
+init_addresses(app, db)

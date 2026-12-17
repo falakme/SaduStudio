@@ -11,12 +11,12 @@
 
 {% macro payment_status(row) -%}
   {%- if row.payment_state == 'success' -%}
-    {{ tr('Test payment confirmed','تم تأكيد الدفع التجريبي') }}
+    {{ tr('Order confirmed','تم تأكيد الطلب') }}
   {%- elif row.state == 'canceled' -%}
     {{ tr('Closed without payment','أُغلق دون دفع') }}
   {%- elif row.marketplace -%}
-    {{ tr('No test payment yet','لم يتم الدفع التجريبي بعد') }}
+    {{ tr('No payment yet','لم يتم الدفع بعد') }}
   {%- else -%}
-    {{ tr('Demo · no payment required','عرض تجريبي دون دفع') }}
+    {{ tr('No payment required','لا يلزم الدفع') }}
   {%- endif -%}
 {%- endmacro %}

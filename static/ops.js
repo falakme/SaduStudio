@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let matches = 0;
     for (const {node, text} of orders) {
       const matchesStage = stage.value === 'exception'
-        ? ['payment_failed', 'waitlisted', 'changes'].includes(node.dataset.state)
+        ? ['payment_failed', 'waitlisted', 'changes', 'handover_hold'].includes(node.dataset.state)
         : stage.value === 'all' || stage.value === node.dataset.queue;
       node.hidden = !matchesStage || !text.includes(query);
       if (!node.hidden) matches++;

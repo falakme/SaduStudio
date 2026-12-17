@@ -6,6 +6,7 @@
 {% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='order.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='weaver.css') }}"><script id="order-weave" type="application/json">{{ {'recipe':recipe,'colors':colors}|tojson }}</script><script src="{{ url_for('static',filename='weave.js') }}" defer></script><script src="{{ url_for('static',filename='weaver-order.js') }}" defer></script>{% endblock %}
 {% block content %}
 {% set pending = offer and offer.state == 'open' %}
+{% set may_revise = row.marketplace and account_role == 'maker' and offer and offer.state == 'accepted' and quote and row.state in ['checkout_ready', 'payment_failed'] %}
 <div class="weaver-page weaver-order">
   <a class="weaver-back" href="{{ url_for('seller') }}">{{ icon('arrow',17) }} {{ tr('Back to my work','العودة إلى أعمالي') }}</a>
   <header class="weaver-order-head"><p class="weaver-eyebrow">{{ tr('NEW REQUEST','طلب جديد') if pending else tr('YOUR WEAVING WORK','عمل النسج') }}</p><h1>{{ tr(product.name,product.ar) }}</h1><p>{{ tr('Order','الطلب') }} <bdi>{{ row.id[:8]|upper }}</bdi></p></header>
@@ -15,6 +16,22 @@
       <li><svg aria-hidden="true" width="18" height="18"><circle cx="9" cy="9" r="8" stroke="#0003" fill="{{ colors[color][2] }}"/></svg> {{ tr(colors[color][0],colors[color][1]) }}</li>
       {% endfor %}
     </ul>
+    <details class="weave-spec">
+      <summary>{{ tr('Pattern sequence','ترتيب الزخارف') }}</summary>
+      <ol>
+        {% for band in recipe.bands %}
+          <li>
+            {% if recipe.inscription and recipe.inscription_band == loop.index0 %}
+              {{ tr('Woven text','كتابة منسوجة') }}
+            {% else %}
+              {{ tr(motifs[band.motif].name,motifs[band.motif].ar) }} × <bdi>{{ band.repeat }}</bdi>
+              {% if band.mirror %} · {{ tr('Mirrored','معكوس') }}{% endif %}
+            {% endif %}
+             · {{ tr(*colors[recipe.palette[band.color]][:2]) }}
+          </li>
+        {% endfor %}
+      </ol>
+    </details>
     <button type="button" id="inspect-design" class="button outlined">{{ icon('zoom-in',18) }} {{ tr('View details','عرض التفاصيل') }}</button>
   </div></section>
   <dialog id="design-detail" aria-labelledby="inspect-title">
@@ -27,14 +44,34 @@
            data-weave-error="{{ tr('Preview unavailable','المعاينة غير متاحة') }}"><p role="status">{{ tr('Loading…','جارٍ التحميل…') }}</p></div>
     {% endfor %}
   </dialog>
-  <section class="weaver-order-terms"><div><span>{{ tr('Estimated work','الوقت المتوقع') }}</span><strong>{{ offer.hours if offer else '—' }} {{ tr('hour','ساعة') if offer and offer.hours == 1 else tr('hours','ساعات') }}</strong></div><div><span>{{ tr('Your compensation','مقابلك') }}</span><strong><bdi>{{ aed(offer.payout) if offer else '—' }}</bdi></strong></div>{% if pending %}<div><span>{{ tr('Estimated item price','سعر القطعة التقديري') }}</span><strong><bdi>{{ aed(item) }}</bdi></strong></div>{% endif %}</section>
-  {% if pending %}<section class="weaver-action-panel"><h2>{{ tr('Can you make this design?','هل يمكنك نسج هذا التصميم؟') }}</h2><p>{{ tr('Accepting reserves your time. Wait for the customer to complete test payment before weaving.', 'قبول الطلب يحجز وقتك. انتظري إتمام العميل للدفع التجريبي قبل النسج.') if row.marketplace else tr('Check the pattern, size and time estimate before deciding.', 'راجعي النقشة والمقاس والوقت قبل اتخاذ القرار.') }}</p><p class="offer-deadline">{{ tr('Please reply by','يرجى الرد قبل') }} · <bdi dir="ltr">{{ date(offer.expires) }}</bdi></p><div class="weaver-action-buttons">{{ postform('accept') }}<input type="hidden" name="offer" value="{{ offer.id }}"><button class="weaver-primary">{{ tr('Accept request','أقبل الطلب') }}</button></form>{{ postform('decline') }}<input type="hidden" name="offer" value="{{ offer.id }}"><button class="weaver-decline">{{ tr('Cannot take this work','لا أستطيع قبول العمل') }}</button></form></div><details class="weaver-revision"><summary>{{ tr('Ask for a design change','اطلبي تعديل التصميم') }}</summary>{{ postform('maker_changes') }}<input type="hidden" name="offer" value="{{ offer.id }}"><label>{{ tr('What should the customer change?','ما التعديل المطلوب؟') }}<textarea name="note" maxlength="300" required></textarea></label><button class="weaver-secondary">{{ tr('Send request','أرسلي الطلب') }}</button></form></details></section>
+  <section class="weaver-order-terms"><div><span>{{ tr('Estimated work','الوقت المتوقع') }}</span><strong>{{ offer.hours if offer else '—' }} {{ tr('hour','ساعة') if offer and offer.hours == 1 else tr('hours','ساعات') }}</strong></div><div><span>{{ tr('Your compensation','مقابلك') }}</span><strong><bdi>{{ aed(quote.maker_payout if may_revise else offer.payout) if offer else '—' }}</bdi></strong></div>{% if pending %}<div><span>{{ tr('Estimated item price','سعر القطعة التقديري') }}</span><strong><bdi>{{ aed(item) }}</bdi></strong></div>{% endif %}</section>
+  {% if pending %}<section class="weaver-action-panel"><h2>{{ tr('Can you make this design?','هل يمكنك نسج هذا التصميم؟') }}</h2><p>{{ tr('Accepting reserves your time. Begin weaving only when the order is ready to start.', 'قبول الطلب يحجز وقتك. انتظري إشعار الجاهزية قبل بدء النسج.') if row.marketplace else tr('Check the pattern, size and time estimate before deciding.', 'راجعي النقشة والمقاس والوقت قبل اتخاذ القرار.') }}</p><p class="offer-deadline">{{ tr('Please reply by','يرجى الرد قبل') }} · <bdi dir="ltr">{{ date(offer.expires) }}</bdi></p><div class="weaver-action-buttons">{{ postform('accept') }}<input type="hidden" name="offer" value="{{ offer.id }}"><button class="weaver-primary">{{ tr('Accept request','أقبل الطلب') }}</button></form>{{ postform('decline') }}<input type="hidden" name="offer" value="{{ offer.id }}"><button class="weaver-decline">{{ tr('Cannot take this work','لا أستطيع قبول العمل') }}</button></form></div><details class="weaver-revision"><summary>{{ tr('Ask for a design change','اطلبي تعديل التصميم') }}</summary>{{ postform('maker_changes') }}<input type="hidden" name="offer" value="{{ offer.id }}"><label>{{ tr('What should the customer change?','ما التعديل المطلوب؟') }}<textarea name="note" maxlength="300" required></textarea></label><button class="weaver-secondary">{{ tr('Send request','أرسلي الطلب') }}</button></form></details></section>
   {% elif role == 'maker' %}
   {% if inspection %}<div aria-live="polite">{% include "inspection.html" %}</div>{% endif %}
   <section class="weaver-action-panel"><h2>{{ tr('Your next step','خطوتك التالية') }}</h2>
     {% if row.state in ['checkout_ready','payment_failed'] %}
-    <p>{{ tr('The customer needs to confirm delivery or pickup and complete test payment. Wait for confirmation before starting.', 'على العميل تأكيد التوصيل أو الاستلام وإتمام الدفع التجريبي. انتظري التأكيد قبل بدء النسج.') }}</p>
+    <p>{{ tr('Wait for the customer to confirm the quote and complete checkout before weaving.', 'انتظري موافقة العميل على العرض وإتمام الطلب قبل بدء النسج.') }}</p>
     {% if quote %}<p>{{ tr('Quote expires','ينتهي العرض في') }} · <bdi dir="ltr">{{ date(quote.expires) }}</bdi></p>{% endif %}
+    {% if may_revise %}
+      <details id="maker-quote-edit" class="weaver-revision">
+        <summary>{{ tr('Revise the item price','تعديل سعر القطعة') }}</summary>
+        <form id="revise-price" method="post" action="{{ url_for('revise_price',order_id=row.id) }}"
+              data-item="{{ quote.item }}" data-payout="{{ quote.maker_payout }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="quote" value="{{ quote.id }}">
+          <p>{{ tr('Current item price','سعر القطعة الحالي') }} · <bdi>{{ aed(quote.item) }}</bdi></p>
+          <p id="quote-impact">{{ tr('The change applies directly to your compensation. The customer must approve the revised quote before work begins.', 'يتغيّر مقابلك بمقدار التعديل نفسه. يجب أن يوافق العميل على العرض المعدّل قبل بدء العمل.') }}</p>
+          <label>{{ tr('New item price in whole dirhams','سعر القطعة الجديد بالدرهم دون كسور') }}
+            <input type="number" name="item" dir="ltr" step="1" min="{{ [1,(quote.item-quote.maker_payout)//100 + 1]|max }}" max="100000" inputmode="numeric" aria-describedby="quote-impact" required>
+          </label>
+          <p>{{ tr('Revised compensation','المقابل بعد التعديل') }} · <output aria-live="polite"><bdi>—</bdi></output></p>
+          <label>{{ tr('Explain the change to your customer','اشرحي للعميل سبب التعديل') }}
+            <textarea name="note" dir="auto" maxlength="300" required></textarea>
+          </label>
+          <button class="weaver-secondary">{{ tr('Send revised quote','أرسلي العرض المعدّل') }}</button>
+        </form>
+      </details>
+    {% endif %}
     {% elif row.state in ['ready','paid'] %}<p>{{ tr('The customer confirmed this design. When you are ready, begin weaving.', 'أكد العميل التصميم. ابدئي النسج عندما تكونين مستعدة.') }}</p><a class="weaver-secondary" href="{{ url_for('work_order',order_id=row.id) }}">{{ tr('Open weaving worksheet','افتحي ورقة النسج') }}</a>{{ postform('start') }}<button class="weaver-primary">{{ tr('Start weaving','ابدئي النسج') }}</button></form>
     {% elif row.state == 'weaving' %}<p>{{ tr('Use the worksheet as your guide. When finished, check the piece and add a photo before marking it complete.', 'استخدمي ورقة العمل كدليل. بعد الانتهاء افحصي القطعة وأضيفي صورة قبل تسجيل اكتمالها.') }}</p><div class="weaver-work-actions"><a class="weaver-primary" href="{{ url_for('work_order',order_id=row.id) }}">{{ tr('Open weaving worksheet','افتحي ورقة النسج') }}</a><a class="weaver-secondary" href="{{ url_for('market.photo_form',order_id=row.id) }}">{{ tr('Replace photo','استبدلي الصورة') if photo_available else tr('Add finished piece photo','أضيفي صورة القطعة المكتملة') }}</a></div>{% if not inspection %}<div class="weaver-checklist"><strong>{{ tr('Before you finish','قبل الإكمال') }}</strong><ul><li>{{ tr('Check the size and edges','تحققي من المقاس والحواف') }}</li><li>{{ tr('Check colours and pattern','تحققي من الألوان والنقشة') }}</li><li>{{ tr('Check any woven name','تحققي من الاسم المنسوج') }}</li></ul></div>{% endif %}{{ postform('finish') }}{% if row.marketplace %}
     <h3>{{ tr('Manual finishing checks','فحص التشطيب اليدوي') }}</h3>
@@ -43,15 +80,32 @@
     {% elif row.state == 'delivered' %}<p>{{ tr('The customer confirmed receipt. Find this piece in your earnings.', 'أكّد العميل الاستلام. ستجدين القطعة في سجل أرباحك.') }}</p><a class="weaver-secondary" href="{{ url_for('maker_earnings') }}">{{ tr('View earnings','عرض الأرباح') }}</a>
     {% elif row.state == 'ready_pickup' %}<p>{{ tr('Waiting for the customer to confirm pickup.', 'بانتظار تأكيد العميل استلام القطعة.') }}</p>
     {% elif row.state == 'dispatched' %}<p>{{ tr('Handover recorded. The customer confirms receipt next.', 'سُجّل التسليم. ننتظر تأكيد العميل للاستلام.') if row.marketplace else tr('The studio will record delivery.', 'سيسجّل الاستوديو التسليم.') }}</p>
+    {% if row.carrier %}<p><bdi>{{ row.carrier }}</bdi> · <bdi dir="ltr">{{ row.shipment_reference }}</bdi></p>{% endif %}
     {% elif row.state in ['quality','dispatch_ready'] %}<p>{{ tr('The studio handles quality review and delivery.', 'يتولى الاستوديو مراجعة الجودة والتسليم.') }}</p>
     {% elif row.state == 'ready_handover' %}
-    <p>{{ tr('Confirm the piece is ready for pickup in Liwa. The customer will receive a pickup code.', 'أكّدي جاهزية القطعة للاستلام في ليوا. سيحصل العميل على رمز الاستلام.') if row.route == 'pickup' else tr('Confirm the simulated courier handover. The customer will receive a tracking reference.', 'أكّدي التسليم التجريبي لشركة الشحن. سيحصل العميل على رقم تتبع.') }}</p>
-    {% if row.marketplace and row.state == 'ready_handover' %}{{ postform('handover') }}<button class="weaver-primary">{{ tr('Confirm handover','أكّدي التسليم') }}</button></form>{% endif %}
+    {% if row.fulfilment_issue %}
+      <p>{{ tr('Handover is on hold. Resolve the delivery issue first.', 'التسليم معلّق. عالجي مشكلة التوصيل أولاً.') }}</p>
+    {% elif row.marketplace %}
+      {{ postform('handover') }}
+      {% if row.route == 'pickup' %}
+        <p>{{ tr('Confirm the piece is ready for pickup in Liwa. The customer will receive a pickup code.', 'أكّدي جاهزية القطعة للاستلام في ليوا. سيحصل العميل على رمز الاستلام.') }}</p>
+      {% else %}
+        <div class="shipment-entry">
+          <h3>{{ tr('Ship to','عنوان التوصيل') }}</h3>
+          <address dir="auto">{{ row.delivery_address }}</address>
+          <p>{{ tr('Arrange delivery directly with your carrier. After dispatch, enter both details from the receipt to share them with the customer.', 'رتّبي التوصيل مع شركة الشحن مباشرة. بعد الإرسال، أدخلي البيانات من إيصال الشحن لمشاركتها مع العميل.') }}</p>
+          <label>{{ tr('Carrier','شركة الشحن') }}<input name="carrier" dir="auto" maxlength="80" required></label>
+          <label>{{ tr('Tracking reference','رقم التتبع') }}<input name="tracking" dir="ltr" maxlength="100" required></label>
+        </div>
+      {% endif %}
+      <button class="weaver-primary">{{ tr('Confirm handover','أكّدي التسليم') }}</button>
+      </form>
+    {% endif %}
     {% else %}<p>{{ tr('This request is waiting for the customer or studio to take the next step.', 'هذا الطلب بانتظار الخطوة التالية من العميل أو الاستوديو.') }}</p>{% endif %}
     {% if row.marketplace and account_role == "maker" %}<a class="weaver-secondary" href="{{ url_for('market.thread',order_id=row.id) }}">{{ tr('Message customer','راسلي العميل') }}</a>{% endif %}
   </section>{% endif %}
   <section class="weaver-simple-status"><h2>{{ tr('Progress','التقدم') }}</h2><p>{{ tr({'checkout_ready':'Waiting for checkout','payment_failed':'Waiting for checkout','ready':'Ready to begin','paid':'Ready to begin','weaving':'Weaving in progress','quality':'Completed by you','ready_handover':'Ready for handover','ready_pickup':'Ready for customer pickup','dispatched':'Handed over','delivered':'Delivered','offer_open':'Waiting for your reply'}.get(row.state,'In progress'),{'checkout_ready':'بانتظار إتمام الطلب','payment_failed':'بانتظار إتمام الطلب','ready':'جاهز للبدء','paid':'جاهز للبدء','weaving':'النسج جارٍ','quality':'اكتمل عملك','ready_handover':'جاهز للتسليم','ready_pickup':'جاهز للاستلام','dispatched':'تم التسليم للناقل','delivered':'تم التوصيل','offer_open':'بانتظار ردك'}.get(row.state,'قيد التنفيذ')) }}</p></section>
   {% if row.marketplace %}<a class="weaver-secondary" href="{{ url_for('market.support',order_id=row.id) }}">{{ tr('Get help with this order','احصلي على مساعدة بهذا الطلب') }}</a>{% endif %}
-  <p class="weaver-demo-note">{{ payment_status(row) }} · {{ tr('Compensation is simulated and credited after receipt.', 'المقابل تجريبي ويُسجّل بعد تأكيد الاستلام.') }}</p>
+  <p class="weaver-demo-note">{{ payment_status(row) }} · {{ tr('Compensation is credited after receipt.', 'يُسجّل المقابل بعد تأكيد الاستلام.') }}</p>
 </div>
 {% endblock %}

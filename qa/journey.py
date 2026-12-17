@@ -90,6 +90,9 @@ def review(page, inscription=None):
     expect(page.locator("#request-product")).to_have_text(page.locator("#product-name").inner_text())
     expect(page.locator("#request-total")).to_contain_text(page.locator("#product-price").inner_text())
     expect(page.locator("#review-yarns li")).to_have_count(4)
+    details = page.locator("details.review-spec")
+    if not details.evaluate("el => el.open"):
+        details.locator("summary").click()
     expect(page.locator("#review-bands li").first).to_be_visible()
     if inscription:
         expect(page.locator("#request-personalization")).to_have_text(inscription)

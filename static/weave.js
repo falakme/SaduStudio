@@ -40,7 +40,11 @@
     if (assetRevision) url.searchParams.set("v", assetRevision);
     return new Promise((resolve, reject) => {
       const image = new Image();
-      image.onload = () => resolve(image);
+      image.decoding = "async";
+      image.onload = async () => {
+        try { await image.decode(); } catch { /* Loaded images can still draw in WebKit. */ }
+        resolve(image);
+      };
       image.onerror = () => reject(new Error("Could not load " + file));
       image.src = url.href;
     });
@@ -609,11 +613,14 @@
     ctx.restore();
   }
 
-  function previewScale({width, height}, viewport) {
+  function previewScale({width, height}, viewport, studio) {
     if (!viewport) return 1;
     const fit = Math.min(viewport.width / width, viewport.height / height);
     const deviceScale = window.devicePixelRatio || 1;
-    return Math.min(Math.max(1, fit * deviceScale), Math.sqrt(maxPreviewPixels / (width * height)));
+    // Supersample reduced studio views while avoiding a full-resolution
+    // projection for every yarn edit. At zoom, render at device density.
+    const floor = studio ? Math.min(1, fit * 1.75) : 1;
+    return Math.min(Math.max(floor, fit * deviceScale), Math.sqrt(maxPreviewPixels / (width * height)));
   }
 
   function sampleAxis(start, span, count, sourceSize) {
@@ -758,30 +765,52 @@
     return {x: bounds.x + x, y: bounds.y + y, width:w, height:h};
   }
 
-  async function paint(target, recipe, colors, options = {}) {
-    const product = recipe.product || "bookmark";
+  // A flat view and a detail crop use exactly the same source and warp.
+  // Share the promise so an explicit selection can reuse work already underway.
+  function artworkFor(product, {model = false, shop = false} = {}) {
     const config = products[product];
-    const token = {};
-    renders.set(target, token);
-    target.classList.add("sample-preview");
-    const shopPhoto = options.shop && config.shopPhoto;
-    const key = options.model ? product + "-model" : shopPhoto || config.warp || product;
+    const shopPhoto = shop && config.shopPhoto;
+    const key = model ? product + "-model" : shopPhoto || config.warp || product;
     if (!maps.has(key)) {
-      const assets = options.model
+      const assets = model
         ? loadImage(key + ".webp").then(photo => [photo, modelMap(photo, product)])
         : loadMappedPhoto(shopPhoto || config.photo, key);
-      maps.set(key, assets.catch(error => {
+      maps.set(key, assets.then(([photo,map]) => ({photo,map,key})).catch(error => {
         maps.delete(key);
         throw error;
       }));
     }
-    const [photo, map] = await maps.get(key);
+    return maps.get(key);
+  }
+
+  // Decode one source at a time after first paint. A failed speculative
+  // request must never mask the normal retry on a user-initiated selection.
+  async function prepareStudio(first) {
+    if (navigator.connection?.saveData) return;
+    const order = [first, ...Object.keys(products).filter(key => key !== first)];
+    for (const product of order) {
+      for (const model of ["scarf","dress"].includes(product) ? [false,true] : [false]) {
+        await new Promise(resolve => {
+          if (window.requestIdleCallback) requestIdleCallback(resolve, {timeout: 450});
+          else setTimeout(resolve, 40);
+        });
+        try { await artworkFor(product,{model}); } catch { /* Retry on demand. */ }
+      }
+    }
+  }
+
+  async function paint(target, recipe, colors, options = {}) {
+    const product = recipe.product || "bookmark";
+    const token = {};
+    renders.set(target, token);
+    target.classList.add("sample-preview");
+    const {photo,map,key} = await artworkFor(product, options);
     if (renders.get(target) !== token) return;
     const text = (recipe.inscription || "").trim();
     const [x, y, w, h] = options.detail ? detailCrop(product, recipe, text) : [0, 0, 1, 1];
     const bounds = {x: x * photo.width, y: y * photo.height, width: w * photo.width, height: h * photo.height};
     const crop = previewCrop(bounds, recipe, options);
-    const scale = previewScale(crop, options.viewport);
+    const scale = previewScale(crop, options.viewport, target.id === "weave");
     // Rasterize the yarn pattern densely enough to resolve edges after projection.
     const textureScale = map.model && product === "dress" ? 12 : Math.max(4, Math.min(8, Math.ceil(scale * 2)));
     // During a drag only the crop changes. Reuse the current yarn artwork
@@ -796,7 +825,7 @@
         : null;
       textures = {signature, colors, plain, named, leftTrim};
     }
-    if (options.zoom > 1) zoomTextures.set(target, textures);
+    if (options.zoom > 1 || target.id === "weave") zoomTextures.set(target, textures);
     else zoomTextures.delete(target);
     const {plain, named, leftTrim} = textures;
     const width = Math.ceil(crop.width * scale);
@@ -822,7 +851,7 @@
       width: crop.width / bounds.width, height: crop.height / bounds.height
     };
   }
-  window.SaduWeave={paint, bandSwatch, patternSwatch, texture, cancel: target => renders.delete(target)};
+  window.SaduWeave={paint, prepareStudio, bandSwatch, patternSwatch, texture, cancel: target => renders.delete(target)};
 
   // Project the shop canvases during the still title hold. Skipping the
   // opening cancels its animations, so both outcomes must start rendering.

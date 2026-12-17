@@ -16,20 +16,6 @@ VIEWPORTS = (320, 390, 430, 768, 1024, 1280, 1440, 1920)
 LOCALES = ("en", "ar")
 
 
-def media_bounds(page):
-    return page.locator(".product-media").evaluate_all("""nodes => nodes.map(node => {
-      const rect = el => { const r=el.getBoundingClientRect(); return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}; };
-      const outer=rect(node), frame=node.querySelector('.product-media-frame');
-      const inner=frame ? rect(frame) : null;
-      const canvas=frame?.querySelector('canvas');
-      const img=frame?.querySelector('img');
-      const art=canvas ? rect(canvas) : img ? rect(img) : null;
-      const eps=1.5;
-      const inside=(a,b) => !a || !b || (a.x >= b.x-eps && a.y >= b.y-eps && a.right <= b.right+eps && a.bottom <= b.bottom+eps);
-      return {outer,inner,art,canvas:!!canvas,img:!!img,insideFrame:inside(art,inner),insideOuter:inside(inner,outer)&&inside(art,outer)};
-    })""")
-
-
 def assert_no_horizontal_overflow(page, width, locale):
     metrics = page.evaluate("""() => ({doc:document.documentElement.scrollWidth,body:document.body.scrollWidth, viewport:innerWidth})""")
     assert metrics["doc"] <= width and metrics["body"] <= width, f"{locale} {width}px horizontal overflow: {metrics}"
@@ -80,8 +66,7 @@ def check_opening(browser):
         return intro && Number(getComputedStyle(intro).opacity) < 0.8;
     }""", timeout=4500)
     expect(opening).to_have_count(0, timeout=2000)
-    page.locator("#sample-mode").click()
-    expect(page.locator(".product-media-frame canvas")).to_have_count(4)
+    expect(page.locator(".study-photo")).to_have_count(4)
     page.reload()
     expect(opening).to_have_count(0)
     # Returning to a section should not replay its animation.
@@ -104,8 +89,7 @@ def check_opening(browser):
     page.goto(BASE_URL + "/?intro=1")
     opening.click()
     expect(opening).to_have_count(0, timeout=1500)
-    page.locator("#sample-mode").click()
-    expect(page.locator(".product-media-frame canvas")).to_have_count(4)
+    expect(page.locator(".study-photo")).to_have_count(4)
     page.close()
 
 
@@ -129,9 +113,10 @@ def check_locale(browser, locale):
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
     else:
         expect(page.locator("html")).to_have_attribute("dir", "ltr")
-    # The campaign and the renderer are separate views with independent costs.
+    # Collection cards should work without the live renderer or YouTube.
+    expect(page.locator("#sample-mode")).to_have_count(0)
     expect(page.locator(".study-photo")).to_have_count(4)
-    expect(page.locator(".product-media")).to_have_count(0)
+    expect(page.locator(".product-media, .market-products canvas")).to_have_count(0)
     assert not page.evaluate("performance.getEntriesByType('resource').some(r => /youtube|ytimg|warp.png|weave.js/.test(r.name))")
     for width in VIEWPORTS:
         page.set_viewport_size({"width": width, "height": 900})
@@ -165,25 +150,18 @@ def check_locale(browser, locale):
         expect(frame).to_have_count(0)
     assert len(embeds) == 3
     page.set_viewport_size({"width": 1440, "height": 900})
-    page.locator("#sample-mode").click()
-    expect(page.locator("#sample-mode")).to_have_attribute("aria-pressed", "true")
+    page.evaluate("Promise.all([...document.querySelectorAll('.study-photo')].map(img => img.decode()))")
     for width in VIEWPORTS:
         page.set_viewport_size({"width": width, "height": 900})
-        page.wait_for_timeout(100)
         assert_no_horizontal_overflow(page, width, locale)
-        # Check reusable media, its frame, and whichever real image/canvas has rendered.
-        expect(page.locator(".product-media")).to_have_count(4)
-        page.wait_for_function("""() => [...document.querySelectorAll('.product-media-frame')].every(frame => frame.querySelector('canvas'))""", timeout=20000)
-        for index, result in enumerate(media_bounds(page)):
-            assert result["inner"] and result["art"], f"{locale} {width}px media {index} missing frame/art: {result}"
-            assert result["insideFrame"], f"{locale} {width}px art escapes its frame, media {index}: {result}"
-            assert result["insideOuter"], f"{locale} {width}px frame/art escapes media bounds, media {index}: {result}"
         heritage = page.locator(".market-story").bounding_box()
         for card in page.locator(".market-product").all():
-            artwork = card.locator(".product-media-frame canvas").bounding_box()
+            artwork = card.locator(".study-photo").bounding_box()
             metadata = card.locator(".market-product-info").bounding_box()
             bounds = card.bounding_box()
             assert artwork and metadata and bounds and heritage
+            assert abs(artwork["width"] - bounds["width"]) < 1
+            assert abs(artwork["width"] / artwork["height"] - .8) < .01
             assert metadata["width"] <= bounds["width"] + 1, (locale, width, metadata)
             assert artwork["y"] + artwork["height"] <= metadata["y"] + 1, (locale, width, artwork, metadata)
             assert artwork["y"] + artwork["height"] <= heritage["y"] + 1, (locale, width, artwork, heritage)
@@ -207,21 +185,19 @@ def check_fallback(browser):
     page=browser.new_page(viewport={"width":390,"height":844},reduced_motion="reduce")
     errors = []
     page.on("pageerror",lambda error: errors.append(str(error)))
-    # Fail the scarf warp while keeping its reference photograph available.
-    page.route("**/scarf-warp.png*", lambda route: route.abort())
+    # Keep the product link usable even if both independent assets fail.
+    page.route("**/collection/study-0.webp*", lambda route: route.abort())
     page.goto(BASE_URL,wait_until="networkidle")
-    page.locator("#sample-mode").click()
-    frame = page.locator('[data-weave="shop-scarf"]')
-    expect(frame.locator("[role=status]")).to_contain_text("Showing the reference image.")
-    assert frame.locator("img").evaluate("img => img.complete && img.naturalWidth > 0")
-    assert frame.locator("canvas").count() == 0
-    scarf = media_bounds(page)[0]
-    assert scarf["insideFrame"] and scarf["insideOuter"], scarf
+    scarf = page.locator('.market-product[href$="product=scarf"]')
+    fallback = scarf.locator(".study-photo.reference-photo")
+    expect(fallback).to_be_visible()
+    assert fallback.evaluate("img => img.complete && img.naturalWidth > 0")
     page.screenshot(path=EVIDENCE / "fallback-en.png",full_page=True,animations="disabled")
     page.route("**/scarf-sample.webp*", lambda route: route.abort())
     page.reload(wait_until="networkidle")
-    page.locator("#sample-mode").click()
-    expect(frame.locator(".product-media-unavailable")).to_have_text("Preview unavailable")
+    expect(scarf.locator("img")).to_have_count(0)
+    expect(scarf.locator("strong")).to_be_visible()
+    expect(scarf).to_have_attribute("href", "/studio?product=scarf")
     assert_no_horizontal_overflow(page, 390, "en")
     assert not errors, errors
     page.close()

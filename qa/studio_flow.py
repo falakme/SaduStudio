@@ -19,6 +19,7 @@ def review_design(page):
     expect(page.locator("#request-form button[type=submit]")).to_be_hidden()
     page.locator("#editor-next").click()
     expect(page.locator("#request-dialog")).to_be_visible()
+    expect(page.locator("#editor-tab-review")).to_have_attribute("aria-current", "step")
     expect(page.locator("#request-form button[type=submit]")).to_be_visible()
     expect(page.locator("#request-estimate")).to_have_text(price)
     expect(page.locator("#request-product")).to_have_text(page.locator("#product-name").text_content())

@@ -126,6 +126,8 @@ def check_phone_preview(browser, base_url):
                             has_touch=True, device_scale_factor=3, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    # Block the model before the Studio begins preloading other products.
+    page.route("**/dress-model.webp*", lambda route: route.abort())
     # First paint must not depend on a resize or an image.decode() promise.
     page.add_init_script("""window.ResizeObserver = class { observe() {} };
         HTMLImageElement.prototype.decode = () => Promise.reject(new Error('Decode failed'));""")
@@ -138,7 +140,6 @@ def check_phone_preview(browser, base_url):
         const ctx = c.getContext('2d');
         return ctx.getImageData(c.width/2, c.height/2, 1, 1).data[3] > 0;
     }""")
-    page.route("**/dress-model.webp*", lambda route: route.abort())
     page.locator('[data-product="dress"]').click()
     expect(page.locator("#flat-mode")).to_have_attribute("aria-pressed", "true")
     expect(preview).to_have_attribute("aria-busy", "false")

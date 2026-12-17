@@ -55,13 +55,21 @@
   <a href="{{ url_for('order', order_id=row.id) }}">{{ tr('Back to your work','العودة إلى العمل') }}</a>
   <h1>{{ tr('Photo of the finished piece','صورة القطعة المكتملة') }}</h1>
   <p>{{ tr('Show the whole piece in even light, including the edges and any lettering. Keep faces and private details out of the frame.', 'صوّري القطعة كاملة بإضاءة متساوية تُظهر الحواف وأي كتابة. تجنّبي إظهار الوجوه والبيانات الخاصة.') }}</p>
-  {% if inspection_recipe %}
-  <p class="photo-disclosure">{{ tr('Saving sends the photo and approved design, including any woven text, to OpenAI for a private visual comparison. You decide whether the piece is ready.', 'عند الحفظ تُرسل الصورة والتصميم المعتمد وأي كتابة منسوجة إلى OpenAI للمقارنة البصرية. نتائج المقارنة خاصة بكِ وأنتِ من تقرّرين جاهزية القطعة.') }}</p>
-  {% endif %}
+  <p class="photo-disclosure">{{ tr('Your customer can see this photo once you mark the piece complete. Inspection notes stay private.', 'يمكن للعميل رؤية الصورة بعد تسجيل اكتمال القطعة. تبقى ملاحظات الفحص خاصة بكِ.') }}</p>
   <form method="post" enctype="multipart/form-data" action="{{ url_for('market.photo',order_id=row.id) }}" class="market-message-form photo-form" id="photo-form" data-empty="{{ tr('Choose a photo before saving.','اختاري صورة قبل الحفظ.') }}" data-failed="{{ tr('Could not save the photo. Please try again.','تعذر حفظ الصورة. حاولي مجدداً.') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="photo-preview" id="photo-preview" {% if not saved_photo %}hidden{% endif %}><img id="photo-preview-image" {% if saved_photo %}src="{{ url_for('market.photo',order_id=row.id) }}"{% endif %} alt="{{ tr('Selected photo of the finished textile','الصورة المختارة للقطعة المكتملة') }}"></div>
-    <div class="photo-picker"><span class="photo-picker-icon" aria-hidden="true">{{ icon('image', 24) }}</span><strong>{{ tr('Add a photo of your work','أضيفي صورة لعملك') }}</strong><p>{{ tr('JPEG, PNG or WebP · Up to 4 MB','JPEG أو PNG أو WebP · حتى ٤ ميغابايت') }}</p><label for="photo" class="photo-choose">{{ tr('Choose photo','اختاري صورة') }}</label><input class="photo-input" id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-error" required><span class="photo-filename" id="photo-filename"></span></div>
+    <div class="photo-picker"><span class="photo-picker-icon" aria-hidden="true">{{ icon('image', 24) }}</span><strong>{{ tr('Add a photo of your work','أضيفي صورة لعملك') }}</strong><p>{{ tr('JPEG, PNG or WebP · Up to 4 MB · Still images up to 18 MP','JPEG أو PNG أو WebP · صورة ثابتة حتى ٤ ميغابايت و١٨ ميغابكسل') }}</p><label for="photo" class="photo-choose">{{ tr('Choose photo','اختاري صورة') }}</label><input class="photo-input" id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-error" required><span class="photo-filename" id="photo-filename"></span></div>
+    {% if inspection_recipe %}
+    <div class="photo-permission">
+      <p>{{ tr('AI comparison sends this photo and the approved design, including woven text, to OpenAI. You make the final decision.', 'ترسل المقارنة بالذكاء الاصطناعي الصورة والتصميم المعتمد مع النص المنسوج إلى OpenAI. القرار النهائي لكِ.') }}</p>
+      <label class="weaver-confirm"><input type="checkbox" name="manual_only" value="yes">{{ tr('Manual checks only · Keep this photo out of AI comparison','الفحص اليدوي فقط · لا ترسلي الصورة للمقارنة بالذكاء الاصطناعي') }}</label>
+    </div>
+    {% else %}
+    <p>{{ tr('AI comparison is unavailable. Save the photo and complete the manual checks.', 'المقارنة بالذكاء الاصطناعي غير متاحة. احفظي الصورة وأكملي الفحص اليدوي.') }}</p>
+    {% endif %}
+    <progress id="photo-progress" max="100" hidden aria-label="{{ tr('Upload progress','تقدّم رفع الصورة') }}"></progress>
+    <p id="photo-status" role="status"></p>
     <p class="photo-error" id="photo-error" role="alert" {% if not photo_error %}hidden{% endif %}>{{ photo_error or '' }}</p>
     <button class="button primary" type="submit">{{ tr('Save photograph','احفظي الصورة') }} {{ icon('arrow', 16) }}</button>
   </form>

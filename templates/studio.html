@@ -2,6 +2,8 @@
 {% from "components.html" import icon, reference_images %}
 {% block title %}{{ tr('Design a textile · Sadu Studio','صمّم قطعة منسوجة · استوديو السدو') }}{% endblock %}
 {% block head %}
+<link rel="preload" as="script" href="{{ url_for('static', filename='weave.js') }}">
+<link rel="preload" as="script" href="{{ url_for('static', filename='studio.js') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-studio.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='customer-market.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='studio-art.css') }}">
@@ -62,8 +64,8 @@
       </div>
       <button type="button" id="save-design" class="button outlined small">{{ icon('save', 16) }}{{ tr('Save design','حفظ التصميم') if account else tr('Sign in to save','سجّل الدخول للحفظ') }}</button>
     </div>
-    <div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('Preview uses synthetic motifs. Texture and yarn colors are approximate.',
-                'تستخدم المعاينة زخارف تمثيلية. الملمس وألوان الخيوط تقريبية.') }}</span></div>
+    <div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('The preview illustrates the design. Yarn shades and texture may vary.',
+                'تعرض المعاينة تصميماً تقريبياً. قد تختلف درجات الخيوط وملمسها.') }}</span></div>
   </section>
 
   <aside class="controls">
@@ -80,7 +82,7 @@
         </button>
         {% endfor %}
         </div>
-        <button type="button" class="editor-tab" id="editor-tab-review" aria-haspopup="dialog" aria-controls="request-dialog" disabled>
+        <button type="button" class="editor-tab" id="editor-tab-review" aria-controls="request-dialog" disabled>
           <span class="editor-tab-number" aria-hidden="true">4</span>{{ tr('Review','المراجعة') }}
         </button>
       </div>
@@ -219,54 +221,71 @@
   <button id="copy-link" type="button" class="button primary wide">{{ icon('link', 17) }}{{ tr('Copy link','نسخ الرابط') }}</button>
 </dialog>
 
-<dialog id="request-dialog" aria-labelledby="review-title">
-  <div class="dialog-head"><h2 id="review-title">{{ tr('Final review','المراجعة النهائية') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
+<section id="request-dialog" aria-labelledby="review-title" hidden>
+  <header class="review-header">
+    <h1 id="review-title" tabindex="-1">{{ tr('Review your design','راجع تصميمك') }}</h1>
+    <div id="review-steps"></div>
+  </header>
   <div class="review-layout">
-    <div>
-      <div id="review-preview" role="status"></div>
-      <details class="review-spec" open>
-        <summary>{{ tr('Yarns & band sequence','الخيوط وترتيب الأشرطة') }}</summary>
-        <ul id="review-yarns"></ul>
-        <ol id="review-bands"></ol>
-      </details>
+    <div id="review-preview"></div>
+    <div class="review-sections">
+      <section aria-labelledby="request-product" class="design-summary">
+        <header>
+          <h2 id="request-product">{{ tr(product.name, product.ar) }}</h2>
+          <bdi id="request-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi>
+        </header>
+        <dl>
+          <div>
+            <dt>{{ tr('Colourway','مجموعة الألوان') }}</dt>
+            <dd>
+              <span id="request-colorway"></span>
+              <ul id="review-yarns"></ul>
+            </dd>
+            <dd><button type="button" data-edit-step="0" aria-label="{{ tr('Edit materials','عدّل الخيوط') }}">{{ tr('Edit','تعديل') }}</button></dd>
+          </div>
+          <div>
+            <dt>{{ tr('Pattern','الزخارف') }}</dt>
+            <dd>
+              <span id="request-pattern"></span>
+              <details class="review-spec">
+                <summary>{{ tr('Band sequence','ترتيب الأشرطة') }}</summary>
+                <ol id="review-bands"></ol>
+              </details>
+            </dd>
+            <dd><button type="button" data-edit-step="1" aria-label="{{ tr('Edit pattern','عدّل الزخارف') }}">{{ tr('Edit','تعديل') }}</button></dd>
+          </div>
+          <div>
+            <dt>{{ tr('Lettering','الكتابة') }}</dt>
+            <dd><bdi id="request-personalization"></bdi> <small id="request-lettering-placement" hidden></small></dd>
+            <dd><button type="button" data-edit-step="2" aria-label="{{ tr('Edit lettering','عدّل الكتابة') }}">{{ tr('Edit','تعديل') }}</button></dd>
+          </div>
+          <div>
+            <dt>{{ tr('Making time','مدة النسج') }}</dt>
+            <dd id="request-window"></dd>
+          </div>
+        </dl>
+        <button type="button" id="review-back">{{ icon('arrow',16) }}{{ tr('Back to lettering','العودة إلى الكتابة') }}</button>
+      </section>
+      <form id="request-form" novalidate>
+        {% with address_route=boot.route %}{% include '_address.html' %}{% endwith %}
+        <div class="commission-price">
+          <h2>{{ tr('Commission estimate','تكلفة النسج التقديرية') }}</h2>
+          <dl aria-live="polite" aria-atomic="true">
+            <div><dt>{{ tr('Textile','القطعة') }}</dt><dd><bdi id="request-estimate">{{ aed(product.item) }}</bdi></dd></div>
+            <div id="request-delivery-line" hidden>
+              <dt>{{ tr('Estimated delivery','التوصيل التقديري') }}</dt>
+              <dd><bdi id="request-shipping" data-gulf="{{ shipping_base.gulf }}" data-world="{{ shipping_base.world }}" data-uae="{{ routes.uae[2] }}"></bdi></dd>
+            </div>
+            <div class="review-total"><dt>{{ tr('Estimated total','الإجمالي التقديري') }}</dt><dd><bdi id="request-total"></bdi></dd></div>
+          </dl>
+          <p id="international-note" hidden>{{ tr('Delivery is subject to a quote. Customs duties and taxes are excluded.', 'تعتمد تكلفة التوصيل على عرض السعر، ولا تشمل الرسوم الجمركية والضرائب.') }}</p>
+          <p>{{ tr('No payment now. A weaver will review your request. After acceptance, you can confirm the price and collection or delivery details before paying.', 'لا دفع الآن. تراجع الحرفية طلبك أولاً. بعد الموافقة يمكنك تأكيد السعر وتفاصيل الاستلام أو التوصيل قبل الدفع.') }}</p>
+          <p id="request-error" class="warning" role="alert" hidden></p>
+          <p id="sending" role="status" hidden></p>
+          <button type="submit" class="button primary wide">{{ tr('Request this commission','أرسل طلب النسج') }}{{ icon('arrow', 18) }}</button>
+        </div>
+      </form>
     </div>
-    <div>
-  <div class="request-summary">
-
-    <strong id="request-product">{{ tr(product.name, product.ar) }}</strong>
-    <span id="request-design-note">{{ tr('Current saved revision will be reviewed with your request.','ستتم مراجعة الإصدار الحالي مع طلبك.') }}</span>
-    <dl class="review-facts">
-      <div><dt>{{ tr('Dimensions','الأبعاد') }}</dt><dd><bdi id="request-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></dd></div>
-      <div class="review-price"><dt>{{ tr('Estimated item price','السعر التقديري للقطعة') }}</dt><dd id="request-estimate">{{ aed(product.item) }}</dd></div>
-      <div class="review-days"><dt>{{ tr('Making window','مدة النسج') }}</dt><dd id="request-window">{{ product.days|join('–') }} {{ tr('days','يوماً') }}</dd></div>
-      <div class="review-edit">
-        <dt>{{ tr('Colourway','مجموعة الألوان') }}</dt>
-        <dd><span id="request-colorway"></span><button type="button" data-edit-step="0" aria-label="{{ tr('Edit materials','عدّل الخيوط') }}">{{ tr('Edit','تعديل') }}</button></dd>
-      </div>
-      <div class="review-edit">
-        <dt>{{ tr('Pattern','الزخارف') }}</dt>
-        <dd><span id="request-pattern"></span><button type="button" data-edit-step="1" aria-label="{{ tr('Edit pattern','عدّل الزخارف') }}">{{ tr('Edit','تعديل') }}</button></dd>
-      </div>
-      <div class="review-edit"><dt>{{ tr('Lettering','الكتابة') }}</dt><dd><span><bdi id="request-personalization">{{ tr('None','لا يوجد') }}</bdi> <small id="request-lettering-placement" class="muted" hidden></small></span>
-        <button type="button" data-edit-step="2" aria-label="{{ tr('Edit lettering','عدّل الكتابة') }}">{{ tr('Edit','تعديل') }}</button></dd></div>
-      <div><dt>{{ tr('Design status','حالة التصميم') }}</dt><dd id="request-status">{{ tr('Starter design','تصميم أولي') }}</dd></div>
-    </dl>
   </div>
-  <form id="request-form">
-    <div class="delivery-choice"><label class="field-label" for="request-route">{{ tr('How would you like to receive it?','كيف تود استلام القطعة؟') }}</label>
-      <select id="request-route" name="route" data-custom-select><option value="pickup" {% if boot.route == 'pickup' %}selected{% endif %}>{{ tr('Local pickup · Liwa','استلام محلي · ليوا') }}</option><option value="uae" {% if boot.route == 'uae' %}selected{% endif %}>{{ tr('UAE delivery','توصيل داخل الإمارات') }}</option><option value="international" {% if boot.route == 'international' %}selected{% endif %}>{{ tr('International delivery','شحن دولي') }}</option></select>
-      <div class="shipping-region" hidden><label class="field-label" for="request-region">{{ tr('Destination region','منطقة الوجهة') }}</label><select id="request-region" name="shipping_region" data-custom-select><option value="world">{{ tr('Rest of the world','بقية دول العالم') }}</option><option value="gulf">{{ tr('Gulf countries','دول الخليج') }}</option></select><p class="delivery-note">{{ tr('Gulf: Bahrain, Kuwait, Oman, Qatar and Saudi Arabia.','الخليج: البحرين والكويت وعُمان وقطر والسعودية.') }}</p></div>
-      <p class="delivery-note"><span>{{ tr('Estimated shipping','الشحن التقديري') }}: </span><strong id="request-shipping" data-gulf="{{ shipping_base.gulf }}" data-world="{{ shipping_base.world }}" data-uae="{{ routes.uae[2] }}"></strong></p>
-      <p class="delivery-note shipping-disclosure" hidden>{{ tr('Estimated base: AED 25 for the Gulf or AED 45 elsewhere, plus 5% of the item price, rounded up to AED 5. Customs duties and taxes are not included. Include the destination country in your address.','السعر التقديري يبدأ من ٢٥ د.إ للخليج أو ٤٥ د.إ لبقية العالم، بالإضافة إلى ٥٪ من سعر القطعة، ويُقرّب لأعلى إلى ٥ د.إ. لا يشمل الرسوم الجمركية والضرائب. أضف بلد الوجهة إلى العنوان.') }}</p>
-      <label class="field-label request-address" for="request-address" hidden>{{ tr('Delivery address','عنوان التوصيل') }}<textarea id="request-address" name="address" rows="3" maxlength="500" placeholder="{{ tr('Country, city, street and building','البلد والمدينة والشارع والمبنى') }}"></textarea></label>
-    </div>
-    <p class="review-total">{{ tr('Estimated total','الإجمالي التقديري') }} <bdi id="request-total" aria-live="polite"></bdi></p>
-    <p class="request-next-step">{{ tr('No payment now. A weaver reviews your request first. After acceptance, confirm delivery or pickup and the final price at simulated checkout.', 'لا دفع الآن. تراجع الحرفية طلبك أولاً. بعد الموافقة، أكّد طريقة التوصيل أو الاستلام والسعر النهائي عند الدفع التجريبي.') }}</p>
-    <p id="request-error" class="warning" role="alert" hidden></p>
-    <p id="sending" role="status" hidden></p>
-    <button type="submit" class="button primary wide">{{ tr('Request this commission','أرسل طلب النسج') }}{{ icon('arrow', 18) }}</button>
-  </form>
-    </div>
-  </div>
-</dialog>
+</section>
 {% endblock %}

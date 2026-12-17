@@ -11,13 +11,21 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>{% block title %}Sadu Studio{% endblock %}</title>
   {% if request.endpoint == 'story' %}
-  <meta name="description" content="{{ tr('Design an Al Sadu-inspired textile and explore a simulated commission with a weaver in Liwa.', 'صمّم قطعة مستوحاة من السدو وجرّب طلب نسجها من حرفية في ليوا في تجربة محاكاة.') }}">
+  <meta name="description" content="{{ tr('Design an Al Sadu-inspired textile and commission your piece from a weaver in Liwa.', 'صمّم قطعة مستوحاة من السدو واطلب نسجها من حرفية في ليوا.') }}">
   <meta property="og:title" content="{{ tr('Sadu Studio · Contemporary Al Sadu','استوديو السدو · سدو معاصر') }}">
   <meta property="og:type" content="website">
   <meta property="og:image" content="{{ brand_origin }}/static/collection/thread-1200.webp">
   <link rel="canonical" href="{{ brand_origin }}/">
   {% else %}
   <meta name="robots" content="noindex, nofollow">
+  {% endif %}
+  {# Preloads match the relative font URLs in studio.css, including the deployment prefix. #}
+  {% set fonts = url_for('static', filename='fonts/') %}
+  <link rel="preload" href="{{ fonts }}dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  {% if lang == 'ar' %}
+  <link rel="preload" href="{{ fonts }}noto-sans-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  {% elif page == 'story' %}
+  <link rel="preload" href="{{ fonts }}instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
   {% endif %}
   <link rel="icon" href="{{ url_for('static',filename='brand/favicon.ico') }}">
   <link rel="icon" href="{{ url_for('static', filename='brand/Favicon.svg') }}" type="image/svg+xml">
@@ -26,12 +34,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='studio.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='customer.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='atelier.css') }}">
+  {% if page not in ['story','auth'] %}
   <link rel="stylesheet" href="{{ url_for('static', filename='market-shared.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='product-media.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='art-system.css') }}">
   <script src="{{ url_for('static', filename='product-media.js') }}" defer></script>
+  {% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='art-system.css') }}">
   <script src="{{ url_for('static', filename='ui.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='refinement.js') }}" defer></script>
+  {% if page == 'studio' %}<script src="{{ url_for('static', filename='refinement.js') }}" defer></script>{% endif %}
   {% if account and not public and ((role != 'operator' and account_role != 'operator') or (role == 'operator' and account_role == 'operator')) %}<script src="{{ url_for('static', filename='nav-unread.js') }}" defer></script>{% endif %}
   {% block head %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
@@ -91,7 +101,7 @@
         {% if account %}
         {% if account_role == 'operator' %}
         <details class="role-menu">
-          <summary>{{ tr('Demo views','العرض التجريبي') }} {{ icon('chevron',14) }}</summary>
+          <summary>{{ tr('Workspace','مساحة العمل') }} {{ icon('chevron',14) }}</summary>
           <div>
             <a href="{{ url_for('account_page') }}">{{ tr('Account','الحساب') }}</a>
             {{ view_form('operator',tr('Operations','العمليات'),active=role == 'operator') }}
@@ -116,7 +126,9 @@
   </header>
   <main id="main" class="{{ 'shell' if not public else 'shell narrow' }}">
     {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    {% if request.endpoint == 'order' and row is defined and row.fulfilment_issue %}{% include '_fulfilment.html' %}{% endif %}
     {% block content %}{% endblock %}
+    {% if request.endpoint == 'order' and row is defined and not row.fulfilment_issue %}{% include '_fulfilment.html' %}{% endif %}
   </main>
   <footer class="foot">
     <div class="foot-signature">{{ wordmark }}</div>

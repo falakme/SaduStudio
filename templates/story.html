@@ -1,8 +1,10 @@
 {% extends "base.html" %}
-{% from "components.html" import icon, product_media with context %}
+{% from "components.html" import icon with context %}
 {% block title %}{{ tr('Sadu Studio · Contemporary Al Sadu','استوديو السدو · سدو معاصر') }}{% endblock %}
+{% set sizes = '(max-width: 790px) 100vw, (min-width: 1600px) 896px, 56vw' %}
+{% set campaign %}{% for w in [720,1200,1536] %}{{ url_for('static',filename='collection/thread-' ~ w ~ '.webp') }} {{ w }}w{{ ', ' if not loop.last }}{% endfor %}{% endset %}
 {% block head %}
-<link rel="preload" href="{{ url_for('static', filename='fonts/noto-sans-arabic.ttf' if lang == 'ar' else 'fonts/instrument-serif.woff2') }}" as="font" crossorigin>
+<link rel="preload" as="image" fetchpriority="high" imagesrcset="{{ campaign }}" imagesizes="{{ sizes }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='collection.css') }}">
 
 {% endblock %}
@@ -31,7 +33,7 @@
   </div>
   <img class="hero-thread" alt="{{ tr('Burgundy folds with ivory diamonds and knotted fringe','ثنيات عنابية بنقوش معيّنة عاجية وأهداب معقودة') }}" width="1536" height="1024" fetchpriority="high"
     src="{{ url_for('static',filename='collection/thread-1200.webp') }}"
-    srcset="{% for w in [720,1200,1536] %}{{ url_for('static',filename='collection/thread-' ~ w ~ '.webp') }} {{ w }}w{{ ', ' if not loop.last }}{% endfor %}" sizes="(max-width: 790px) 100vw, 56vw">
+    srcset="{{ campaign }}" sizes="{{ sizes }}">
 </section>
 <dialog id="film" aria-labelledby="film-title">
   <form method="dialog"><strong id="film-title">{{ tr('Sadu Studio · English film','استوديو السدو · فيلم باللغة الإنجليزية') }}</strong>
@@ -52,7 +54,6 @@
 <section class="market-shop" id="shop" tabindex="-1" aria-labelledby="shop-title">
   <header>
     <h2 id="shop-title">{{ tr('Choose your textile','اختر قطعتك') }}</h2>
-    <button id="sample-mode" data-renderer="{{ url_for('static',filename='weave.js') }}" aria-pressed="false" aria-controls="collection" hidden>{{ icon('layers',17) }}{{ tr('Studio previews','معاينات الاستوديو') }}</button>
   </header>
   {% set descriptions = {
     'scarf': tr('Long bands, finished with fringe','شرائط طويلة وأهداب ناعمة'),
@@ -60,13 +61,17 @@
     'dress': tr('A woven panel down the front','شريط منسوج يمتد على الجهة الأمامية'),
     'bookmark': tr('A name between the pages','اسم بين صفحات الكتاب')
   } %}
+  <template id="studio-resources">
+    {% for file in ['weave.js','studio.js','atelier-studio.css','studio-art.css','v2-studio.css','customer-market.css','select-menu.js','shipping.js'] %}
+      <link rel="prefetch" as="{{ 'script' if file.endswith('.js') else 'style' }}" href="{{ url_for('static', filename=file) }}">
+    {% endfor %}
+  </template>
   <div class="market-products" id="collection">
     {% for key, image in [('scarf','scarf-sample.webp'),('pillow','pillow-rounded.webp'),('dress','dress-shop.webp'),('bookmark','bookmark-sample.webp')] %}
     {% set product=products[key] %}
     <a class="market-product" href="{{ url_for('studio',product=key) }}">
       <span class="study" aria-hidden="true">
-        <template>{{ product_media('shop-' ~ key, samples[key], image, tr(product.name,product.ar), 'market-product-art') }}</template>
-        <img class="study-photo" src="{{ url_for('static',filename='collection/study-' ~ loop.index0 ~ '.webp') }}" alt="" width="551" height="689" loading="lazy">
+        <img class="study-photo" decoding="async" fetchpriority="low" data-fallback="{{ url_for('static',filename=image) }}" src="{{ url_for('static',filename='collection/study-' ~ loop.index0 ~ '.webp') }}" alt="" width="551" height="689">
       </span>
       <span class="market-product-info">
         <strong>{{ tr(product.name,product.ar) }}</strong>{{ icon('arrow-up-right',22) }}
@@ -76,13 +81,13 @@
     </a>
     {% endfor %}
   </div>
-  <p class="disclosure">{{ tr('Illustrative imagery. This demo simulates commissions, payment and delivery.', 'الصور توضيحية. تحاكي هذه التجربة طلب القطع والدفع والتوصيل.') }}</p>
+  <p class="disclosure">{{ tr('AI-generated styling studies show how your design could look. Colours and weave may vary.', 'صور مولّدة بالذكاء الاصطناعي لتوضيح شكل القطع. قد تختلف الألوان وتفاصيل النسيج.') }}</p>
 </section>
 <section id="heritage" class="heritage-intro" aria-labelledby="heritage-title">
   <div class="heritage-image"><img src="{{ url_for('static', filename='sadu-loom.webp') }}" alt="{{ tr('Illustration of a weaver at a ground loom','صورة توضيحية لحرفية تعمل على نول أرضي') }}" width="1536" height="1024" loading="lazy"></div>
   <div class="heritage-copy">
     <h2 id="heritage-title">{{ tr('From your hands to the loom','من يديك إلى النول') }}</h2>
-    <p>{{ tr('A weaver reviews your design and may suggest changes. Once you agree, choose delivery or pickup at checkout and confirm the total before simulated payment.', 'تراجع الحرفية تصميمك وقد تقترح تعديلات. بعد الاتفاق، اختر التوصيل أو الاستلام عند إتمام الطلب وأكّد المبلغ الإجمالي قبل محاكاة الدفع.') }}</p>
+    <p>{{ tr('A weaver reviews your design and may suggest changes. Review the details together before confirming your order.', 'تراجع الحرفية تصميمك وقد تقترح تعديلات. راجعا التفاصيل معاً قبل تأكيد الطلب.') }}</p>
     <a href="{{ url_for('studio', product='bookmark') }}">{{ tr('Design a bookmark','صمّم علامة كتاب') }} {{ icon('arrow',18) }}</a>
   </div>
 </section>

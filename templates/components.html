@@ -78,8 +78,8 @@
     'ready_pickup':('Ready for collection','جاهز للاستلام'),
     'quality':('Quality check','فحص الجودة'),
     'dispatch_ready':('Ready for fulfilment','جاهز للتسليم'),
-    'dispatched':('Handover recorded','سُجّل التسليم'),
-    'delivered':('Delivered','تم التسليم'),
+    'dispatched':('Dispatched','تم الشحن'),
+    'delivered':('Received','تم الاستلام'),
     'canceled':('Canceled','ملغى')
   } -%}
   {{ tr(*milestones[state]) if state in milestones and (customer or state in ['checkout_ready','ready_handover','dispatched']) else state_name(state) }}

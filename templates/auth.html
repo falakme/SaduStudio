@@ -5,7 +5,7 @@
 {% endblock %}
 {% block content %}
 <section class="auth-card" aria-labelledby="account-title">
-  <img class="auth-image" src="{{ url_for('static', filename='collection/liwa.webp') }}" alt="" width="1536" height="1024">
+  <img class="auth-image" fetchpriority="high" src="{{ url_for('static', filename='collection/liwa.webp') }}" alt="" width="1536" height="1024">
   <div class="auth-panel">
     <h1 id="account-title">{{ tr('Create an account','أنشئ حساباً') if signup else tr('Sign in','سجّل الدخول') }}</h1>
     <p>{{ tr('Choose how you’ll use the studio.','اختر طريقة استخدام الاستوديو.') if signup else tr('Return to your textiles and conversations.','عُد إلى قطعك ومحادثاتك.') }}</p>

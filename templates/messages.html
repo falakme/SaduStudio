@@ -21,7 +21,7 @@
     </nav>
     <section class="settings-content message-content{{ ' chat-content' if page == 'thread' }}">
       {% if page == 'thread' %}
-      <div class="message-header chat-header"><span class="chat-avatar" aria-hidden="true">{{ other_name[:1] }}</span><div class="chat-person"><h2 dir="auto">{{ other_name }}</h2><p>{{ tr('Order','طلب') }} <bdi>{{ row.id[:8]|upper }}</bdi></p></div><a href="{{ url_for('order',order_id=row.id) }}">{{ tr('View order','عرض الطلب') }} {{ icon('arrow',16) }}</a></div>
+      <div class="message-header chat-header"><span class="chat-avatar" aria-hidden="true">{{ other_name[:1] }}</span><div class="chat-person"><h2 dir="auto">{{ other_name }}</h2><p>{{ tr('Order','طلب') }} <bdi>{{ row.id[:8]|upper }}</bdi></p></div><a href="{{ url_for('order',order_id=row.id) }}">{{ tr('Review quote','راجع العرض') if role == 'buyer' and row.state in ['quote_issued','checkout_ready','payment_failed'] else tr('View order','عرض الطلب') }} {{ icon('arrow',16) }}</a></div>
       <div id="chat-terms" class="chat-terms">
         <span>{{ tr('Awaiting checkout','بانتظار إتمام الطلب') if role == 'maker' and row.state in ['checkout_ready','payment_failed'] else commission_state(row.state, role == 'buyer') }}</span>
         {% if payout is not none %}

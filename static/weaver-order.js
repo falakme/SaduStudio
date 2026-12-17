@@ -28,6 +28,12 @@
         if (!response.ok || response.redirected) throw new Error();
         const page = new DOMParser().parseFromString(await response.text(), 'text/html');
         const report = page.getElementById('textile-inspection');
+        if (report && report.dataset.version !== panel.dataset.version) {
+          panel.querySelector('progress').hidden = true;
+          panel.querySelector('[role=status]').textContent = document.documentElement.lang === 'ar'
+            ? 'تغيّرت الصورة. أعيدي تحميل الصفحة لعرض آخر صورة.' : 'The photo changed. Reload to view the latest version.';
+          return;
+        }
         if (report && !report.dataset.poll) {
           // Keep alignment and keyboard focus while the findings arrive.
           for (const selector of ['.loom-compare', '.comparison-zoom']) {
@@ -40,12 +46,14 @@
       if (Date.now() < deadline) setTimeout(refresh, 2500);
       else {
         panel.querySelector('[role=status]').textContent = panel.dataset.timeout;
+        panel.querySelector('progress').hidden = true;
         retry.hidden = false;
       }
     }
     const retry = panel.querySelector('[data-refresh]');
     const pending = panel.querySelector('[role=status]').textContent;
     retry.addEventListener('click', () => {
+      panel.querySelector('progress').hidden = false;
       retry.hidden = true;
       panel.querySelector('[role=status]').textContent = pending;
       deadline = Date.now() + 70000;
@@ -56,6 +64,20 @@
   document.getElementById('inspect-design').addEventListener('click', () => {
     document.getElementById('design-detail').showModal();
   });
+  const quote = document.getElementById('revise-price');
+  if (quote) {
+    const amount = quote.elements.namedItem('item');
+    const formatter = new Intl.NumberFormat('en', {maximumFractionDigits: 2});
+    const arabic = document.documentElement.lang === 'ar';
+    const update = () => {
+      const payout = Number(quote.dataset.payout) + amount.valueAsNumber * 100 - Number(quote.dataset.item);
+      const value = formatter.format(payout / 100);
+      quote.querySelector('output bdi').textContent = !amount.validity.valid || payout <= 0 ? '—'
+        : arabic ? value + ' د.إ' : 'AED ' + value;
+    };
+    amount.addEventListener('input', update);
+    update();
+  }
   const form = document.getElementById('finish-form');
   if (!form) return;
   const progress = document.getElementById('finish-progress');

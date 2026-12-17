@@ -13,3 +13,6 @@
 !templates/**
 !static/
 !static/**
+
+!addresses.py
+!address-rules.json

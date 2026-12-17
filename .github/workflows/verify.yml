@@ -32,6 +32,7 @@ jobs:
       - run: python qa/viewports.py
       - run: python qa/studio_v2.py
       - run: python qa/journey.py
+      - run: python qa/address_book.py
       - run: python qa/revisions.py
       - run: python qa/product_media.py
       - name: Confirm the deployed build

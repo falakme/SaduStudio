@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS accounts (
     password_hash TEXT NOT NULL, locale TEXT NOT NULL, created INTEGER NOT NULL,
     role TEXT NOT NULL DEFAULT 'buyer' CHECK (role IN ('buyer', 'maker', 'operator'))
 );
+CREATE TABLE IF NOT EXISTS request_limits (
+    bucket TEXT PRIMARY KEY, expires INTEGER NOT NULL, hits INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS limit_expiry ON request_limits(expires);
 CREATE TABLE IF NOT EXISTS studio_progress (
     workspace TEXT NOT NULL, product TEXT NOT NULL, hashes TEXT NOT NULL, proof TEXT NOT NULL,
     PRIMARY KEY (workspace, product)
@@ -107,7 +111,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_pending_cashout ON cashout_requests(maker)
 WINDOW = 28 * 86400
 HOLD = 86400
 QUOTE_WINDOW = 3 * 86400
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 def uid():
@@ -138,6 +142,8 @@ def initialize(path):
         if "role" not in account_columns:
             db.execute("ALTER TABLE accounts ADD COLUMN role TEXT NOT NULL DEFAULT 'buyer' "
                        "CHECK (role IN ('buyer', 'maker', 'operator'))")
+        if "session_version" not in account_columns:
+            db.execute("ALTER TABLE accounts ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
         if "name" not in account_columns:
             db.execute("ALTER TABLE accounts ADD COLUMN name TEXT NOT NULL DEFAULT ''")
         db.execute("UPDATE accounts SET role = 'operator' WHERE email = ? AND role != 'operator'",
@@ -151,7 +157,8 @@ def initialize(path):
             db.execute("ALTER TABLE orders ADD COLUMN submission_key TEXT")
         for name, definition in (("payment_state", "TEXT"), ("payment_reference", "TEXT"),
                                  ("delivery_address", "TEXT"), ("shipping_region", "TEXT"), ("finished_at", "INTEGER"),
-                                 ("pickup_code", "TEXT"), ("shipment_reference", "TEXT"),
+                                 ("carrier", "TEXT"), ("fulfilment_issue", "TEXT"),
+                                 ("address_snapshot", "TEXT"), ("pickup_code", "TEXT"), ("shipment_reference", "TEXT"),
                                  ("marketplace", "INTEGER NOT NULL DEFAULT 0")):
             if name not in order_columns:
                 db.execute(f"ALTER TABLE orders ADD COLUMN {name} {definition}")
@@ -319,6 +326,9 @@ def allocate(db, order_id):
         small_goods = {"bookmark": {"a": 2400, "b": 2200, "c": 2500},
                        "pillow": {"a": 6200, "b": 6000, "c": 6500}}
         floor = small_goods.get(recipe.get("product", "bookmark"), {}).get(maker["id"], maker["min_payout"])
+        products = {skill[8:] for skill in maker["skills"].split(",") if skill.startswith("product:")}
+        if products and recipe.get("product", "bookmark") not in products:
+            continue
         if (maker["paused"] or maker["capacity"] <= 0 or maker["id"] in seen or floor > product["payout"]
                 or not required.issubset(maker["skills"].split(","))):
             continue
@@ -369,7 +379,7 @@ def expire(db, workspace=None):
             change(db, order["id"], "waitlisted", "system", "The assignment or quote expired. Capacity was released.")
 
 
-def issue_quote(db, order, item, delivery, note, components):
+def issue_quote(db, order, item, delivery, note, components, actor="operator"):
     order_id = order["id"]
     previous = latest_quote(db, order_id)
     if order["state"] == "quote_issued" and (
@@ -389,7 +399,7 @@ def issue_quote(db, order, item, delivery, note, components):
                 POLICY, stamp, stamp + QUOTE_WINDOW, note,
                 components["maker_payout"], components["materials"],
                 components["packaging"], components["coordination_fee"]))
-    change(db, order_id, "quote_issued", "operator", f"Quote v{version} issued for design r{order['revision']}.")
+    change(db, order_id, "quote_issued", actor, f"Quote v{version} issued for design r{order['revision']}.")
 
 
 def draft_delivery(order):

@@ -33,7 +33,7 @@
   <header class="role-mast buyer-list-mast">
     <div class="role-mast-copy">
       <h1>{{ tr('My orders','طلباتي') }}</h1>
-      <p>{{ tr('Follow your commissions or return to a saved design.', 'تابع طلباتك أو عُد إلى تصميم محفوظ.') }}</p>
+      <p>{{ tr('Track your commissions and review offers.', 'تابع طلباتك وراجع العروض.') }}</p>
     </div>
   </header>
   {% endif %}
@@ -96,7 +96,7 @@
         </label>
         <label>{{ tr('Stage','المرحلة') }}
           <select id="queue-stage" aria-controls="queue-results">
-            {% for key,en,ar in [('all','All orders','كل الطلبات'), ('exception','Changes, waits & retries','التعديلات والانتظار وإعادة الدفع'), ('review','Design review','مراجعة التصميم'), ('matching','Matching','المطابقة'), ('quote','Quote & checkout','السعر والدفع'), ('production','Making','التنفيذ'), ('handover','Handover','التسليم'), ('closed','Closed','مغلقة')] %}
+            {% for key,en,ar in [('all','All orders','كل الطلبات'), ('exception','Changes, holds & retries','التعديلات والانتظار وإعادة الدفع'), ('review','Design review','مراجعة التصميم'), ('matching','Matching','المطابقة'), ('quote','Quote & checkout','السعر والدفع'), ('production','Making','التنفيذ'), ('handover','Handover','التسليم'), ('closed','Closed','مغلقة')] %}
             <option value="{{ key }}">{{ tr(en,ar) }}</option>
             {% endfor %}
           </select>
@@ -112,13 +112,13 @@
       <ul id="queue-results" class="order-list ops-order-list operator-list">
         {% for row in rows %}
         {% set stage = 'review' if row.state in ['review','changes'] else 'matching' if row.state in ['eligible','waitlisted','offer_open'] else 'quote' if row.state in ['offer_accepted','quote_issued','checkout_ready','payment_failed'] else 'production' if row.state in ['paid','ready','weaving','quality'] else 'handover' if row.state in ['ready_handover','ready_pickup','dispatch_ready','dispatched'] else 'closed' %}
-        <li data-queue="{{ stage }}" data-state="{{ row.state }}" data-reference="{{ row.id }}">
+        <li data-queue="{{ stage }}" data-state="{{ 'handover_hold' if row.fulfilment_issue else row.state }}" data-reference="{{ row.id }}">
           <a href="{{ url_for('order', order_id=row.id) }}">
             <span class="order-title"><strong>{{ tr(row.product.name, row.product.ar) }}</strong>
               <small><bdi dir="ltr">{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }}</small>
             </span>
             <bdi dir="ltr" class="queue-date">{{ date(row.created) }}</bdi>
-            <span class="queue-status">{{ commission_state(row.state) }}</span>
+            <span class="queue-status">{{ tr('Handover on hold','التسليم معلّق') if row.fulfilment_issue else commission_state(row.state) }}</span>
             {{ icon('arrow', 18) }}
           </a>
         </li>
@@ -142,15 +142,18 @@
       <ul class="order-list ops-order-list buyer-list">
         {% for row in rows %}
         {% set action = {
-          'checkout_ready':tr('Review total','راجع المبلغ'), 'payment_failed':tr('Retry test payment','أعد الدفع التجريبي'),
+          'checkout_ready':tr('Review quote','راجع العرض'), 'payment_failed':tr('Retry payment','أعد محاولة الدفع'),
           'quote_issued':tr('Review quote','راجع العرض'), 'changes':tr('Revise design','عدّل التصميم'),
           'ready_pickup':tr('Confirm pickup','أكّد الاستلام'), 'dispatched':tr('Confirm receipt','أكّد الاستلام'),
           'waitlisted':tr('Check availability','تحقق من التوفر') if row.marketplace else ''
         }.get(row.state) %}
         <li><a href="{{ url_for('order',order_id=row.id) }}">
           <span class="commission-yarns" dir="ltr" aria-hidden="true">{% for yarn in row.recipe.palette %}<i class="yarn-{{ yarn }}"></i>{% endfor %}</span>
-          <span class="order-title"><strong>{{ tr(row.product.name,row.product.ar) }}</strong><small><bdi>{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }} · <bdi>{{ date(row.created) }}</bdi></small></span>
-          <span class="order-phase">{{ commission_state(row.state, true) }}{% if action %}<strong>{{ action }}</strong>{% endif %}</span>{{ icon('arrow',18) }}
+          <span class="order-title"><strong>{{ tr(row.product.name,row.product.ar) }}</strong><small><bdi>{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }} · <bdi dir="ltr">{{ date(row.created) }}</bdi></small></span>
+          <span class="order-phase">
+            {% if row.fulfilment_issue %}<strong>{{ tr('Handover on hold','التسليم معلّق') }}</strong>
+            {% else %}{{ commission_state(row.state, true) }}{% if action %}<strong>{{ action }}</strong>{% endif %}{% endif %}
+          </span>{{ icon('arrow',18) }}
         </a></li>
         {% endfor %}
       </ul>
@@ -161,14 +164,14 @@
         <a href="{{ url_for('studio') }}" class="button primary">{{ tr('Open studio','افتح الاستوديو') }}{{ icon('arrow',18) }}</a>
       </div>
       {% endif %}
-      <div class="buyer-designs">
+      <div class="buyer-designs" id="designs">
         <section aria-labelledby="drafts-title">
-          <h2 id="drafts-title">{{ tr('Drafts','المسودات') }}</h2>
+          <h2 id="drafts-title">{{ tr('Autosaved drafts','المسودات المحفوظة تلقائياً') }}</h2>
           {% for draft in drafts %}<a href="{{ url_for('studio', product=draft.product) }}"><strong>{{ tr(products[draft.product].name,products[draft.product].ar) }}</strong><span>{{ tr('Continue','تابع') }}</span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Your drafts will appear here.','ستظهر مسوداتك هنا.') }}</p>{% endfor %}
         </section>
         <section aria-labelledby="saved-title">
           <h2 id="saved-title">{{ tr('Saved designs','التصاميم المحفوظة') }}</h2>
-          {% for design in saved %}<a href="{{ url_for('studio',design=design.id) }}"><strong>{{ tr(design.product.name,design.product.ar) }}</strong><span>{{ tr('Revision','الإصدار') }} r{{ design.version }}</span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Your saved designs will appear here.','ستظهر تصاميمك المحفوظة هنا.') }}</p>{% endfor %}
+          {% for design in saved %}<a href="{{ url_for('studio',design=design.id) }}"><strong>{{ tr(design.product.name,design.product.ar) }}</strong><span>{{ tr('Revision','الإصدار') }} <bdi dir="ltr">r{{ design.version }}</bdi></span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Use Save design in the studio to keep a revision here.','اختر حفظ التصميم في الاستوديو للاحتفاظ بإصدار هنا.') }}</p>{% endfor %}
         </section>
       </div>
       {% endif %}
@@ -208,22 +211,9 @@
         </li>{% endfor %}</ul>
         {% else %}<p class="rail-note">{{ tr('Weavers appear here when they create an account.','تظهر الحرفيات هنا بعد إنشاء حساباتهن.') }}</p>{% endif %}
       </section>
-      {% set scenario = products['bookmark'] %}
       <details class="scenario-sheet">
         <summary>{{ tr('How to intervene','كيفية التدخل') }}</summary>
         <p class="rail-note">{{ tr('Check the order history and contact the customer or weaver before changing an order.', 'راجع سجل الطلب وتواصل مع العميلة أو الحرفية قبل تعديل الطلب.') }}</p>
-      </details>
-      <details class="scenario-sheet">
-        <summary>{{ tr('Illustrative bookmark rates','أسعار توضيحية لعلامة كتاب') }}</summary>
-        <p class="rail-note">{{ tr('These are indicative rates, without a confirmed payment.', 'بطاقة أسعار تجريبية فقط؛ وليست عملية بيع أو عرض سعر أو دفعة مؤكدة.') }}</p>
-        <dl class="scenario-breakdown">
-          <div><dt>{{ tr('Item estimate','تقدير القطعة') }}</dt><dd>{{ aed(scenario.item) }}</dd></div>
-          <div><dt>{{ tr('Maker compensation','مستحق الحرفية') }}</dt><dd>{{ aed(scenario_components.maker_payout) }}</dd></div>
-          <div><dt>{{ tr('Materials','المواد') }}</dt><dd>{{ aed(scenario_components.materials) }}</dd></div>
-          <div><dt>{{ tr('Packaging','التغليف') }}</dt><dd>{{ aed(scenario_components.packaging) }}</dd></div>
-          <div><dt>{{ tr('Studio coordination','تنسيق الاستوديو') }}</dt><dd>{{ aed(scenario_components.coordination_fee) }}</dd></div>
-        </dl>
-        <p class="scenario-workload"><strong>{{ scenario.hours }} {{ tr('work hour','ساعة عمل') }}</strong> {{ tr('added to a maker’s committed work if accepted, subject to capacity.', 'تضاف إلى العمل المحجوز للحرفية عند القبول، حسب السعة.') }}</p>
       </details>
       <details class="rules-sheet">
         <summary><span><small>{{ tr('CONFIGURATION','الإعدادات') }}</small>{{ tr('Studio rules','قواعد الاستوديو') }} · v{{ rules.version }}</span>{{ icon('chevron',17) }}</summary>

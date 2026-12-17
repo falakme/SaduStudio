@@ -29,6 +29,8 @@ docker compose exec -T -e SADU_OPERATIONS_PASSWORD studio flask --app app set-op
 .venv/bin/python qa/viewports.py --base-url "$SADU_BASE_URL"
 .venv/bin/python qa/studio_v2.py
 .venv/bin/python qa/journey.py
+.venv/bin/python qa/address_book.py
+.venv/bin/python qa/performance.py
 .venv/bin/python qa/revisions.py
 .venv/bin/python qa/product_media.py
 .venv/bin/python qa/e2e.py
@@ -40,7 +42,7 @@ Use a separate shell for QA. Set CHROMIUM_PATH to a local Chromium with H.264 an
 
 ## V2 rollout
 
-After release approval, record the current image digest, Compose project and volume name. Take the backup below before changing the service. Build with an immutable tag based on the approved commit. Keep the existing project name, environment and SQLite volume. No V2 schema migration is required. Verify health, loading the collection in both languages, sign-in, an existing saved revision and an existing public record. Test writes only on the disposable project. If an interface regression requires rollback, select the previously recorded image with the same project and volume and run `docker compose up -d --no-build --wait`. Restoring an older backup can lose newer orders. Use the separate restore procedure only for database recovery.
+After release approval, record the current image digest, Compose project and volume name. Take the backup below before changing the service. Build with an immutable tag based on the approved commit. Keep the existing project name, environment and SQLite volume. On first start SQLite migrates to schema 9. Back up schema 8 before rollout. Verify health, loading the collection in both languages, sign-in, an existing saved revision and an existing public record. Test writes only on the disposable project. The schema 8 image rejects a schema 9 volume. For rollback, restore the pre-upgrade backup into a separate volume using the previous image as described below. Preserve and reconcile post-upgrade writes before switching traffic.
 
 ## HTTPS demo deployment
 
@@ -82,10 +84,10 @@ Verify the recovered application and switch the reverse proxy upstream to port 3
 
 ## Demo trust boundaries
 
-- A signed browser session owns the demo workspace. Buyer, maker and operator switches act within that workspace. A fresh browser context starts a separate demo.
+- Guest workspaces use signed sessions. Registered accounts restore their workspace on login. Only Operations can switch roles.
 - A saved design link grants a read-only copy of one revision. Treat resume links as bearer credentials.
 - A public record link exposes a redacted demonstration record. Keep personalized text, customer data and private notes out of product records.
-- The public demo accepts synthetic inputs only. Roles represent simulated actors, and payments, payouts and shipping are simulated.
-- Before commercial operation, implement real identity and authorization, privacy and retention controls, payment settlement, external load and security review, and practitioner-approved production and consent workflows.
+- The public demo accepts synthetic inputs only. Payments and payouts are simulated. Dispatch and receipt are user-entered records.
+- Before commercial operation, review identity verification and permissions, privacy and retention controls, payment settlement, external load and security review, and practitioner-approved production and consent workflows.
 
 The Cloud preview is owner-authenticated. For an anonymous demo deployment, configure request-rate and storage quotas at the hosting layer and confirm the local retention policy. Use a separate demo data volume and demo hostname.

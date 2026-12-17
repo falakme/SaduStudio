@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ tr('Product record · Sadu Studio','سجل المنتج · استوديو السدو') }}{% endblock %}
+{% block title %}{{ tr('Textile passport · Sadu Studio','جواز المنسوج · استوديو السدو') }}{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-customer.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='verify.css') }}">
@@ -14,7 +14,7 @@
   <div class="record-mast-copy">
     <p class="record-kicker">{{ tr('SADU STUDIO · TEXTILE PASSPORT','استوديو السدو · جواز المنسوج') }}</p>
     <h1 id="record-title">{{ tr(product.name, product.ar) if not record.revoked else tr('Record withdrawn','تم سحب السجل') }}</h1>
-    <p>{{ tr('A demo record of the approved design. Personal lettering and customer details remain private.', 'سجل تجريبي للتصميم المعتمد. تظل الكتابة الشخصية وبيانات العميل خاصة.') if not record.revoked else tr('This passport has been withdrawn and is no longer active.', 'تم سحب هذا الجواز ولم يعد سارياً.') }}</p>
+    <p>{{ tr('A record of the approved textile design. Personal lettering and customer details remain private.', 'سجل التصميم المعتمد للقطعة. تظل الكتابة الشخصية وبيانات العميل خاصة.') if not record.revoked else tr('This passport has been withdrawn and is no longer active.', 'تم سحب هذا الجواز ولم يعد سارياً.') }}</p>
   </div>
   <div class="record-status" role="status"><span class="record-status-mark" aria-hidden="true"></span>{{ tr('Valid record','سجل سارٍ') if not record.revoked else tr('Withdrawn · no longer valid','مسحوب · لم يعد سارياً') }}</div>
   <a class="button outlined small record-language" href="?locale={{ 'en' if lang == 'ar' else 'ar' }}" lang="{{ 'en' if lang == 'ar' else 'ar' }}" hreflang="{{ 'en' if lang == 'ar' else 'ar' }}" aria-label="{{ tr('عرض الصفحة باللغة العربية','View this page in English') }}">{{ tr('العربية','English') }}</a>
@@ -31,7 +31,7 @@
         {% if colors.get(color_id) %}<span class="palette-entry"><i class="record-swatch yarn-{{ color_id }}" aria-hidden="true"></i>{{ tr(colors[color_id][0],colors[color_id][1]) }}</span>{% endif %}
         {% endfor %}
       </div>
-      <p class="record-disclosure">{{ tr('Screen colors are approximate; physical yarn and materials have not been verified. Personal lettering and customer details are not published.', 'الألوان المعروضة تقريبية؛ ولم يتم التحقق من الخيوط أو المواد الفعلية في هذا العرض. لا تظهر العبارات الشخصية أو بيانات العميل.') }}</p>
+      <p class="record-disclosure">{{ tr('Screen colors are approximate. Actual yarn shades may vary.', 'الألوان المعروضة تقريبية وقد تختلف درجات الخيوط الفعلية.') }}</p>
     </div>
   </section>
   <section class="record-details" aria-labelledby="record-details-title">
@@ -47,7 +47,7 @@
     </dl>
     <p class="record-proof-note">{{ tr('This passport records the digital design and studio workflow. It is not a material, origin or independent quality certification; physical yarn and production have not been independently verified.', 'يوثق هذا الجواز التصميم الرقمي ومسار الاستوديو. ولا يمثل شهادة للمواد أو المنشأ أو الجودة المستقلة؛ فلم يتم التحقق بشكل مستقل من الخيوط الفعلية أو الإنتاج.') }}</p>
     <div class="passport-tag" aria-label="{{ tr('Printable textile passport tag','بطاقة جواز المنسوج للطباعة') }}">
-      <div><p class="record-overline"><img src="{{ url_for('static',filename='brand/Mark.svg') }}" width="20" height="20" alt=""> {{ tr('SADU STUDIO · DEMO','استوديو السدو · تجريبي') }}</p><strong>{{ tr(product.name, product.ar) }}</strong><small>{{ tr('Scan to revisit this design passport.','امسح الرمز للعودة إلى جواز التصميم.') }}</small></div>
+      <div><p class="record-overline"><img src="{{ url_for('static',filename='brand/Mark.svg') }}" width="20" height="20" alt=""> {{ tr('SADU STUDIO','استوديو السدو') }}</p><strong>{{ tr(product.name, product.ar) }}</strong><small>{{ tr('Scan to revisit this design passport.','امسح الرمز للعودة إلى جواز التصميم.') }}</small></div>
       <img src="{{ url_for('qr', token=request.view_args['token']) }}" alt="{{ tr('QR code for this textile passport','رمز QR لجواز هذا المنسوج') }}">
     </div>
     <button type="button" class="button primary small passport-share" data-copy-record hidden>{{ tr('Copy public link','انسخ الرابط العام') }}</button>

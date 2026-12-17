@@ -1,5 +1,12 @@
 /* Shared presentation tokens. Role styles own their composition and density. */
 :root {
+  --type-display: 400 clamp(38px,3.7vw,60px)/1.06 var(--serif);
+  --type-title: 600 clamp(24px,2.5vw,34px)/1.25 var(--sans);
+  --type-section: 600 clamp(18px,1.6vw,22px)/1.4 var(--sans);
+  --type-body: 400 15px/1.55 var(--sans);
+  --type-label: 600 14px/1.5 var(--sans);
+  --type-price: 600 clamp(20px,2vw,26px)/1.4 var(--sans);
+  --type-support: 400 13px/1.6 var(--sans);
   --sadu-ink: #30232a;
   --sadu-paper: #fbf8f2;
   --sadu-surface: #fffdf9;
@@ -45,6 +52,20 @@
   --muted: var(--sadu-muted);
 }
 
+html[lang="ar"] {
+  --type-title: 600 clamp(23px,2.4vw,32px)/1.55 var(--sans);
+  --type-section: 600 clamp(18px,1.5vw,21px)/1.6 var(--sans);
+  --type-body: 400 15px/1.75 var(--sans);
+  --type-label: 600 14px/1.65 var(--sans);
+  --type-support: 400 13px/1.75 var(--sans);
+}
+body { font-optical-sizing: auto; }
+:where(dd,output,time,bdi,input[type=number],.price,.total) { font-variant-numeric: tabular-nums; }
+:where(button,summary,a) { touch-action: manipulation; }
+:where(.field-label,.pill) { font: var(--type-label); }
+@media(max-width:680px) {
+  body :is(input:not([type=radio],[type=checkbox],[type=range]),select,textarea) { font-size:16px; }
+}
 .sr-only {
   position: absolute;
   width: 1px;

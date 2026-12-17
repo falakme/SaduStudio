@@ -216,7 +216,7 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
     assert resume_link.startswith(f"{BASE}/resume/")
     page.locator("[data-close]").first.click()
     review_design(page)
-    page.locator('#request-dialog[open]').wait_for()
+    expect(page.locator('#request-dialog')).to_be_visible()
     page.locator("#request-form button[type=submit]").click()
     page.wait_for_url("**/orders/**")
     page.wait_for_load_state("domcontentloaded")

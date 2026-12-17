@@ -1,0 +1,81 @@
+{% macro field(route,key,en,ar,autocomplete='',optional=false,options=none,list='',value='') %}
+  {% set id='address-' ~ route ~ '-' ~ key %}
+  <label class="destination-field" data-key="{{ key }}" for="{{ id }}">
+    <span>{{ tr(en,ar) }}{% if optional %} <small>{{ tr('optional','اختياري') }}</small>{% endif %}</span>
+    {% if options is not none %}
+    <select id="{{ id }}" data-field="{{ key }}" autocomplete="{{ autocomplete }}" aria-describedby="{{ id }}-error">
+      <option value="">{{ tr('Choose','اختر') }}</option>
+      {% for code, names in options.items() %}<option value="{{ code }}">{{ tr(*names) }}</option>{% endfor %}
+    </select>
+    {% else %}
+    <input id="{{ id }}" data-field="{{ key }}" value="{{ value }}" maxlength="{{ 64 if list and key != 'city' else address_limits[key] }}"
+           autocomplete="{{ ('section-' ~ route ~ ' shipping ' ~ autocomplete) if autocomplete else 'off' }}"
+           aria-describedby="{{ id }}-error" dir="{{ 'ltr' if key in ['phone','phone_country','postal','country'] else 'auto' }}"
+           {% if key=='phone' %}type="tel" inputmode="tel"{% elif list %}type="search" list="{{ list }}" {% endif %}>
+    {% endif %}
+    <small id="{{ id }}-error" class="destination-error" aria-live="polite"></small>
+  </label>
+{% endmacro %}
+<link rel="stylesheet" href="{{ url_for('static',filename='address.css') }}">
+<div id="destination" data-csrf="{{ csrf }}" data-initial="{{ address_route|default('pickup') }}">
+  <script type="application/json" id="destination-options">{{ {'rules':address_rules,'codes':phone_codes}|tojson }}</script>
+  <input type="hidden" id="request-route" value="{{ address_route|default('pickup') }}">
+  <input type="hidden" id="request-region" value="world">
+  <fieldset class="destination-choices">
+    <legend>{{ tr('How would you like to receive it?','كيف تود استلام القطعة؟') }}</legend>
+    {% for key, en, ar, price in [('pickup','Liwa pickup','استلام من ليوا',tr('Free','مجاناً')), ('uae','UAE delivery','داخل الإمارات',aed(routes.uae[2])), ('international','International','دولي',tr('By destination','حسب الوجهة'))] %}
+    {% if key != 'international' or address_rules %}
+    <label><input type="radio" name="fulfilment" value="{{ key }}" {% if key == 'pickup' %}checked{% endif %}>
+      <span>{{ tr(en,ar) }}<small><bdi>{{ price }}</bdi></small></span></label>
+    {% endif %}
+    {% endfor %}
+  </fieldset>
+  <p data-pane="pickup">{{ tr('Collect in Liwa. Wait for the collection notice and arrange the meeting point with your weaver before travelling.', 'الاستلام في ليوا. انتظر إشعار الجاهزية ونسّق نقطة اللقاء مع الحرفية قبل التوجّه للاستلام.') }}</p>
+  {% if account and role == 'buyer' %}
+  <div id="address-book" hidden>
+    <label for="address-saved">{{ tr('Saved addresses','العناوين المحفوظة') }}</label>
+    <select id="address-saved"></select>
+    <div class="address-actions">
+      <button type="button" id="address-default">{{ tr('Make default','تعيين كافتراضي') }}</button>
+      <button type="button" id="address-delete">{{ tr('Delete','حذف') }}</button>
+    </div>
+  </div>
+  {% endif %}
+  <datalist id="calling-codes"></datalist>
+  <datalist id="country-options"></datalist>
+  <datalist id="uae-localities"></datalist>
+  {% for route in ['uae','international'] if route == 'uae' or address_rules %}
+  <fieldset class="destination-grid" data-pane="{{ route }}" disabled hidden>
+    <legend>{{ tr('Delivery details','بيانات التوصيل') }}</legend>
+    {% if route=='international' %}
+    {{ field(route,'country','Destination country','بلد الوجهة','country',list='country-options') }}
+    <p class="destination-countries"></p>
+    {% endif %}
+    {{ field(route,'name','Recipient’s full name','اسم المستلم الكامل','name') }}
+    {{ field(route,'phone_country','Calling code','مفتاح الاتصال',list='calling-codes',value='AE') }}
+    {{ field(route,'phone','Phone number','رقم الهاتف','tel') }}
+    {% if route=='uae' %}
+    {{ field(route,'emirate','Emirate','الإمارة','address-level1',options=emirates) }}
+    {{ field(route,'city','City or locality','المدينة أو البلدة','address-level2',list='uae-localities') }}
+    {{ field(route,'area','Area or community','المنطقة أو الحي','address-level3') }}
+    {{ field(route,'street','Street','الشارع','address-line1') }}
+    {{ field(route,'building','Building or villa','المبنى أو الفيلا','address-line2') }}
+    {{ field(route,'unit','Unit or floor','الشقة أو الطابق','address-line3',true) }}
+    {{ field(route,'landmark','Landmark','معلم قريب',optional=true) }}
+    {% else %}
+    {{ field(route,'organization','Organization','المؤسسة','organization',true) }}
+    {{ field(route,'line1','Street address','عنوان الشارع','address-line1') }}
+    {{ field(route,'line2','Address line 2','العنوان الإضافي','address-line2',true) }}
+    {{ field(route,'city','City or locality','المدينة أو البلدة','address-level2') }}
+    {{ field(route,'state','State','الولاية','address-level1',options={}) }}
+    {{ field(route,'postal','Postal code','الرمز البريدي','postal-code') }}
+    {% endif %}
+    {{ field(route,'instructions','Delivery instructions','تعليمات التوصيل',optional=true) }}
+  </fieldset>
+  {% endfor %}
+  {% if account and role == 'buyer' %}
+  <button type="button" id="address-save" hidden>{{ tr('Save address','احفظ العنوان') }}</button>
+  {% endif %}
+  <p id="address-feedback" role="status"></p>
+</div>
+<script src="{{ url_for('static',filename='address.js') }}"></script>

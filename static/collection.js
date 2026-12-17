@@ -1,22 +1,3 @@
-const toggle = document.querySelector('#sample-mode');
-const collection = document.querySelector('#collection');
-// Keep warp maps, reference images and canvas work off the editorial path.
-function prepareSamples() {
-  if (!collection.querySelector('template')) return;
-  for (const template of collection.querySelectorAll('template')) {
-    template.replaceWith(template.content);
-  }
-  collection.querySelectorAll('.product-media-frame > img').forEach(watchMedia);
-  const renderer = document.createElement('script');
-  renderer.src = toggle.dataset.renderer;
-  document.head.append(renderer);
-}
-toggle.hidden = false;
-toggle.addEventListener('click', () => {
-  prepareSamples();
-  toggle.setAttribute('aria-pressed', String(collection.classList.toggle('samples')));
-});
-
 const trigger = document.querySelector('.film-link');
 const film = document.querySelector('#film');
 const stage = film.querySelector('.film-stage');
@@ -49,11 +30,33 @@ function markSection() {
 markSection();
 window.addEventListener('hashchange', markSection);
 
-function recoverPhoto(photo) {
-  prepareSamples();
-  photo.remove();
+// Warm only public assets on intent. Never prefetch a session-bound Studio document.
+const collection = document.querySelector('#collection');
+const network = navigator.connection;
+if (!network?.saveData && !['slow-2g', '2g'].includes(network?.effectiveType)) {
+  const warmStudio = () => {
+    const resources = document.querySelector('#studio-resources');
+    if (!resources) return;
+    document.head.append(resources.content);
+    resources.remove();
+  };
+  for (const link of [collection, document.querySelector('.hero-paths .primary'), document.querySelector('.top a[href*="/studio"]')]) {
+    link?.addEventListener('pointerenter', warmStudio, {once:true});
+    link?.addEventListener('focusin', warmStudio, {once:true});
+  }
 }
+
 for (const photo of collection.querySelectorAll('.study-photo')) {
-  if (photo.complete && !photo.naturalWidth) recoverPhoto(photo);
-  else photo.addEventListener('error', () => recoverPhoto(photo), {once:true});
+  function recover() {
+    if (photo.dataset.fallback) {
+      photo.classList.add('reference-photo');
+      photo.src = photo.dataset.fallback;
+      delete photo.dataset.fallback;
+    } else {
+      // Keep the labelled link available even if both independent assets fail.
+      photo.remove();
+    }
+  }
+  photo.addEventListener('error', recover);
+  if (photo.complete && !photo.naturalWidth) recover();
 }

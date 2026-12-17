@@ -2,11 +2,11 @@
 {% set checking = inspection.status == 'pending' %}
 {% set ready = inspection.status == 'ready' %}
 {% set unavailable = tr('The photo is saved. AI comparison is unavailable, so please check the piece by hand.', 'تم حفظ الصورة. المقارنة بالذكاء الاصطناعي غير متاحة، لذا تحقّقي من القطعة يدوياً.') %}
-<section id="textile-inspection" class="inspection" aria-labelledby="inspection-title"
+<section id="textile-inspection" class="inspection" data-version="{{ inspection.digest }}" aria-labelledby="inspection-title"
   {% if checking %}data-poll="{{ url_for('market.inspection_panel', order_id=row.id) }}" data-timeout="{{ unavailable }}"{% endif %}>
   <header>
     <div>
-      <p class="weaver-eyebrow">{{ tr('AI ASSISTED · DESIGN', 'بمساعدة الذكاء الاصطناعي · التصميم') }} <bdi>r{{ row.revision }}</bdi></p>
+      <p class="weaver-eyebrow">{{ tr('Approved design', 'التصميم المعتمد') }} <bdi>r{{ row.revision }}</bdi></p>
       <h2 id="inspection-title">{{ tr('Textile inspection', 'فحص القطعة') }}</h2>
     </div>
     {% if ready %}
@@ -43,7 +43,20 @@
       {% endfor %}
     </dl>
     {% else %}
+    {% if checking %}<progress aria-labelledby="inspection-title"></progress>{% endif %}
+    {% if inspection.manual %}
+      <p role="status">{{ tr('Manual checks selected. No photo was sent for this comparison.', 'اخترتِ الفحص اليدوي. لم تُرسل الصورة لهذه المقارنة.') }}</p>
+    {% else %}
     <p role="status">{{ tr('Comparing your photo with the approved design…', 'جارٍ مقارنة الصورة بالتصميم المعتمد…') if checking else unavailable }}</p>
+    {% endif %}
+    {% if not checking and inspection.retryable %}
+      <form class="inspection-retry" method="post" action="{{ url_for('market.retry_inspection', order_id=row.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="photo_version" value="{{ inspection.digest }}">
+        <p>{{ tr('This sends the saved photo and approved design, including woven text, to OpenAI.', 'يُرسل هذا الإجراء الصورة المحفوظة والتصميم المعتمد بما فيه النص المنسوج إلى OpenAI.') }}</p>
+        <button class="weaver-secondary">{{ tr('Compare with AI','قارني بالذكاء الاصطناعي') if inspection.manual else tr('Retry AI comparison','أعيدي المقارنة بالذكاء الاصطناعي') }}</button>
+      </form>
+    {% endif %}
       {% if checking %}<button type="button" class="weaver-secondary" hidden data-refresh>{{ tr('Check again','تحققي مجدداً') }}</button>{% endif %}
     {% endif %}
   </div>
