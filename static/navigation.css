@@ -1,0 +1,73 @@
+/* One landmark across breakpoints. Keep account and language in the masthead. */
+.primary-nav :is(svg,.nav-short) { display:none; }
+.top .primary-nav .nav-link { font-family:var(--sans); font-weight:600; }
+@media screen and (min-width:1051px) and (max-width:1250px) {
+  .top .top-inner { gap:16px; padding-inline:22px; }
+  .top .primary-nav { gap:6px; }
+  .top .primary-nav .nav-link { padding-inline:5px; }
+}
+@media screen and (max-width:700px) {
+  html:has(.has-navigation) {
+    --mobile-nav-height:calc(62px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom:calc(var(--mobile-nav-height) + 12px);
+  }
+  body.has-navigation { padding-bottom:var(--mobile-nav-height); }
+  .has-navigation .top, .has-navigation .top-inner {
+    position:static;
+    transform:none;
+    overflow:visible;
+  }
+  .has-navigation .top .top-inner {
+    display:flex;
+    justify-content:space-between;
+    min-height:58px;
+    padding-block:6px;
+  }
+  .top .top-inner .primary-nav {
+    position:fixed;
+    inset:auto 0 0;
+    z-index:20;
+    width:100%;
+    height:var(--mobile-nav-height);
+    display:grid;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(0,1fr);
+    gap:0;
+    padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+    background:var(--bg);
+    border-top:1px solid var(--line);
+    overflow:visible;
+  }
+  .top .top-inner .primary-nav .nav-link {
+    min-height:100%;
+    flex-direction:column;
+    justify-content:center;
+    gap:4px;
+    padding:0;
+    border:none;
+    color:var(--muted);
+    font-size:clamp(11px,3vw,13px);
+    line-height:1.5;
+    position:relative;
+    outline-offset:-3px;
+  }
+  .primary-nav .nav-long { display:none; }
+  .primary-nav :is(svg,.nav-short) { display:block; }
+  .top .top-inner .primary-nav .nav-link:is([aria-current],:focus-visible,:hover) { color:var(--wine); }
+  .primary-nav .nav-link[aria-current]::before {
+    content:"";
+    position:absolute;
+    inset-block-start:-1px;
+    width:min(60%,56px);
+    height:3px;
+    background:currentColor;
+  }
+  .primary-nav .nav-unread-dot {
+    position:absolute;
+    inset-block-start:7px;
+    inset-inline-start:calc(50% + 6px);
+    background:var(--wine);
+    box-shadow:0 0 0 2px var(--bg);
+  }
+  html.keyboard-open .top .top-inner .primary-nav { display:none; }
+}

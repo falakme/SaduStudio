@@ -19,7 +19,7 @@ class InspectionTests(unittest.TestCase):
         self.recipe = starter(BASE_RULES, "pillow")
         self.checks = {key: dict(status="consistent", en="", ar="") for key in inspection.CHECKS}
 
-    @patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"})
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "test-only", "SADU_INSPECTION_MODEL": ""})
     @patch("inspection.HTTPSConnection")
     def test_request_uses_only_design_fields_and_separates_reference_and_photo(self, connect):
         self.recipe.update(inscription="مريم", inscription_band=1, buyer="private@example.test")
@@ -36,7 +36,8 @@ class InspectionTests(unittest.TestCase):
         self.assertNotIn(b"private@example.test", request["body"])
         self.assertNotIn(b"test-only", request["body"])
         body = json.loads(request["body"])
-        self.assertEqual(body["model"], "gpt-6-luna")
+        self.assertEqual(body["model"], "gpt-4.1-mini")
+        self.assertNotIn("reasoning", body)
         self.assertFalse(body["store"])
         self.assertTrue(body["text"]["format"]["strict"])
         content = body["input"][0]["content"]
@@ -46,6 +47,11 @@ class InspectionTests(unittest.TestCase):
         self.assertEqual([part for part in content if part["type"] == "input_image"],
                          [inspection.image_part(b"reference"), inspection.image_part(b"finished")])
         connection.close.assert_called_once()
+
+    @patch.dict(os.environ, {"SADU_INSPECTION_MODEL": "  configured-vision-model  "})
+    def test_configured_model_overrides_default(self):
+        body = inspection.request_body(self.recipe, b"finished", None)
+        self.assertEqual(body["model"], "configured-vision-model")
 
     @patch("inspection.responses")
     def test_no_lettering_or_rendered_reference(self, responses):

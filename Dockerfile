@@ -7,6 +7,7 @@ RUN --mount=type=bind,source=vendor/wheels,target=/wheels \
     groupadd --system sadu && useradd --system --gid sadu sadu && \
     mkdir -p /app/data && chown sadu:sadu /app/data
 COPY --chown=sadu:sadu app.py design.py store.py locales.py marketplace_services.py inspection.py addresses.py address-rules.json ./
+COPY --chown=sadu:sadu gunicorn.conf.py ./
 COPY --chown=sadu:sadu static/ static/
 COPY --chown=sadu:sadu templates/ templates/
 ARG SADU_RELEASE=development
@@ -14,4 +15,4 @@ LABEL org.opencontainers.image.revision=$SADU_RELEASE
 ENV SADU_RELEASE=$SADU_RELEASE
 USER sadu
 EXPOSE 3000
-CMD ["gunicorn", "--no-control-socket", "--bind", "0.0.0.0:3000", "--workers", "1", "--worker-class", "gevent", "--worker-connections", "1000", "app:app"]
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "--no-control-socket", "--bind", "0.0.0.0:3000", "--workers", "1", "--worker-class", "gevent", "--worker-connections", "1000", "app:app"]

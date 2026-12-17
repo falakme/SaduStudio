@@ -20,15 +20,31 @@ if ("IntersectionObserver" in window && matchMedia("(prefers-reduced-motion: no-
   `).forEach(section => reveal.observe(section));
 }
 
-const roleMenu = document.querySelector('.role-menu');
-if (roleMenu) {
-  document.addEventListener('click', event => {
-    if (!roleMenu.contains(event.target)) roleMenu.open = false;
-  });
-  roleMenu.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      roleMenu.open = false;
-      roleMenu.querySelector('summary').focus();
+(() => {
+  const viewport = window.visualViewport;
+  const root = document.documentElement;
+  const nav = document.querySelector('.primary-nav');
+  if (!nav) return;
+  // A soft keyboard shrinks the visual viewport, unlike an external keyboard.
+  function updateKeyboard() {
+    const editing = document.activeElement?.matches('input, textarea, [contenteditable="true"]');
+    root.classList.toggle('keyboard-open', editing && innerHeight - viewport.height > 120);
+  }
+  if (viewport) {
+    viewport.addEventListener('resize', updateKeyboard);
+    document.addEventListener('focusin', updateKeyboard);
+    document.addEventListener('focusout', updateKeyboard);
+  }
+  if (document.querySelector('.page-story #heritage') && nav.querySelector('[href$="#heritage"]')) {
+    const links = nav.querySelectorAll('a');
+    function updateSection() {
+      for (const link of links) {
+        if (link.hash === (location.hash === '#heritage' ? '#heritage' : '#shop')) {
+          link.setAttribute('aria-current', 'location');
+        } else link.removeAttribute('aria-current');
+      }
     }
-  });
-}
+    window.addEventListener('hashchange', updateSection);
+    updateSection();
+  }
+})();

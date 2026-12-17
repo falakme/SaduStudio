@@ -24,7 +24,7 @@
     <section class="settings-content message-content chat-content">
       <div class="message-header chat-header">{{ thumbnail(textiles.get(row.id)) }}<div class="chat-person"><h2><bdi>{{ other_name }}</bdi></h2><p>{{ tr('Order','طلب') }} <bdi>{{ row.id[:8]|upper }}</bdi></p></div><a href="{{ url_for('order',order_id=row.id) }}">{{ tr('Review quote','راجع العرض') if role == 'buyer' and row.state in ['quote_issued','checkout_ready','payment_failed'] else tr('View order','عرض الطلب') }} {{ icon('arrow',16) }}</a></div>
       <div id="chat-terms" class="chat-terms">
-        <span>{{ tr('Awaiting checkout','بانتظار إتمام الطلب') if role == 'maker' and row.state in ['checkout_ready','payment_failed'] else commission_state(row.state, role == 'buyer') }}</span>
+        <span>{{ tr('Awaiting quote approval','بانتظار قبول العرض') if role == 'maker' and row.state in ['checkout_ready','payment_failed'] else commission_state(row.state, role == 'buyer') }}</span>
         {% if payout is not none %}
           <span>{{ tr('Your compensation','مستحقاتك') }} <strong><bdi>{{ aed(payout) }}</bdi></strong></span>
         {% elif quote and (row.state in ['quote_issued','checkout_ready','payment_failed'] or (row.accepted_quote == quote.id and row.state != 'canceled')) %}

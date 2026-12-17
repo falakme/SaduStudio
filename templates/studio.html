@@ -55,7 +55,6 @@
     </div>
     <div class="preview-tools">
       <span id="save-status" class="save-status" role="status">{{ icon('check', 16) }} <span>{{ tr('Starter design','تصميم أولي') }}</span></span>
-      <button type="button" id="mobile-editor-open" class="mobile-editor-launch" aria-controls="atelier-editor" aria-expanded="false">{{ icon('sliders-horizontal', 16) }}{{ tr('Customize','تخصيص') }}<span aria-hidden="true">·</span><bdi id="launch-price">{{ aed(product.item) }}</bdi></button>
       <div class="history">
         <button type="button" id="undo" class="icon-btn" title="{{ tr('Undo','تراجع') }}" aria-label="{{ tr('Undo','تراجع') }}" disabled>{{ icon('undo', 17) }}</button>
         <button type="button" id="redo" class="icon-btn" title="{{ tr('Redo','إعادة') }}" aria-label="{{ tr('Redo','إعادة') }}" disabled>{{ icon('redo', 17) }}</button>
@@ -64,21 +63,19 @@
       </div>
       <button type="button" id="save-design" class="button outlined small">{{ icon('save', 16) }}{{ tr('Save design','حفظ التصميم') if account else tr('Sign in to save','سجّل الدخول للحفظ') }}</button>
     </div>
-    <div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('The preview illustrates the design. Yarn shades and texture may vary.',
-                'تعرض المعاينة تصميماً تقريبياً. قد تختلف درجات الخيوط وملمسها.') }}</span></div>
+
   </section>
 
   <aside class="controls">
     <section class="panel customize" id="atelier-editor" aria-labelledby="atelier-editor-title">
       <div class="panel-head">
         <h2 id="atelier-editor-title">{{ tr('Customize your design','خصّص تصميمك') }}</h2>
-        <button type="button" id="mobile-editor-close" class="mobile-editor-close" aria-label="{{ tr('Close editor','إغلاق المحرر') }}">×</button>
       </div>
       <div class="studio-workflow">
         <div id="editor-steps" class="editor-steps" role="tablist" aria-label="{{ tr('Design steps','خطوات التصميم') }}" data-refinement="roving-group">
         {% for step, label in [('materials', tr('Materials','الخيوط')), ('pattern', tr('Pattern','الزخارف')), ('lettering', tr('Lettering','الكتابة'))] %}
         <button type="button" id="editor-tab-{{ step }}" class="editor-tab" role="tab" aria-controls="editor-{{ step }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}">
-          <span class="editor-tab-number" aria-hidden="true">{{ loop.index }}</span>{{ label }}
+          <span class="editor-tab-number" aria-hidden="true"><span>{{ loop.index }}</span>{{ icon('check',14) }}</span>{{ label }}
         </button>
         {% endfor %}
         </div>
@@ -161,10 +158,10 @@
           </div>
         </section>
         <section id="editor-lettering" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-lettering" hidden>
-          <h3 tabindex="-1">{{ tr('Woven lettering','الكتابة المنسوجة') }}</h3>
+          <h3 tabindex="-1">{{ tr('Lettering (optional)','الكتابة (اختيارية)') }}</h3>
           <label class="lettering-skip">
             <input type="checkbox" id="lettering-none">
-            {{ tr('No personalization','دون كتابة شخصية') }}
+            {{ tr('Leave unlettered','بدون كتابة') }}
           </label>
           {% if boot.rules.allow_text %}
           <div class="editor-field">
@@ -197,28 +194,31 @@
           </div>
         </section>
       </div>
-      <div class="studio-estimate" aria-live="polite" aria-atomic="true">
-        <div>{{ tr('Item estimate','تقدير القطعة') }} <bdi id="product-price">{{ aed(product.item) }}</bdi></div>
-        <div>{{ icon('clock', 15) }} <span id="product-days">{{ product.days|join('–') }} {{ tr('days to make','يوماً للنسج') }}</span></div>
-      </div>
-      <p id="editor-error" role="alert" hidden></p>
-      <div class="editor-footer">
-        <button type="button" class="editor-back" id="editor-back" hidden>{{ icon('arrow', 16) }}{{ tr('Back','رجوع') }}</button>
-        <button type="button" class="editor-next" id="editor-next"><span>{{ tr('Continue to pattern','تابع إلى الزخارف') }}</span>{{ icon('arrow', 17) }}</button>
+      <div class="studio-actions">
+        <div class="studio-estimate" aria-live="polite" aria-atomic="true">
+          <div>{{ tr('Item estimate','تقدير القطعة') }} <bdi id="product-price">{{ aed(product.item) }}</bdi></div>
+          <div>{{ icon('clock', 15) }} <span id="product-days">{{ product.days|join('–') }} {{ tr('days to make','يوماً للنسج') }}</span></div>
+        </div>
+        <p id="editor-error" role="alert" hidden></p>
+        <div class="editor-footer">
+          <button type="button" class="editor-back" id="editor-back" hidden>{{ icon('arrow', 16) }}{{ tr('Back','رجوع') }}</button>
+          <button type="button" class="editor-next" id="editor-next"><span>{{ tr('Continue to pattern','تابع إلى الزخارف') }}</span>{{ icon('arrow', 17) }}</button>
+        </div>
       </div>
     </section>
 
   </aside>
 </div>
-<button type="button" id="mobile-editor-backdrop" class="mobile-editor-backdrop" aria-label="{{ tr('Close editor','إغلاق المحرر') }}" hidden></button>
 
+<div class="preview-note">{{ icon('info', 16) }}<span>{{ tr('The preview illustrates the design. Yarn shades and texture may vary.',
+                'تعرض المعاينة تصميماً تقريبياً. قد تختلف درجات الخيوط وملمسها.') }}</span></div>
 <dialog id="save-dialog">
   <div class="dialog-head"><h2>{{ tr('Design saved','تم حفظ التصميم') }}</h2><button type="button" class="icon-btn" data-close aria-label="{{ tr('Close','إغلاق') }}">×</button></div>
   <p>{{ tr('Keep this private link to reopen this exact revision. Anyone with it can view a copy.',
             'احتفظ بهذا الرابط الخاص لفتح هذا الإصدار. يمكن لمن لديه الرابط الاطلاع على نسخة.') }}</p>
   <label class="field-label" for="resume-link">{{ tr('Resume link','رابط المتابعة') }}</label>
   <input id="resume-link" readonly dir="ltr">
-  <button id="copy-link" type="button" class="button primary wide">{{ icon('link', 17) }}{{ tr('Copy link','نسخ الرابط') }}</button>
+  <button id="copy-link" type="button" class="button primary wide">{{ icon('link', 17) }}<span>{{ tr('Copy link','نسخ الرابط') }}</span></button>
 </dialog>
 
 <section id="request-dialog" aria-labelledby="review-title" hidden>
@@ -236,7 +236,7 @@
         </header>
         <dl>
           <div>
-            <dt>{{ tr('Colourway','مجموعة الألوان') }}</dt>
+            <dt>{{ tr('Yarns and colors','الخيوط والألوان') }}</dt>
             <dd>
               <span id="request-colorway"></span>
               <ul id="review-yarns"></ul>
@@ -258,6 +258,10 @@
             <dt>{{ tr('Lettering','الكتابة') }}</dt>
             <dd><bdi id="request-personalization"></bdi> <small id="request-lettering-placement" hidden></small></dd>
             <dd><button type="button" data-edit-step="2" aria-label="{{ tr('Edit lettering','عدّل الكتابة') }}">{{ tr('Edit','تعديل') }}</button></dd>
+          </div>
+          <div>
+            <dt>{{ tr('Item estimate','تقدير القطعة') }}</dt>
+            <dd><bdi id="review-price">{{ aed(product.item) }}</bdi></dd>
           </div>
           <div>
             <dt>{{ tr('Making time','مدة النسج') }}</dt>

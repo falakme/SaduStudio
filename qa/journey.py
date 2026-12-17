@@ -44,18 +44,6 @@ def product(page, key, spec, lang):
     assert parse_qs(urlsplit(page.url).query)["product"] == [key], page.url
 
 
-def enter_panel(page):
-    launch = page.locator("#mobile-editor-open")
-    if launch.is_visible() and launch.get_attribute("aria-expanded") == "false":
-        launch.click()
-
-
-def exit_panel(page):
-    close = page.locator("#mobile-editor-close")
-    if close.is_visible():
-        close.click()
-
-
 def collection(page, specs, lang):
     for key, spec in specs.items():
         page.goto(BASE)
@@ -64,7 +52,6 @@ def collection(page, specs, lang):
         card.locator(".study-photo" if key in ("bookmark", "pillow") else "strong").click()
         product(page, key, spec, lang)
         if key == "bookmark":
-            enter_panel(page)
             # Leave a conflicting draft for subsequent storefront selections.
             page.locator("#colorway-1").click()
             expect(page.locator("#colorway-1")).to_have_attribute("aria-pressed", "true")
@@ -72,13 +59,20 @@ def collection(page, specs, lang):
 
 def stage(page, current, locked=()):
     expect(page.locator("#request-dialog")).to_be_hidden()
-    enter_panel(page)
     expect(page.locator("#show-request")).to_be_hidden()
     expect(page.locator("#request-form button[type=submit]")).to_be_hidden()
     expect(page.locator(f"#editor-tab-{current}")).to_have_attribute("aria-selected", "true")
     expect(page.locator(f"#editor-{current}")).to_be_visible()
     expect(page.locator("#product-price")).to_be_visible()
     expect(page.locator("#editor-next")).to_be_visible()
+    if page.viewport_size["width"] <= 600:
+        expect(page.locator("#editor-next")).to_be_in_viewport(ratio=1)
+        assert page.locator("#editor-next").evaluate("""button => {
+            const r = button.getBoundingClientRect();
+            return button.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-2));
+        }"""), "Next action is obscured"
+        assert page.locator("#editor-content").evaluate("el => el.scrollHeight === el.clientHeight")
+
     for name in locked:
         expect(page.locator(f"#editor-tab-{name}")).to_be_disabled()
 
@@ -118,25 +112,20 @@ def journey(page, specs, lang, width):
     stage(page, "pattern", STAGES[2:])
     advance.click()
     stage(page, "lettering", ["review"])
-    if advance.is_enabled():
-        advance.click()
-        stage(page, "lettering", ["review"])
-    page.locator("#lettering-none").check()
+    expect(advance).to_contain_text("without lettering" if lang == "en" else "بدون كتابة")
+    expect(page.locator("#lettering-none")).not_to_be_checked()
     snap(page, prefix + "-lettering")
     advance.click()
     review(page)
     snap(page, prefix + "-review")
 
     page.locator('[data-edit-step="0"]').click()
-    enter_panel(page)
     page.locator("#colorway-1").click()
     stage(page, "materials", ["review"])
-    exit_panel(page)
     page.locator("#undo").click()
     expect(page.locator("#colorway-1")).to_have_attribute("aria-pressed", "false")
     page.locator("#redo").click()
     expect(page.locator("#colorway-1")).to_have_attribute("aria-pressed", "true")
-    enter_panel(page)
     advance.click()
     stage(page, "pattern")
     advance.click()
@@ -151,7 +140,6 @@ def journey(page, specs, lang, width):
     advance.click()
     expect(page.locator("#inscription")).to_have_value(name)
     other = "ar" if lang == "en" else "en"
-    exit_panel(page)
     switch(page, other)
     stage(page, "lettering")
     expect(page.locator("#inscription")).to_have_value(name)
@@ -159,13 +147,15 @@ def journey(page, specs, lang, width):
     review(page, name)
     expect(page.locator("#request-colorway")).to_contain_text("Indigo" if other == "en" else "نيلي")
     page.locator('[data-edit-step="2"]').click()
-    exit_panel(page)
+    page.locator("#flat-mode").click()
     page.locator("#save-design").click()
     expect(page.locator("#save-dialog")).to_be_visible()
     link = page.locator("#resume-link").input_value()
     assert urlsplit(link).path.startswith("/resume/") and "r" in parse_qs(urlsplit(link).query)
     page.keyboard.press("Escape")
-    enter_panel(page)
+    page.reload()
+    expect(page.locator("#flat-mode")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#inscription")).to_have_value(name)
     page.locator("#inscription").fill("Leila")
     page.goto(link)
     expect(page.locator("#inscription")).to_have_value(name)

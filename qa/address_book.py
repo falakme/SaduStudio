@@ -53,6 +53,26 @@ def international(page):
     def field(key):
         return page.locator("#address-international-" + key)
 
+    new_entry(page, "international")
+    field("name").fill("Élodie Al Aïn")
+    field("country").focus()
+    expect(page.locator("#address-international-country-choices [role=option]")).to_have_count(249)
+    field("country").fill("fran")
+    page.locator("#address-international-country-choices [data-iso=FR]").tap()
+    expect(page.locator(".destination-countries")).to_contain_text("can’t deliver")
+    page.locator("#request-form button[type=submit]").click()
+    expect(field("country")).to_have_attribute("aria-invalid", "true")
+    expect(field("name")).to_have_value("Élodie Al Aïn")
+    field("country").fill("United Kingdom")
+    field("country").press("Enter")
+    expect(field("country")).to_have_value("GB")
+    field("phone_country").fill("+1")
+    for code in ("US","CA"):
+        expect(page.locator(f"#address-international-phone_country-choices [data-iso={code}]")).to_be_visible()
+    page.locator("#address-international-phone_country-choices [data-iso=CA]").click()
+    expect(field("phone_country")).to_have_value("CA")
+    expect(field("country")).to_have_value("GB")
+    expect(field("name")).to_have_value("Élodie Al Aïn")
     for country, city, postal, state, phone, expected in INTERNATIONAL:
         new_entry(page, "international")
         field("country").fill(country)
@@ -78,7 +98,7 @@ def international(page):
 
 
 def run(browser):
-    page = browser.new_page(reduced_motion="reduce")
+    page = browser.new_page(reduced_motion="reduce", has_touch=True)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(10000)
@@ -123,6 +143,17 @@ def run(browser):
     expect(page.locator("html")).to_have_attribute("dir", "rtl")
     expect(page.locator("#address-uae-building")).to_have_value("Villa 12")
     snapshot(page, "uae-ar")
+    phone_region = page.locator("#address-uae-phone_country")
+    phone_region.fill("٩٧١")
+    phone_region.press("ArrowDown")
+    phone_region.press("Enter")
+    expect(phone_region).to_have_value("AE")
+    select_route(page, "international")
+    destination = page.locator("#address-international-country")
+    destination.fill("كندا")
+    destination.press("Enter")
+    expect(destination).to_have_value("CA")
+    expect(page.locator("#address-international-state")).to_be_visible()
     other = browser.new_page()
     register(other, BASE)
     assert other.request.get(BASE + "/api/addresses").json()["entries"] == []

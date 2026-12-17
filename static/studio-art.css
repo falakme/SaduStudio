@@ -93,7 +93,7 @@
   border-color: var(--sadu-line);
 }
 
-.page-studio .preview-tools :is(.icon-btn, .plain-btn, .button.outlined, .mobile-editor-launch) {
+.page-studio .preview-tools :is(.icon-btn, .plain-btn, .button.outlined) {
   color: var(--sadu-ink);
   border-color: var(--sadu-line);
 }
@@ -131,12 +131,4 @@
 .page-studio .pattern-preset canvas {
   max-inline-size: 100%;
   object-fit: contain;
-}
-
-@media (max-width: 620px) {
-  .page-studio .preview-tools .mobile-editor-launch {
-    background: var(--sadu-wine);
-    color: var(--sadu-contrast);
-    border-color: var(--sadu-wine);
-  }
 }

@@ -1,4 +1,4 @@
-"""Defensive Playwright journey checks for Sadu Studio's demo workflow."""
+"""Defensive Playwright journey checks for Sadu Studio's legacy commission workflow."""
 
 from __future__ import annotations
 
@@ -34,35 +34,17 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 def screenshot(page: Page, name: str) -> None:
-    page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
+    page.evaluate("document.fonts.ready")
+    page.screenshot(path=str(OUT / f"{name}.png"), full_page=page.viewport_size["width"] > 700)
 
 
-def switch_role(page: Page, role: str) -> None:
-    page.locator(".role-menu summary").click()
-    page.locator(f'.role-menu form[action="/view/{role}"] button').click()
-    page.wait_for_load_state("domcontentloaded")
-
-
-def select_maker(page: Page, maker_id: str) -> None:
-    switch_role(page, "maker")
-    page.locator(".weaver-demo-switch summary").click()
-    page.locator(
-        f'.weaver-demo-switch input[name="maker"][value="{maker_id}"] + button'
-    ).click()
-    page.wait_for_load_state("domcontentloaded")
-
-
-def find_offer(page: Page, order_id: str) -> str:
-    """Find and open the maker profile that currently holds this offer."""
-    for maker_id in page.locator('.weaver-demo-switch input[name="maker"]').evaluate_all("els => els.map(el => el.value)"):
-        page.locator(".weaver-demo-switch summary").click()
-        page.locator(f'.weaver-demo-switch input[value="{maker_id}"] + button').click()
-        page.wait_for_load_state("domcontentloaded")
+def find_offer(weavers: list[Page], order_id: str) -> Page:
+    for page in weavers:
+        page.goto(f"{BASE}/maker")
         if page.locator(f'a[href="/orders/{order_id}"]').count():
-            page.locator(f'a[href="/orders/{order_id}"]').first.click()
-            page.wait_for_load_state("domcontentloaded")
-            return maker_id
-    raise AssertionError("No maker profile has the commission offer")
+            order_link(page, order_id)
+            return page
+    raise AssertionError("No eligible weaver received an offer")
 
 
 def order_link(page: Page, order_id: str) -> None:
@@ -99,7 +81,7 @@ def check_account_persistence(browser) -> None:
     page.locator("#inscription").fill("Liwa Draft")
     expect(page.locator("#save-status")).to_contain_text("Draft autosaved")
     page.get_by_role("link", name="My orders").click()
-    expect(page.get_by_role("region", name="Drafts").get_by_text("Pillow")).to_be_visible()
+    expect(page.get_by_role("region", name="Autosaved drafts").get_by_text("Pillow")).to_be_visible()
     page.get_by_role("link", name="Account").click()
     page.get_by_role("button", name="Sign out").click()
     page.wait_for_url("**/sign-in")
@@ -112,7 +94,7 @@ def check_account_persistence(browser) -> None:
     new_browser.locator(".auth-form button").click()
     new_browser.wait_for_url("**/account")
     new_browser.get_by_role("link", name="My orders").click()
-    new_browser.get_by_role("region", name="Drafts").get_by_role("link", name="Pillow Continue").click()
+    new_browser.get_by_role("region", name="Autosaved drafts").get_by_role("link", name="Pillow Continue").click()
     expect(new_browser.locator("#inscription")).to_have_value("Liwa Draft")
     new_browser.get_by_role("button", name="Save design").click()
     expect(new_browser.locator("#save-dialog")).to_be_visible()
@@ -153,7 +135,6 @@ def check_guest_request(browser) -> None:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(f"{BASE}/studio?product=pillow")
     advance_to_lettering(page)
-    page.locator("#lettering-none").check()
     review_design(page)
     expect(page.locator("#request-personalization")).to_have_text("None")
     page.get_by_role("button", name="Request this commission").click()
@@ -195,7 +176,18 @@ def legacy_fixture():
 
 
 def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
-    sign_in_as_admin(page, BASE, "/studio")
+    buyer = page
+    browser = buyer.context.browser
+    operator = browser.new_page()
+    weavers = [browser.new_page() for _ in range(2)]
+    register(buyer, BASE, "/studio")
+    sign_in_as_admin(operator, BASE)
+    # Each pass uses fresh signed-in weavers in the disposable database.
+    with closing(sqlite3.connect(fixture_db)) as db, db:
+        db.execute("UPDATE makers SET paused=1")
+    for weaver in weavers:
+        register(weaver, BASE, "/maker", role="Weaver")
+
     page.goto(f"{BASE}/studio?product=bookmark")
     page.wait_for_load_state("domcontentloaded")
     for product in ("bookmark", "scarf", "dress", "pillow"):
@@ -232,15 +224,14 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
     print(label, "commission created")
     screenshot(page, f"{label}-order-review")
 
-    switch_role(page, "operator")
+    page = operator
+    page.goto(f"{BASE}/operator")
     order_link(page, order_id)
     page.locator(f'form[action="/orders/{order_id}/review"] input[name="proof"]').check()
     page.locator(f'form[action="/orders/{order_id}/review"] button').click()
     page.wait_for_load_state("domcontentloaded")
 
-    switch_role(page, "maker")
-    page.wait_for_url("**/maker")
-    maker_id = find_offer(page, order_id)
+    maker = page = find_offer(weavers, order_id)
     offer = page.locator(".weaver-action-panel")
     offer.wait_for(state="visible")
     page.locator("#order-preview canvas").wait_for(state="visible")
@@ -260,19 +251,18 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
         page.locator(f'form[action="/orders/{order_id}/decline"] button').click()
         page.wait_for_load_state("domcontentloaded")
         screenshot(page, f"{label}-declined")
-        switch_role(page, "maker")
-        page.wait_for_url("**/maker")
-        maker_id = find_offer(page, order_id)
+        maker = page = find_offer(weavers, order_id)
     page.locator(f'form[action="/orders/{order_id}/accept"] button').click()
     page.wait_for_load_state("domcontentloaded")
 
-    switch_role(page, "operator")
+    page = operator
+    page.goto(f"{BASE}/operator")
     order_link(page, order_id)
     page.locator(f'form[action="/orders/{order_id}/quote"] input[name="item"]').fill("160")
     page.locator(f'form[action="/orders/{order_id}/quote"] button').click()
     page.wait_for_load_state("domcontentloaded")
 
-    switch_role(page, "buyer")
+    page = buyer
     page.goto(f"{BASE}/orders")
     page.wait_for_load_state("domcontentloaded")
     order_link(page, order_id)
@@ -287,14 +277,12 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
         stale_tab.set_default_timeout(8000)
         stale_tab.goto(f"{BASE}/orders/{order_id}")
         stale_tab.wait_for_load_state("domcontentloaded")
-        switch_role(stale_tab, "operator")
-        order_link(stale_tab, order_id)
-        stale_tab.locator(
+        operator.reload()
+        operator.locator(
             f'form[action="/orders/{order_id}/quote"] input[name="item"]'
         ).fill("175")
-        stale_tab.locator(f'form[action="/orders/{order_id}/quote"] button').click()
-        stale_tab.wait_for_load_state("domcontentloaded")
-        switch_role(stale_tab, "buyer")
+        operator.locator(f'form[action="/orders/{order_id}/quote"] button').click()
+        operator.wait_for_load_state("domcontentloaded")
         stale_tab.goto(f"{BASE}/orders")
         stale_tab.wait_for_load_state("domcontentloaded")
         order_link(stale_tab, order_id)
@@ -325,7 +313,8 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
     assert "Ready" in page.locator(".pill").first.inner_text()
     screenshot(page, f"{label}-quote-approved")
 
-    select_maker(page, maker_id)
+    page = maker
+    page.goto(f"{BASE}/maker")
     order_link(page, order_id)
     page.locator(f'a[href="/orders/{order_id}/work-sheet"]').click()
     page.wait_for_load_state("domcontentloaded")
@@ -347,7 +336,8 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
     page.locator(f'form[action="/orders/{order_id}/finish"] button').click()
     page.wait_for_load_state("domcontentloaded")
 
-    switch_role(page, "operator")
+    page = operator
+    page.goto(f"{BASE}/operator")
     order_link(page, order_id)
     if decline:
         page.locator(f'form[action="/orders/{order_id}/rework"] textarea[name="note"]').fill(
@@ -356,14 +346,16 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
         page.locator(f'form[action="/orders/{order_id}/rework"] button').click()
         page.wait_for_load_state("domcontentloaded")
         assert "Weaving" in page.locator(".pill").first.inner_text()
-        select_maker(page, maker_id)
+        page = maker
+        page.goto(f"{BASE}/maker")
         order_link(page, order_id)
         page.locator(
             f'form[action="/orders/{order_id}/finish"] input[name="attribution"]'
         ).check()
         page.locator(f'form[action="/orders/{order_id}/finish"] button').click()
         page.wait_for_load_state("domcontentloaded")
-        switch_role(page, "operator")
+        page = operator
+        page.goto(f"{BASE}/operator")
         order_link(page, order_id)
 
     page.locator(f'form[action="/orders/{order_id}/quality_pass"] input[name="inspection"]').check()
@@ -399,6 +391,8 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
     page.goto(f"{BASE}/verify/{token}")
     page.wait_for_load_state("domcontentloaded")
     assert "Record withdrawn" in page.locator("body").inner_text()
+    for tab in [operator, *weavers]:
+        tab.close()
     print(label, "completed and withdrawn")
 
 

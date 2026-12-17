@@ -8,6 +8,10 @@ from studio_flow import advance_to_lettering, review_design
 
 def check_language_and_review(page):
     base = os.environ.get("SADU_BASE_URL", "http://127.0.0.1:3000")
+    # Current view must also survive reloads when storage access is restricted.
+    page.add_init_script("""Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('Denied', 'SecurityError'); }
+    })""")
     page.goto(base + "/studio?product=scarf")
     page.locator("#flat-mode").click()
     page.reload()

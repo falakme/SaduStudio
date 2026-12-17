@@ -94,19 +94,3 @@
   .top .top-inner nav .nav-link {font-size:12px}
   .top .top-tools .lang-btn {padding-inline:3px}
 }
-.role-menu {position:relative; color:var(--wine)}
-.role-menu summary {display:flex;gap:5px;align-items:center;cursor:pointer;font-weight:600;min-height:44px;font-size:14px}
-.role-menu summary::-webkit-details-marker {display:none}
-.role-menu[open] summary svg {rotate:180deg}
-.role-menu > div {
-  position:absolute; inset-block-start:100%; inset-inline-end:0;
-  z-index:40; background:var(--paper); padding:8px;
-  width:180px; border:1px solid var(--line); box-shadow:var(--shadow);
-}
-.top .role-menu :is(a,button) {display:flex;align-items:center;width:100%;min-height:44px;padding-inline:12px;font-size:14px}
-.top .role-menu :is(a,button):hover {background:var(--sand)}
-.top .role-menu [aria-current] {background:var(--blush);color:var(--wine)}
-@media(max-width:440px){
-  .role-menu summary {font-size:12px}
-  .top:has(.role-menu) .brand img {width:108px}
-}

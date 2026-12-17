@@ -11,7 +11,7 @@ import store
 from design import COLORS, DEFAULT_PRODUCT, encode
 
 
-MODEL = "gpt-6-luna"
+MODEL = "gpt-4.1-mini"
 CHECKS = {
     "colour": ("Colour accuracy", "مطابقة الألوان"),
     "pattern": ("Pattern arrangement", "ترتيب النقوش"),
@@ -105,7 +105,6 @@ def request_body(recipe, photo, reference):
     content.extend([{"type": "input_text", "text": "Finished textile photograph"}, image_part(photo)])
     return {
         "model": os.environ.get("SADU_INSPECTION_MODEL", "").strip() or MODEL, "store": False, "max_output_tokens": 4096,
-        "reasoning": {"effort": "low"},
         "instructions": INSTRUCTIONS, "input": [{"role": "user", "content": content}],
         "text": {"format": {"type": "json_schema", "strict": True, "name": "textile_inspection",
                             "schema": object_schema(checks)}},

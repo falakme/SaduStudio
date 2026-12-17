@@ -7,19 +7,22 @@ Customers and weavers have separate account experiences. Customers can preview t
 | Stage | Owner | Record |
 | --- | --- | --- |
 | Request | Customer | Stores the design revision and attempts assignment in a transaction |
-| Matching | System | Reserves one eligible weaver. Declines and expiry release the reservation and attempt reassignment |
+| Matching | System | [Offers the request to eligible weavers](MATCHING.md) in submission order. The first valid acceptance claims it |
 | Accept | Weaver | Opens checkout for the locked design and standard price |
-| Checkout | Customer | Selects domestic delivery or pickup and confirms a simulated payment |
+| Checkout | Customer | Accepts the current quotation for the chosen delivery or pickup option |
+| Payment pending | Operations | Verifies full settlement outside the app and records it before production |
 | Making | Weaver | Starts confirmed work and uses the locked production guide |
 | Ready | Weaver | Records the finishing checklist and uploads a private finished-product photograph |
-| Handover | Weaver and customer | Records simulated shipment or pickup and confirms receipt |
+| Handover | Weaver and customer | Records actual carrier and tracking details or pickup readiness. The customer confirms receipt |
 | Complete | System | Credits the accepted maker terms once and keeps a public textile passport |
 
-Payments and courier events are simulations. The checkout accepts no card numbers. Earnings become available in the demo ledger when receipt is confirmed. Changes before purchase go through a design revision and renewed acceptance. Paid orders use support for exceptions. Existing orders continue on their legacy workflow.
+Quote acceptance saves the order and moves it to **Payment pending**. It does not collect card details or trigger a transfer. Arrange external payment through Studio support. Keep financial credentials out of the conversation. Only Operations can attest settlement after independently checking the full amount against the accepted quote. The receipt table records the order, quote, operator account, amount in fils and Unix timestamp once per order. Stale acknowledgments and repeated confirmations cannot start weaving twice. Historical simulated payments remain in the database for migration purposes and never create a verified receipt.
+
+Weavers enter dispatch details manually. The customer's receipt confirmation credits the accepted compensation once. A credit represents earnings owed. No money moves in the application. Bank details and payout requests are disabled on public deployments.
 
 ## Privacy and migration
 
-Order messages and evidence photographs use order access checks. An incoming weaver can see their own conversation for an active offer. Photos are decoded and re-encoded as still JPEGs, with metadata removed and size limits applied. Public passports omit buyer details, personal lettering, addresses, and the private evidence image. Weaver display names require attribution consent.
+Order messages and evidence photographs use order access checks. Conversations open after acceptance and stay scoped to the participants. Photos are decoded and re-encoded as still JPEGs, with metadata removed and size limits applied. Public passports omit buyer details, personal lettering, addresses, and the private evidence image. Weaver display names require attribution consent.
 
 Before deploying to an existing instance, back up the SQLite database and session key using the existing [release procedure](RELEASE.md). Migrations add tables and columns, and existing order rows keep their legacy workflow flag. Start with a copy of production data to check row counts, account login, saved designs, and existing passports before restarting production.
 

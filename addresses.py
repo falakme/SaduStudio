@@ -10,6 +10,20 @@ from flask import Blueprint, abort, g, request, session
 import store
 from design import DesignError
 
+# ISO 3166-1 alpha-2, Debian iso-codes 4.18.0, iso_3166-1.json.
+# Only identifiers are stored. Browser CLDR supplies localized country names.
+COUNTRIES = """
+AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS
+BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE
+EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM
+HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC
+LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA
+NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW
+SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO
+TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
+""".split()
+PHONE_CODES = {k: phone.country_code_for_region(k) for k in sorted(phone.SUPPORTED_REGIONS)}
+
 # Postal rules and subdivision names adapted from google-i18n-address 3.1.1.
 RULES = json.loads(Path(__file__).with_name("address-rules.json").read_text())
 EMIRATES = {
@@ -73,6 +87,8 @@ def validate_delivery(payload):
     if route == "uae":
         if data["emirate"] not in EMIRATES:
             errors["emirate"] = "invalid"
+        if raw.get("postal") not in (None, ""):
+            errors["postal"] = "invalid"
         data["country"] = "AE"
     else:
         rule = destinations().get(data["country"])
@@ -86,13 +102,18 @@ def validate_delivery(payload):
             data["postal"] = data["postal"].upper()
             if "Z" in rule["required"]:
                 required.add("postal")
-            if data["postal"] and not re.fullmatch(rule["postal"], data["postal"], re.ASCII):
+            if data["postal"] and (data["postal"].startswith("00000") or
+                                   not re.fullmatch(rule["postal"], data["postal"], re.ASCII)):
                 errors["postal"] = "postal"
     normalized = normalize_phone(data["phone"], data["phone_country"])
     if not normalized:
         errors["phone"] = "phone"
     else:
         data["phone"] = normalized
+        # A full +number overrides the default national dialling region.
+        phone_region = phone.region_code_for_number(phone.parse(normalized))
+        if phone_region in PHONE_CODES:
+            data["phone_country"] = phone_region
     for key in fields:
         if key in required and not data[key]:
             errors[key] = "required"
@@ -112,9 +133,13 @@ def parse_delivery(payload):
                   EMIRATES[data["emirate"]][0], "AE", data["landmark"]]
         region = None
     else:
-        city = data["city"] + ("," if country == "US" else "")
-        lines += [data["organization"], data["line1"], data["line2"],
-                  " ".join(filter(None, [city, data["state"][3:], data["postal"]])), country]
+        lines += [data["organization"], data["line1"], data["line2"]]
+        if country == "GB":
+            lines.extend([data["city"], data["postal"]])
+        else:
+            city = data["city"] + ("," if country == "US" else "")
+            lines.append(" ".join(filter(None, [city, data["state"][3:], data["postal"]])))
+        lines.append(country)
         region = "gulf" if country == "SA" else "world"
     if data["instructions"]:
         lines.append("Instructions: " + data["instructions"])
@@ -140,7 +165,7 @@ def init_addresses(app, db):
     @app.context_processor
     def address_context():
         return {"address_rules": destinations(), "emirates": EMIRATES, "address_limits": LIMITS,
-                "phone_codes": {k: phone.country_code_for_region(k) for k in phone.SUPPORTED_REGIONS}}
+                "phone_codes": PHONE_CODES, "countries": COUNTRIES}
 
     @bp.post("/validate")
     def validate():

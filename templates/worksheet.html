@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components.html" import icon %}
 {% block title %}{{ tr('Weaving worksheet','ورقة النسج') }} · Sadu Studio{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-ops.css') }}">
@@ -10,7 +11,7 @@
 <div class="sheet-document weaver-sheet">
   <header class="sheet-head weaver-sheet-head">
     <div>
-      <a class="back-link no-print" href="{{ url_for('order',order_id=row.id) }}">← {{ tr('Back to commission','العودة إلى الطلب') }}</a>
+      <a class="back-link no-print" href="{{ url_for('order',order_id=row.id) }}">{{ icon('arrow', 16) }} {{ tr('Back to commission','العودة إلى الطلب') }}</a>
       <p class="eyebrow"><span class="tiny-diamond"></span>{{ tr('YOUR WEAVING GUIDE','دليل النسج') }}</p>
       <h1>{{ tr(product.name,product.ar) }}</h1>
     </div>

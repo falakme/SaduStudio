@@ -21,7 +21,8 @@
     {width: .19, color: "rgba(255, 251, 238, .25)"},
   ];
   const maxPreviewPixels = matchMedia("(pointer: coarse)").matches ? 1_800_000 : 4_000_000;
-  const assetRevision = new URL(document.currentScript.src).searchParams.get("v");
+  const rendererURL = new URL(document.currentScript.src);
+  const assetRevision = rendererURL.searchParams.get("v");
   const fringePaths = new Map();
   let weaveTile;
   const maps = new Map();
@@ -36,16 +37,19 @@
   }
 
   function loadImage(file) {
-    const url = new URL("/static/" + file, location.origin);
+    const url = new URL(file, rendererURL);
     if (assetRevision) url.searchParams.set("v", assetRevision);
     return new Promise((resolve, reject) => {
       const image = new Image();
       image.decoding = "async";
+      const fail = () => reject(new Error("Could not load " + file));
+      const timeout = setTimeout(fail, file.startsWith("thumb/") ? 4500 : 15000);
       image.onload = async () => {
         try { await image.decode(); } catch { /* Loaded images can still draw in WebKit. */ }
-        resolve(image);
+        clearTimeout(timeout);
+        if (image.naturalWidth) resolve(image); else fail();
       };
-      image.onerror = () => reject(new Error("Could not load " + file));
+      image.onerror = () => { clearTimeout(timeout); fail(); };
       image.src = url.href;
     });
   }
@@ -715,6 +719,10 @@
         }
       }
     }
+    if (map.original) {
+      const [w,h] = map.original;
+      crop = {x:0, y:0, width:w, height:h};
+    }
     if (!map.model && fringeRegions[product]) sharpenFringe(output, width, height, crop, fringeRegions[product]);
     ctx.putImageData(result, 0, 0);
     if (!map.model) finishTextile(ctx, width, height, crop, product);
@@ -767,14 +775,21 @@
 
   // A flat view and a detail crop use exactly the same source and warp.
   // Share the promise so an explicit selection can reuse work already underway.
-  function artworkFor(product, {model = false, shop = false} = {}) {
+  function artworkFor(product, {model = false, shop = false, thumbnail = false} = {}) {
     const config = products[product];
     const shopPhoto = shop && config.shopPhoto;
-    const key = model ? product + "-model" : shopPhoto || config.warp || product;
+    const prefix = thumbnail ? "thumb/" : "";
+    const key = prefix + (model ? product + "-model" : shopPhoto || config.warp || product);
     if (!maps.has(key)) {
       const assets = model
         ? loadImage(key + ".webp").then(photo => [photo, modelMap(photo, product)])
-        : loadMappedPhoto(shopPhoto || config.photo, key);
+        : loadMappedPhoto(prefix + (shopPhoto || config.photo), key).then(([photo, map]) => {
+            // Fringe curves use full-size photograph coordinates.
+            if (thumbnail && fringeRegions[product]) {
+              map.original = product === "scarf" ? [450,1024] : [416,860];
+            }
+            return [photo, map];
+          });
       maps.set(key, assets.then(([photo,map]) => ({photo,map,key})).catch(error => {
         maps.delete(key);
         throw error;
@@ -799,15 +814,33 @@
     }
   }
 
+  // Keep the chosen source for the page. All recipes for a product share
+  // the same fallback; a broken compact map must not be fetched per row.
+  const summaries = new Map();
+  function thumbnailArtwork(product) {
+    if (!summaries.has(product)) {
+      const source = artworkFor(product, {thumbnail:true})
+        .catch(() => artworkFor(product))
+        .catch(error => {
+          summaries.delete(product);
+          throw error;
+        });
+      summaries.set(product, source);
+    }
+    return summaries.get(product);
+  }
+
   async function paint(target, recipe, colors, options = {}) {
     const product = recipe.product || "bookmark";
     const token = {};
     renders.set(target, token);
     target.classList.add("sample-preview");
-    const {photo,map,key} = await artworkFor(product, options);
+    const {photo,map,key} = options.thumbnail
+      ? await thumbnailArtwork(product)
+      : await artworkFor(product, options);
     if (renders.get(target) !== token) return;
     const text = (recipe.inscription || "").trim();
-    const [x, y, w, h] = options.detail ? detailCrop(product, recipe, text) : [0, 0, 1, 1];
+    const [x, y, w, h] = options.detail ? detailCrop(product, recipe, options.stableDetail ? "" : text) : [0, 0, 1, 1];
     const bounds = {x: x * photo.width, y: y * photo.height, width: w * photo.width, height: h * photo.height};
     const crop = previewCrop(bounds, recipe, options);
     const scale = previewScale(crop, options.viewport, target.id === "weave" || options.thumbnail);
@@ -851,7 +884,7 @@
       width: crop.width / bounds.width, height: crop.height / bounds.height
     };
   }
-  window.SaduWeave={paint, prepareStudio, bandSwatch, patternSwatch, texture, cancel: target => renders.delete(target)};
+  window.SaduWeave={paint, thumbnailArtwork, prepareStudio, bandSwatch, patternSwatch, texture, cancel: target => renders.delete(target)};
 
   // Project the shop canvases during the still title hold. Skipping the
   // opening cancels its animations, so both outcomes must start rendering.

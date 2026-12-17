@@ -63,6 +63,14 @@ CREATE TABLE IF NOT EXISTS orders (
     submission_key TEXT, marketplace INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY (design, revision) REFERENCES revisions(design, version)
 );
+CREATE TABLE IF NOT EXISTS matching_clock (
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1), due INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS matching_attempts (
+    id INTEGER PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
+    at INTEGER NOT NULL, offered INTEGER NOT NULL, pending INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS matching_order ON matching_attempts(order_id, id);
 CREATE TABLE IF NOT EXISTS offers (
     id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
     maker TEXT NOT NULL REFERENCES makers(id), cycle INTEGER NOT NULL,
@@ -70,6 +78,7 @@ CREATE TABLE IF NOT EXISTS offers (
     hours INTEGER NOT NULL, payout INTEGER NOT NULL,
     UNIQUE (order_id, maker, cycle)
 );
+CREATE INDEX IF NOT EXISTS maker_workload ON offers(maker, state, issued);
 CREATE UNIQUE INDEX IF NOT EXISTS one_accepted_offer ON offers(order_id)
     WHERE state IN ('accepted', 'complete');
 CREATE TABLE IF NOT EXISTS quotes (
@@ -88,6 +97,14 @@ CREATE TABLE IF NOT EXISTS records (
     token TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
     issued INTEGER NOT NULL, revoked INTEGER
 );
+CREATE TABLE IF NOT EXISTS payment_receipts (
+    order_id TEXT PRIMARY KEY REFERENCES orders(id),
+    quote_id TEXT NOT NULL UNIQUE REFERENCES quotes(id),
+    operator_id TEXT NOT NULL REFERENCES accounts(id),
+    amount INTEGER NOT NULL CHECK(amount > 0),
+    recorded INTEGER NOT NULL
+);
+-- Retained for historical records only. Never used as evidence of payment.
 CREATE TABLE IF NOT EXISTS demo_payments (
     id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
     provider TEXT NOT NULL, result TEXT NOT NULL, amount INTEGER NOT NULL,
@@ -304,70 +321,129 @@ def usage(db, maker, stamp, workspace=None):
     """, (stamp, stamp - WINDOW, maker["id"])).fetchone()[0]
 
 
-def allocate(db, order_id):
+def qualified(maker, recipe, product):
+    skills = set(maker["skills"].split(","))
+    products = {skill[8:] for skill in skills if skill.startswith("product:")}
+    required = {band["motif"] for band in recipe["bands"]}
+    if recipe["inscription"]:
+        required.add("woven_text")
+    kind = recipe.get("product", "bookmark")
+    return (not maker["paused"] and maker["capacity"] > 0 and required <= skills
+            and (not products or kind in products) and maker["min_payout"] <= product["payout"])
+
+
+def valid_hold(db, offer, recipe, stamp):
+    """Recheck eligibility inside the same write transaction as acceptance."""
+    maker = db.execute("""SELECT m.* FROM makers m JOIN accounts a ON a.id=m.id
+        WHERE m.id=? AND a.role='maker'""", (offer["maker"],)).fetchone()
+    return (maker is not None and offer["expires"] > stamp and qualified(maker, recipe, product_for(recipe))
+            and usage(db, maker, stamp) <= maker["capacity"])
+
+
+def allocate(db, order_id, *, roster=None, loads=None):
     row = order_row(db, order_id)
     if row["state"] not in ("eligible", "waitlisted", "offer_open"):
-        return
-    open_count = db.execute("SELECT COUNT(*) FROM offers WHERE order_id = ? AND state = 'open'", (order_id,)).fetchone()[0]
-    if open_count >= 10:
         return
     recipe = json.loads(revision(db, row["design"], row["revision"])["recipe"])
     product = product_for(recipe)
     workspace = row["buyer"]
-    rules = workspace_rules_for(db, workspace)
-    if recipe["rules_version"] != rules["version"]:
+    if recipe["rules_version"] != workspace_rules_for(db, workspace)["version"]:
         note = "Apply the current studio rules and resubmit."
+        db.execute("UPDATE offers SET state='released' WHERE order_id=? AND state='open'", (order_id,))
         db.execute("UPDATE orders SET review_note = ? WHERE id = ?", (note, order_id))
         change(db, order_id, "changes", "system", note)
         return
-    required = {band["motif"] for band in recipe["bands"]}
-    if recipe["inscription"]:
-        required.add("woven_text")
-    past_offers = db.execute("SELECT maker, cycle FROM offers WHERE order_id = ?", (order_id,)).fetchall()
-    seen = {offer["maker"] for offer in past_offers if offer["cycle"] == row["cycle"]}
-    buyer = db.execute("SELECT role FROM accounts WHERE id = ?", (workspace,)).fetchone()
-    # Keep seeded offers usable for demo and legacy commissions.
-    demo = not buyer or buyer["role"] == "operator" or any(
-        offer["maker"] in DEMO_MAKERS for offer in past_offers)
-    maker_workspace = workspace if demo else None
-    makers = (db.execute("SELECT * FROM workspace_makers WHERE workspace = ?", (workspace,))
-              if demo else registered_makers(db))
+    prior = {o["maker"]: o for o in db.execute(
+        "SELECT * FROM offers WHERE order_id=? AND cycle=?", (order_id, row["cycle"]))}
+    # Seeded workspaces exist only for historical, non-marketplace orders.
+    legacy = not row["marketplace"] and not db.execute(
+        "SELECT 1 FROM accounts WHERE id=? AND role='buyer'", (workspace,)).fetchone()
+    makers = (db.execute("SELECT * FROM workspace_makers WHERE workspace=?", (workspace,))
+              if legacy else roster if roster is not None else registered_makers(db))
     stamp = now()
     eligible = []
     for maker in makers:
-        # Synthetic small-goods rate cards are quoted per piece.
-        small_goods = {"bookmark": {"a": 2400, "b": 2200, "c": 2500},
-                       "pillow": {"a": 6200, "b": 6000, "c": 6500}}
-        floor = small_goods.get(recipe.get("product", "bookmark"), {}).get(maker["id"], maker["min_payout"])
-        products = {skill[8:] for skill in maker["skills"].split(",") if skill.startswith("product:")}
-        if products and recipe.get("product", "bookmark") not in products:
+        previous = prior.get(maker["id"])
+        if previous:
+            # A refusal is final for this revision. Expired unanswered holds
+            # yield to other orders for at least one matching interval.
+            if previous["state"] == "expired":
+                if previous["expires"] + 3600 > stamp:
+                    continue
+            elif previous["state"] not in ("released", "ineligible"):
+                continue
+        if legacy:
+            # Historical small-goods rates.
+            rates = {"bookmark": {"a": 2400, "b": 2200, "c": 2500},
+                     "pillow": {"a": 6200, "b": 6000, "c": 6500}}
+            floor = rates.get(recipe.get("product", "bookmark"), {}).get(maker["id"], maker["min_payout"])
+            maker = dict(maker, min_payout=floor)
+        if not qualified(maker, recipe, product):
             continue
-        if (maker["paused"] or maker["capacity"] <= 0 or maker["id"] in seen or floor > product["payout"]
-                or not required.issubset(maker["skills"].split(","))):
-            continue
-        used = usage(db, maker, stamp, maker_workspace)
+        used = loads[maker["id"]] if loads is not None else usage(db, maker, stamp, workspace if legacy else None)
         if used + product["hours"] <= maker["capacity"]:
             eligible.append((Fraction(used, maker["capacity"]), maker["last_offered"] or 0, maker["id"]))
-    if not eligible:
-        if not open_count and row["state"] != "waitlisted":
-            change(db, order_id, "waitlisted", "system", "No eligible maker is available in this offer cycle.")
-        return
-    selected = sorted(eligible)[:10 - open_count]
-    for ratio, _, maker in selected:
-        db.execute("INSERT INTO offers VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)",
+    for _, _, maker in sorted(eligible):
+        # Re-offering updates the single slot and invalidates stale action tokens.
+        db.execute("""INSERT INTO offers VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)
+                   ON CONFLICT(order_id, maker, cycle) DO UPDATE SET id=excluded.id, state='open',
+                   issued=excluded.issued, expires=excluded.expires, hours=excluded.hours, payout=excluded.payout
+                   WHERE offers.state IN ('released','expired','ineligible')""",
                    (uid(), order_id, maker, row["cycle"], stamp, stamp + HOLD, product["hours"], product["payout"]))
-        if demo:
+        if legacy:
             db.execute("UPDATE workspace_makers SET last_offered = ? WHERE workspace = ? AND id = ?",
                        (stamp, workspace, maker))
         else:
             db.execute("UPDATE makers SET last_offered = ? WHERE id = ?", (stamp, maker))
-    db.execute("INSERT INTO events (order_id, at, actor, state, note) VALUES (?, ?, ?, ?, ?)",
-               (order_id, stamp, "allocation", "offer_open",
-                f"Request offered to {len(selected)} eligible weaver(s)."))
-    db.execute("UPDATE orders SET state = 'offer_open' WHERE id = ?", (order_id,))
+            if loads is not None:
+                loads[maker] += product["hours"]
+    open_count = len(eligible) + sum(o["state"] == "open" for o in prior.values())
+    if open_count and row["state"] != "offer_open":
+        change(db, order_id, "offer_open", "allocation", f"Request offered to {open_count} eligible weaver(s).")
+    elif not open_count and row["state"] != "waitlisted":
+        change(db, order_id, "waitlisted", "system", "Finding a weaver.")
+    if row["marketplace"]:
+        db.execute("INSERT INTO matching_attempts(order_id, at, offered, pending) VALUES (?,?,?,?)",
+                   (order_id, stamp, len(eligible), open_count))
 
 
-def expire(db, workspace=None):
+def match_pending(db):
+    """Run inside BEGIN IMMEDIATE, including on submission. Respect ties by insertion order."""
+    stamp = now()
+    pending = db.execute("""SELECT id FROM orders WHERE marketplace=1
+        AND state IN ('eligible','offer_open','waitlisted') ORDER BY created, rowid""").fetchall()
+    # Free invalid reservations before allocating even the oldest request.
+    # Release newer holds first if capacity has fallen.
+    for order in reversed(pending):
+        holds = db.execute("SELECT * FROM offers WHERE order_id=? AND state='open'", (order["id"],)).fetchall()
+        if holds:
+            recipe = order_recipes(db, [order["id"]])[order["id"]]
+            for offer in holds:
+                if not valid_hold(db, offer, recipe, stamp):
+                    status = "expired" if offer["expires"] <= stamp else "ineligible"
+                    db.execute("UPDATE offers SET state=? WHERE id=?", (status, offer["id"]))
+    if pending:
+        # Count existing holds and accepted work once per maker for the whole
+        # pass. New reservations consume these hours in submission order.
+        roster = registered_makers(db)
+        loads = {m["id"]: usage(db, m, stamp) for m in roster}
+        for order in pending:
+            allocate(db, order["id"], roster=roster, loads=loads)
+
+
+def scheduled_matching(db):
+    """Durable next-run cursor and atomic catch-up shared by all Gunicorn workers."""
+    with write(db):
+        stamp = now()
+        if db.execute("SELECT 1 FROM matching_clock WHERE due > ?", (stamp,)).fetchone():
+            return False
+        expire(db, rematch=False)
+        match_pending(db)
+        db.execute("INSERT OR REPLACE INTO matching_clock VALUES (1, ?)", (stamp + 55 * 60,))
+        return True
+
+
+def expire(db, workspace=None, *, rematch=True):
     stamp = now()
     workspace_sql = " AND order_id IN (SELECT id FROM orders WHERE buyer = ?)" if workspace else ""
     params = (stamp, workspace) if workspace else (stamp,)
@@ -375,8 +451,12 @@ def expire(db, workspace=None):
                          params).fetchall()
     for offer in expired:
         db.execute("UPDATE offers SET state = 'expired' WHERE id = ?", (offer["id"],))
+    rerun = False
     for order_id in {offer["order_id"] for offer in expired}:
-        allocate(db, order_id)
+        if order_row(db, order_id)["marketplace"]:
+            rerun = True
+        else:
+            allocate(db, order_id)
     order_sql = "SELECT * FROM orders WHERE state IN ('offer_accepted', 'quote_issued', 'checkout_ready', 'payment_failed')"
     if workspace:
         order_sql += " AND buyer = ?"
@@ -390,6 +470,9 @@ def expire(db, workspace=None):
         if deadline <= stamp:
             db.execute("UPDATE offers SET state = 'released' WHERE id = ?", (offer["id"],))
             change(db, order["id"], "waitlisted", "system", "The assignment or quote expired. Capacity was released.")
+            rerun |= bool(order["marketplace"])
+    if rerun and rematch:
+        match_pending(db)
 
 
 def issue_quote(db, order, item, delivery, note, components, actor="operator"):

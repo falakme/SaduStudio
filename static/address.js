@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const root = $("destination");
   if (!root) return;
-  const {rules, codes} = JSON.parse($("destination-options").textContent);
+  const {rules, codes, countries} = JSON.parse($("destination-options").textContent);
   const boot = JSON.parse($("studio-data")?.textContent || "{}");
   const t = (en, ar) => document.documentElement.lang === "ar" ? ar : en;
   const labels = new Intl.DisplayNames([document.documentElement.lang], {type:"region"});
@@ -25,47 +25,150 @@
         international:readFields("international"), selected:saved?.value}));
     } catch { /* Browser storage is optional. */ }
   }
-  function options(list, ids, calling=false) {
-    for (const id of ids.sort((a,b) => labels.of(a).localeCompare(labels.of(b)))) {
-      const description = (calling ? "+" + codes[id] + " · " : "") + labels.of(id);
-      $(list).append(new Option(description,id));
-    }
-  }
-  options("calling-codes", Object.keys(codes), true);
-  if (country) {
-    options("country-options", Object.keys(rules));
-    root.querySelector(".destination-countries").textContent =
-      t("Available destinations: ","الوجهات المتاحة: ") + Object.keys(rules).map(c=>labels.of(c)).join(t(", ","، "));
+  const locale = document.documentElement.lang;
+  const english = new Intl.DisplayNames(["en"], {type:"region"});
+  const sorted = ids => [...ids].sort((a,b) => labels.of(a).localeCompare(labels.of(b),locale));
+  const destinations = sorted(countries), phoneRegions = sorted(Object.keys(codes));
+  // Accept national digits from an Arabic keyboard and search either local or English names.
+  const fold = value => value.trim().toLowerCase().normalize("NFD")
+    .replace(/\p{M}/gu,"").replace(/[٠-٩۰-۹]/g,d => String(d.charCodeAt(0) & 15));
+  function resolve(input) {
+    const value = fold(input.value);
+    if (!value) return "";
+    const ids = input === country ? destinations : phoneRegions;
+    const iso = value.toUpperCase();
+    if (ids.includes(iso)) return iso;
+    const matches = ids.filter(id => fold(labels.of(id))===value || fold(english.of(id))===value ||
+      (input!==country && String(codes[id])===value.replace(/^\+/,"")));
+    return matches.length===1 ? matches[0] : "";
   }
   function countryCode(input) {
-    const ids = Object.keys(input === country ? rules : codes);
-    const value = input.value.trim().toUpperCase();
-    const matches = ids.filter(c => c===value || labels.of(c).toUpperCase()===value ||
-      (input !== country && "+"+codes[c]===value));
-    if (matches.length===1) input.value=matches[0];
-    const id=input.value;
-    const caption=input.closest("label").querySelector("span");
+    const id=resolve(input);
+    if (id) input.value=id;
+    const caption=input.previousElementSibling;
     caption.dataset.label ||= caption.textContent;
-    caption.textContent=caption.dataset.label + (ids.includes(id)
-      ? " · " + (input===country ? labels.of(id) : "+"+codes[id]) : "");
+    caption.textContent=caption.dataset.label + (id ? " · " +
+      (input===country ? labels.of(id) : labels.of(id)+" \u2066+"+codes[id]+"\u2069") : "");
   }
-  function refreshCountry() {
+  function selector(input) {
+    const isPhone = input!==country;
+    const list=$(input.id+"-choices");
+    const choices=(isPhone ? phoneRegions : destinations).map(id=>({
+      id, label: labels.of(id),
+      search: fold([id, labels.of(id), english.of(id), isPhone ? "+"+codes[id] : ""].join(" "))
+    }));
+    let active=-1;
+    function close() {
+      list.hidden=true;
+      input.setAttribute("aria-expanded","false");
+      input.removeAttribute("aria-activedescendant");
+      active=-1;
+    }
+    function select(id) {
+      input.value=id;
+      close();
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+    function open(filter) {
+      active=-1;
+      input.removeAttribute("aria-activedescendant");
+      const q=fold(filter);
+      const options=choices.filter(item => item.search.includes(q)).map(({id,label})=>{
+        const row=document.createElement("span");
+        row.id=list.id+"-"+id;
+        row.dataset.iso=id;
+        row.setAttribute("role","option");
+        row.setAttribute("aria-selected",String(input.value===id));
+        const suffix=document.createElement("bdi");
+        suffix.dir="ltr";
+        suffix.textContent=isPhone ? "+"+codes[id]+" · "+id : id;
+        row.append(label,suffix);
+        return row;
+      });
+      list.replaceChildren(...options);
+      if (!options.length) {
+        list.textContent=t("No matches","لا توجد نتائج");
+      }
+      list.hidden=false;
+      list.scrollTop=0;
+      input.setAttribute("aria-expanded","true");
+    }
+    input.addEventListener("focus",()=>{input.select(); open("");});
+    input.addEventListener("click",()=>{if (list.hidden) open("");});
+    input.addEventListener("input",()=>{
+      open(input.value);
+      if (!isPhone) refreshCountry(false);
+    });
+    input.addEventListener("blur",()=>{
+      close();
+      countryCode(input);
+      if (!isPhone) refreshCountry();
+      storeDraft();
+    });
+    list.addEventListener("mousedown",e=>e.preventDefault());
+    list.addEventListener("click",e=>{
+      e.preventDefault();
+      const row=e.target.closest("[data-iso]");
+      if (row) select(row.dataset.iso);
+    });
+    input.addEventListener("keydown",e=>{
+      if (e.key==="Escape" && !list.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+      if (e.key==="Enter") {
+        e.preventDefault();
+        const id=list.children[active]?.dataset.iso || resolve(input) ||
+          (list.children.length===1 && list.firstElementChild.dataset.iso);
+        if (id) select(id);
+      }
+      if (!["ArrowDown","ArrowUp"].includes(e.key)) return;
+      e.preventDefault();
+      if (list.hidden) open("");
+      if (!list.children.length) return;
+      list.querySelector('[aria-selected=true]')?.setAttribute("aria-selected","false");
+      active=Math.max(0,Math.min(list.children.length-1,active+(e.key==="ArrowDown"?1:-1)));
+      const row=list.children[active];
+      row.setAttribute("aria-selected","true");
+      input.setAttribute("aria-activedescendant",row.id);
+      row.scrollIntoView({block:"nearest"});
+    });
+  }
+  const previousStates=new Map();
+  function refreshCountry(commit=true) {
     if (!country) return;
-    countryCode(country);
-    const code=country.value;
+    if (commit) countryCode(country);
+    const code=resolve(country);
     const rule=rules[code];
     region.value=code==="SA" ? "gulf" : "world";
-    const state=field("state","international");
-    const postal=field("postal","international");
-    const previous=state.value;
-    state.replaceChildren(new Option(t("Choose","اختر"),""));
-    for (const [id,name] of Object.entries(rule?.states || {})) state.add(new Option(name,id));
-    state.closest("label").hidden = state.options.length===1;
-    state.value=previous;
-    if (!state.value) state.selectedIndex=0;
+    const state=field("state","international"), postal=field("postal","international");
+    if (state.dataset.country!==code) {
+      if (state.dataset.country) previousStates.set(state.dataset.country,state.value);
+      state.dataset.country=code;
+      state.replaceChildren(new Option(t("Choose","اختر"),""));
+      for (const [id,name] of Object.entries(rule?.states || {})) state.add(new Option(name,id));
+      state.closest("label").hidden = state.options.length===1;
+      state.value=previousStates.get(code)||"";
+      mark(state,"");
+      mark(postal,"");
+    }
+    const supported=Object.keys(rules).map(c=>labels.of(c)).join(t(", ","، "));
+    const help=root.querySelector(".destination-countries");
+    help.textContent=code && !rule
+      ? (code==="AE" ? t("Choose UAE delivery above.","اختر التوصيل داخل الإمارات أعلاه.")
+        : t("We can’t deliver to ","لا يتوفر التوصيل إلى ")+labels.of(code)+". ") : "";
+    help.textContent+=" "+t("Available destinations: ","الوجهات المتاحة: ")+supported;
+    help.classList.toggle("unsupported",!!code && !rule);
+    mark(country,code && !rule ? "country" : "");
     state.previousElementSibling.textContent=code==="CA" ? t("Province or territory","المقاطعة أو الإقليم") : t("State","الولاية");
-    postal.previousElementSibling.textContent=(code==="US" ? t("ZIP code","الرمز البريدي") : t("Postal code","الرمز البريدي"))
-      + (rule && !rule.required.includes("Z") ? t(" (optional)"," (اختياري)") : "");
+    field("city","international").previousElementSibling.textContent=code==="GB"
+      ? t("Post town","المدينة البريدية") : t("City or locality","المدينة أو البلدة");
+    postal.previousElementSibling.textContent=({US:t("ZIP code","الرمز البريدي"),GB:t("Postcode","الرمز البريدي")})[code]
+      || t("Postal code","الرمز البريدي");
+    postal.toggleAttribute("data-optional",!!rule && !rule.required.includes("Z"));
+    if (postal.hasAttribute("data-optional")) postal.previousElementSibling.textContent+=t(" (optional)"," (اختياري)");
+    postal.inputMode=["SA","US"].includes(code) ? "numeric" : "text";
     postal.placeholder=({US:"10001",CA:"K1A 0B1",GB:"SW1A 2AA",SA:"12211"})[code] || "";
     region.dispatchEvent(new Event("change"));
   }
@@ -90,6 +193,7 @@
   }
   function fill(mode, data) {
     if (mode==="international" && country) {
+      previousStates.clear();
       country.value=data.country || "";
       refreshCountry();
     }
@@ -132,6 +236,10 @@
   async function read() {
     const payload=values();
     if (payload.route==="pickup") return payload;
+    if (payload.route==="international" && !Object.hasOwn(rules,payload.address.country)) {
+      showErrors({country:"country"});
+      return null;
+    }
     try {
       const data=await api("/validate",payload);
       if (Object.keys(data.errors || {}).length) { showErrors(data.errors); return null; }
@@ -140,7 +248,7 @@
       return payload;
     } catch { feedback.textContent=messages.retry; return null; }
   }
-  window.SaduAddress={read,values,clearDraft};
+  window.SaduAddress={read,values,clearDraft,supported:code=>Object.hasOwn(rules,code)};
   function controls() {
     const entry=entries.find(e=>e.id===saved.value);
     $("address-default").hidden=!entry || entry.preferred;
@@ -188,28 +296,27 @@
     if (el.name==="fulfilment") setRoute(el.value);
     if (el.dataset.field==="emirate") localities();
     if (el.dataset.field==="phone_country") countryCode(el);
+    if (el.dataset.field) mark(el,"");
     if (el===country) refreshCountry();
     storeDraft();
   });
   root.addEventListener("input",e=>{
     const el=e.target;
     if (!el.dataset.field) return;
-    mark(el,"");
-    if (el===country) refreshCountry();
-    if (el.dataset.field==="phone_country" && el.value.length===2) countryCode(el);
+    if (el!==country) mark(el,"");
     storeDraft();
   });
   root.addEventListener("focusout",async e=>{
     const el=e.target;
     if (!el.dataset.field || el.closest("fieldset").disabled) return;
     if (el.dataset.field==="postal") {
-      const rule=rules[country.value];
+      const rule=rules[resolve(country)];
       if (rule && (el.value || rule.required.includes("Z"))) {
-        mark(el,new RegExp("^(?:"+rule.postal+")$").test(el.value.trim().toUpperCase()) ? "" : "postal");
+        mark(el,!el.value.trim().startsWith("00000") && new RegExp("^(?:"+rule.postal+")$").test(el.value.trim().toUpperCase()) ? "" : "postal");
       }
-    } else if (el.dataset.field==="country" && !rules[el.value]) mark(el,"country");
-    else if (el.dataset.field==="phone_country" && !codes[el.value]) mark(el,"invalid");
-    else if (!el.value.trim() && !el.closest("label").querySelector("span small")) mark(el,"required");
+    } else if (el.dataset.field==="country" && !Object.hasOwn(rules,el.value)) mark(el,"country");
+    else if (el.dataset.field==="phone_country" && !Object.hasOwn(codes,el.value)) mark(el,"invalid");
+    else if (!el.hasAttribute("data-optional") && !el.value.trim() && !el.closest("label").querySelector("span small")) mark(el,"required");
     if (el.dataset.field!=="phone" || !el.value) return;
     const value=el.value, code=field("phone_country")?.value;
     try {
@@ -219,6 +326,7 @@
       mark(el,data.errors?.phone);
     } catch { /* Full validation still runs before submission. */ }
   });
+  root.querySelectorAll('[role=combobox]').forEach(selector);
   setRoute(boot.route || root.dataset.initial);
   if (boot.deliverySnapshot) fill(boot.route,boot.deliverySnapshot);
   refreshCountry();

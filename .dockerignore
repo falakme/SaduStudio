@@ -16,3 +16,5 @@
 
 !addresses.py
 !address-rules.json
+
+!gunicorn.conf.py

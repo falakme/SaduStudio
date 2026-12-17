@@ -23,7 +23,7 @@
   {% elif can_cashout %}
   <section class="weaver-cashout" aria-labelledby="cashout-title">
     <div><h2 id="cashout-title">{{ tr('Cash out','سحب الأرباح') }}</h2>
-    <p>{{ tr('Use fictional bank details only. Cash out requests are simulated and no money is transferred.', 'استخدمي بيانات بنكية وهمية فقط. طلبات السحب للمحاكاة ولا تُحوّل أي مبالغ.') }}</p></div>
+    <p>{{ tr('Requests are submitted for review. Submitting a request does not transfer funds.', 'تُرسل الطلبات للمراجعة. لا يتم تحويل الأموال عند تقديم الطلب.') }}</p></div>
     {% if pending %}
     <p class="cashout-status" role="status">{{ tr('Cash-out request pending','طلب السحب قيد المراجعة') }} · {{ aed(pending.amount) }}</p>
     {% else %}

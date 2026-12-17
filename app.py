@@ -71,7 +71,8 @@ STATES = {
     "weaving": ("Weaving", "قيد النسج"), "quality": ("Quality review", "مراجعة الجودة"),
     "dispatch_ready": ("Ready to dispatch", "جاهز للتسليم"), "dispatched": ("Dispatched / pickup", "تم الإرسال أو جاهز للاستلام"),
     "delivered": ("Delivered", "تم التسليم"), "canceled": ("Canceled", "ملغى"),
-    "checkout_ready": ("Ready for checkout", "جاهز للدفع"), "payment_failed": ("Payment needs another try", "أعد محاولة الدفع"),
+    "checkout_ready": ("Quote ready", "عرض السعر جاهز"), "payment_failed": ("Quote needs review", "راجع العرض"),
+    "payment_pending": ("Payment pending", "بانتظار الدفع"),
     "paid": ("Order confirmed", "تم تأكيد الطلب"), "ready_handover": ("Ready for collection", "جاهز للاستلام"),
     "ready_pickup": ("Ready for collection", "جاهز للاستلام"),
 }
@@ -107,6 +108,21 @@ def date(stamp):
     return local.strftime("%d %b %Y, %H:%M GST")
 
 
+def renderer_version():
+    # Warp coordinates and source photographs must invalidate together even
+    # when deployments preserve mtimes or update images without changing JS.
+    root = Path(app.static_folder)
+    digest = hashlib.sha256()
+    for path in [root / "weave.js", *sorted(root.glob("*.webp")),
+                 *sorted(root.glob("*-warp.png")), *sorted((root / "thumb").glob("*.*"))]:
+        digest.update(path.name.encode())
+        digest.update(path.read_bytes())
+    return int.from_bytes(digest.digest()[:8], "big")
+
+
+RENDERER_VERSION = renderer_version()
+
+
 @app.url_defaults
 def version_assets(endpoint, values):
     if endpoint != "static":
@@ -114,8 +130,10 @@ def version_assets(endpoint, values):
     filename = values.get("filename", "")
     if filename.endswith((".css", ".js", ".webp", ".svg", ".png", ".ico")):
         # Keep reference images and the renderer on the same cache revision.
-        source = "weave.js" if filename.endswith((".webp", ".png")) else filename
-        path = Path(app.static_folder) / source
+        if filename == "weave.js" or ("/" not in filename and filename.endswith((".webp", ".png"))) or filename.startswith("thumb/"):
+            values["v"] = RENDERER_VERSION
+            return
+        path = Path(app.static_folder) / filename
         if path.is_file():
             values["v"] = path.stat().st_mtime_ns
 
@@ -154,10 +172,8 @@ def local_destination(destination, fallback="/"):
 def start_account_session(account, destination):
     role = account["role"]
     path = urlsplit(destination).path
-    if role == "operator" and path in {url_for("studio"), url_for("orders")}:
-        role = "buyer"
-    elif role == "operator" and path == url_for("seller"):
-        role = "maker"
+    if role == "operator" and path in {url_for("studio"), url_for("orders"), url_for("seller")}:
+        destination = url_for("operator")
     elif role == "maker" and path in {url_for("studio"), url_for("orders"), url_for("operator")}:
         destination = url_for("seller")
     # Carry a guest's delivery form through an explicit return to review only.
@@ -171,7 +187,7 @@ def start_account_session(account, destination):
     session["session_version"] = db().execute("SELECT session_version FROM accounts WHERE id=?", (account["id"],)).fetchone()[0]
     session.permanent = True
     if role == "maker":
-        session["maker"] = account["id"] if account["role"] == "maker" else "b"
+        session["maker"] = account["id"]
     if not destination:
         destination = url_for({"buyer": "account_page", "maker": "seller", "operator": "operator"}[role])
     return redirect(destination)
@@ -205,13 +221,14 @@ def session_and_expiry():
         g.account_role = g.account["role"]
         if g.account_role == "operator" and g.account["email"].casefold() != s.OPERATIONS_EMAIL:
             g.account_role = "buyer"
-        if g.account_role != "operator" or session.get("role") not in {"buyer", "maker", "operator"}:
-            if session.get("role") != g.account_role:
-                session["role"] = g.account_role
-        if g.account_role == "maker" and session.get("maker") != account_id:
-            session["maker"] = account_id
-        elif session.get("role") == "maker" and g.account_role == "operator" and session.get("maker") not in s.DEMO_MAKERS:
-            session["maker"] = "b"
+        # Retire role previews in existing sessions as well as new sign-ins.
+        if session.get("role") != g.account_role:
+            session["role"] = g.account_role
+        if g.account_role == "maker":
+            if session.get("maker") != account_id:
+                session["maker"] = account_id
+        elif "maker" in session:
+            session.pop("maker")
         if session.get("buyer") != g.account["id"]:
             session["buyer"] = g.account["id"]
         if session.get("locale") != g.account["locale"]:
@@ -499,17 +516,8 @@ def account_delete():
 
 @app.post("/view/<view>")
 def change_view(view):
-    if view not in {"buyer", "maker", "operator"}:
-        abort(404)
-    if g.account_role != "operator":
-        abort(403)
-    if view == "maker":
-        maker = request.form.get("maker", session.get("maker", "b"))
-        if maker not in s.DEMO_MAKERS:
-            abort(400)
-        session["maker"] = maker
-    session["role"] = view
-    return redirect(url_for({"buyer": "studio", "maker": "seller", "operator": "operator"}[view]))
+    # Reject stale switcher forms without changing the signed-in account.
+    abort(403)
 
 
 @app.post("/language")
@@ -521,8 +529,19 @@ def language():
     return redirect(local_destination(request.form.get("back")))
 
 
+def reconcile_legacy_payment(row):
+    """Previously simulated orders need a real receipt before production.
+
+    Project the pending status without rewriting the existing order or history.
+    Orders already in production or completed retain their original stage.
+    """
+    if row and row["marketplace"] and row["state"] == "paid" and row["payment_state"] != "recorded":
+        return {**row, "state": "payment_pending"}
+    return row
+
+
 def scoped_order(order_id):
-    order = s.order_row(db(), order_id)
+    order = reconcile_legacy_payment(s.order_row(db(), order_id))
     if not order:
         abort(404)
     role = session.get("role", "buyer")
@@ -586,7 +605,7 @@ def studio():
     if g.get("account_role") == "maker" and not order_id and not design_id:
         return redirect(url_for("seller"))
     if g.get("account_role") == "operator":
-        session["role"] = "buyer"
+        return redirect(url_for("operator"))
     require("buyer")
     if order_id:
         order = scoped_order(order_id)
@@ -615,7 +634,7 @@ def resume(token):
     row = s.revision(db(), source["id"], source_version)
     if not row:
         abort(404)
-    session["role"] = "buyer"
+    require("buyer")
     if g.account and source["buyer"] == session["buyer"]:
         return design_view(row, exact=True)
     # Opening a share link loads the saved revision into an independent draft.
@@ -822,7 +841,7 @@ def request_quote():
                          (row["version"], route, address or None, region, order_id))
             if existing["marketplace"]:
                 s.change(db(), order_id, "eligible", "buyer", "A design was resubmitted.")
-                s.allocate(db(), order_id)
+                s.match_pending(db())
             else:
                 s.change(db(), order_id, "review", "buyer", "A design was resubmitted for review.")
         else:
@@ -833,15 +852,13 @@ def request_quote():
                          (order_id, session["buyer"], row["id"], row["version"], route,
                           s.now(), submission_key, address or None, region))
             s.change(db(), order_id, "eligible", "buyer", "Design request submitted.")
-            s.allocate(db(), order_id)
+            s.match_pending(db())
         save_snapshot(order_id, route, payload)
     return {"url": url_for("order", order_id=order_id)}
 
 
 @app.get("/orders")
 def orders():
-    if g.account_role == "operator":
-        session["role"] = "buyer"
     require("buyer")
     rows = db().execute("SELECT * FROM orders WHERE buyer = ? ORDER BY created DESC",
                         (session["buyer"],)).fetchall()
@@ -861,63 +878,44 @@ def orders():
 
 def with_products(rows):
     recipes = s.order_recipes(db(), [row["id"] for row in rows])
-    return [{**row, "product": product_for(recipes[row["id"]]), "recipe": recipes[row["id"]]}
+    return [{**reconcile_legacy_payment(row), "product": product_for(recipes[row["id"]]), "recipe": recipes[row["id"]]}
             for row in rows]
 
 
 def maker_profile():
-    maker_id = session["maker"]
-    if g.account_role == "operator":
-        workspace = session["buyer"]
-        maker = db().execute("SELECT * FROM workspace_makers WHERE workspace = ? AND id = ?",
-                             (workspace, maker_id)).fetchone()
-        return maker, workspace
-    return db().execute("SELECT * FROM makers WHERE id = ?", (maker_id,)).fetchone(), None
+    require("maker")
+    return db().execute("SELECT * FROM makers WHERE id = ?", (g.account["id"],)).fetchone()
 
 
 @app.get("/maker")
 def seller():
-    if g.account_role == "operator":
-        session["role"] = "maker"
-        session.setdefault("maker", "b")
-    require("maker")
-    maker, workspace = maker_profile()
+    maker = maker_profile()
     rows = db().execute("""SELECT orders.*, offers.payout, offers.hours, offers.expires,
         offers.state AS offer_state FROM orders
         JOIN offers ON offers.order_id = orders.id
         WHERE offers.maker = ? AND offers.state IN ('open', 'accepted', 'complete')
         ORDER BY orders.created DESC""", (maker["id"],)).fetchall()
-    if workspace:
-        rows = [row for row in rows if row["buyer"] == workspace]
-    makers = (db().execute("SELECT * FROM workspace_makers WHERE workspace = ? ORDER BY id",
-                           (workspace,)).fetchall() if workspace else [])
-    return render_template("weaver_dashboard.html", page="maker", rows=with_products(rows), maker=maker, makers=makers,
-                           used=s.usage(db(), maker, s.now(), workspace))
+    return render_template("weaver_dashboard.html", page="maker", rows=with_products(rows), maker=maker,
+                           used=s.usage(db(), maker, s.now()))
 
 
 @app.get("/maker/earnings")
 def maker_earnings():
-    require("maker")
-    maker, workspace = maker_profile()
+    maker = maker_profile()
     rows = db().execute("""SELECT orders.*, offers.payout, offers.hours, offers.state AS offer_state
         FROM orders JOIN offers ON offers.order_id = orders.id
         WHERE offers.maker = ? AND offers.state IN ('open','accepted','complete')
         ORDER BY orders.created DESC""", (maker["id"],)).fetchall()
-    if workspace:
-        credit = db().execute("SELECT COALESCE(SUM(amount),0) FROM earnings_credit ec JOIN orders o ON o.id=ec.order_id WHERE ec.maker=? AND o.buyer=?",
-                              (maker["id"], workspace)).fetchone()[0]
-        rows = [row for row in rows if row["buyer"] == workspace]
-    else:
-        credit = db().execute("SELECT COALESCE(SUM(amount),0) FROM earnings_credit WHERE maker=?", (maker["id"],)).fetchone()[0]
+    credit = db().execute("SELECT COALESCE(SUM(amount),0) FROM earnings_credit WHERE maker=?", (maker["id"],)).fetchone()[0]
     expected = sum(row["payout"] for row in rows if row["offer_state"] == "accepted"
                    and not db().execute("SELECT 1 FROM earnings_credit WHERE order_id = ?", (row["id"],)).fetchone())
-    bank = db().execute("SELECT * FROM weaver_bank_details WHERE maker = ?", (maker["id"],)).fetchone() if not workspace else None
-    pending = db().execute("SELECT * FROM cashout_requests WHERE maker = ? AND status = 'pending'", (maker["id"],)).fetchone() if not workspace else None
-    requested = db().execute("SELECT COALESCE(SUM(amount), 0) FROM cashout_requests WHERE maker = ? AND status IN ('pending', 'paid')", (maker["id"],)).fetchone()[0] if not workspace else 0
+    bank = db().execute("SELECT * FROM weaver_bank_details WHERE maker = ?", (maker["id"],)).fetchone()
+    pending = db().execute("SELECT * FROM cashout_requests WHERE maker = ? AND status = 'pending'", (maker["id"],)).fetchone()
+    requested = db().execute("SELECT COALESCE(SUM(amount), 0) FROM cashout_requests WHERE maker = ? AND status IN ('pending', 'paid')", (maker["id"],)).fetchone()[0]
     return render_template("weaver_earnings.html", page="maker_earnings", maker=maker,
                            earnings=with_products(rows), total=credit, expected=expected, bank=bank, pending=pending,
                            paid_total=db().execute("SELECT COALESCE(SUM(amount),0) FROM cashout_requests WHERE maker=? AND status='paid'", (maker["id"],)).fetchone()[0],
-                           available=max(0, credit - requested), can_cashout=not workspace and app.config["PAYOUTS_ENABLED"])
+                           available=max(0, credit - requested), can_cashout=app.config["PAYOUTS_ENABLED"])
 
 
 @app.post("/maker/name")
@@ -992,16 +990,13 @@ def capacity():
     except (KeyError, ValueError):
         raise DesignError("Enter a capacity between 0 and 160 hours.")
     with s.write(db()):
-        maker, workspace = maker_profile()
-        used = s.usage(db(), maker, s.now(), workspace)
+        maker = maker_profile()
+        used = s.usage(db(), maker, s.now())
         if hours < used and hours < maker["capacity"]:
             raise DesignError("Keep capacity at or above committed hours, or pause new offers.")
         paused = int("paused" in request.form)
-        if workspace:
-            db().execute("UPDATE workspace_makers SET capacity = ?, paused = ? WHERE workspace = ? AND id = ?",
-                         (hours, paused, workspace, maker["id"]))
-        else:
-            db().execute("UPDATE makers SET capacity = ?, paused = ? WHERE id = ?", (hours, paused, maker["id"]))
+        db().execute("UPDATE makers SET capacity = ?, paused = ? WHERE id = ?", (hours, paused, maker["id"]))
+        s.match_pending(db())
     flash(tr("Capacity updated.", "تم تحديث السعة."))
     return redirect(url_for("seller"))
 
@@ -1070,13 +1065,12 @@ def order(order_id):
     if session.get("role", "buyer") == "buyer":
         # Public progress is a small customer journey, not the operational audit
         # stream. Collapse allocation changes and remove internal notes/actors.
-        public_states = {
-            "eligible": "review", "offer_open": "review", "waitlisted": "review",
-            "offer_accepted": "review",
-        }
+        public_states = {"eligible": "review", "offer_open": "review", "waitlisted": "review"}
         projected = []
         for event in events:
             state = public_states.get(event["state"], event["state"])
+            if event["actor"] == "demo_payment" and state == "paid":
+                state = "payment_pending" if row["state"] == "payment_pending" else "quote_issued"
             if projected and projected[-1]["state"] == state:
                 continue
             projected.append({"id": event["id"], "at": event["at"], "state": state,
@@ -1091,8 +1085,11 @@ def order(order_id):
         return render_template("weaver_order.html", page="commission", row=row, events=events, offer=offer, quote=quote,
                                record=record, recipe=recipe, product=product, item=product["item"], inspection=report,
                                delivery=s.draft_delivery(row), photo_available=marketplace_services.has_photo(db(), order_id))
+    matching_log = db().execute(
+        "SELECT * FROM matching_attempts WHERE order_id=? ORDER BY id DESC LIMIT 30",
+        (order_id,)).fetchall() if session.get("role") == "operator" else []
     delivery_estimate = shipping_fee(row["route"], item=product["item"], region=row["shipping_region"] or "world")
-    return render_template("order.html", page="commission", row=row, events=events, offer=offer, quote=quote,
+    return render_template("order.html", page="commission", row=row, matching_log=matching_log, events=events, offer=offer, quote=quote,
                            record=record, recipe=recipe, product=product, item=product["item"],
                            previous_quote=db().execute("SELECT * FROM quotes WHERE order_id=? ORDER BY version DESC LIMIT 1 OFFSET 1", (order_id,)).fetchone(),
                            delivery=delivery_estimate,
@@ -1141,8 +1138,11 @@ def review_action(row, action):
         s.change(db(), order_id, "changes", "operator", reason)
     elif action == "retry":
         expect(state, "waitlisted")
-        db().execute("UPDATE orders SET cycle = cycle + 1 WHERE id = ?", (order_id,))
-        s.allocate(db(), order_id)
+        if row["marketplace"]:
+            s.match_pending(db())
+        else:
+            db().execute("UPDATE orders SET cycle = cycle + 1 WHERE id = ?", (order_id,))
+            s.allocate(db(), order_id)
 
 
 def maker_action(row, action):
@@ -1151,6 +1151,8 @@ def maker_action(row, action):
     if action in {"accept", "decline", "maker_changes"}:
         expect(state, "offer_open")
         if not offer or offer["state"] != "open" or request.form.get("offer") != offer["id"] or offer["expires"] <= s.now():
+            abort(409, "The offer changed or expired.")
+        if row["marketplace"] and not s.valid_hold(db(), offer, s.order_recipes(db(), [order_id])[order_id], s.now()):
             abort(409, "The offer changed or expired.")
         if action == "maker_changes":
             reason = note(required=True)
@@ -1173,12 +1175,16 @@ def maker_action(row, action):
             s.change(db(), order_id, "checkout_ready", "system", "The accepted design and standard price are ready for checkout.")
         elif action == "accept":
             s.change(db(), order_id, "offer_accepted", "maker", "The weaver confirmed availability.")
+        elif row["marketplace"]:
+            s.match_pending(db())
         else:
-            db().execute("INSERT INTO events (order_id, at, actor, state, note) VALUES (?, ?, 'maker', 'offer_open', ?)",
-                         (order_id, s.now(), "A weaver declined the request."))
             s.allocate(db(), order_id)
     elif action == "start":
         expect(state, "ready", "paid")
+        if row["marketplace"] and not db().execute(
+                "SELECT 1 FROM payment_receipts WHERE order_id=? AND quote_id=?",
+                (order_id, row["accepted_quote"])).fetchone():
+            abort(409)
         s.change(db(), order_id, "weaving", "maker")
     elif action == "finish":
         expect(state, "weaving")
@@ -1216,7 +1222,23 @@ def maker_action(row, action):
 
 def fulfilment_action(row, action):
     order_id, state = row["id"], row["state"]
-    if action == "quality_pass":
+    if action == "record_receipt":
+        expect(state, "payment_pending")
+        quote = s.latest_quote(db(), order_id)
+        if (not row["marketplace"] or not quote or quote["id"] != row["accepted_quote"]
+                or quote["revision"] != row["revision"] or request.form.get("quote") != quote["id"]
+                or request.form.get("verified") != "yes"):
+            abort(409)
+        total = quote["item"] + quote["delivery"]
+        if total <= 0 or str(total) != request.form.get("amount"):
+            abort(409)
+        # This records an operator's verification of a settled external payment.
+        # It neither initiates a charge nor creates a transaction reference.
+        db().execute("""INSERT INTO payment_receipts (order_id,quote_id,operator_id,amount,recorded)
+                      VALUES (?,?,?,?,?)""", (order_id, quote["id"], g.account["id"], total, s.now()))
+        db().execute("UPDATE orders SET payment_state='recorded' WHERE id=?", (order_id,))
+        s.change(db(), order_id, "paid", "operator", "Operations recorded the external payment against the accepted quote.")
+    elif action == "quality_pass":
         expect(state, "quality")
         if request.form.get("inspection") != "yes":
             raise DesignError("Confirm the inspection before issuing provenance.")
@@ -1291,7 +1313,7 @@ def fulfilment_issue(order_id, action):
 @app.post("/orders/<order_id>/<action>")
 def command(order_id, action):
     operator_actions = {"review", "changes", "quote", "quality_pass", "rework",
-                        "dispatch", "deliver", "revoke"}
+                        "dispatch", "deliver", "revoke", "record_receipt"}
     maker_actions = {"accept", "decline", "maker_changes", "start", "finish", "handover"}
     if action in operator_actions:
         require("operator")
@@ -1306,7 +1328,7 @@ def command(order_id, action):
     elif action == "cancel":
         require("buyer", "operator")
     elif action == "retry":
-        require("buyer", "operator")
+        require("operator")
     else:
         abort(404)
     with s.write(db()):
@@ -1358,9 +1380,11 @@ def command(order_id, action):
             s.change(db(), order_id, "ready", "buyer",
                      f"Design r{row['revision']}, quote v{quote['version']} and terms {quote['policy']} accepted. No charge.")
         elif action == "cancel":
-            expect(state, "review", "changes", "waitlisted", "offer_open", "offer_accepted", "quote_issued", "ready", "checkout_ready", "payment_failed")
+            expect(state, "payment_pending", "review", "changes", "waitlisted", "offer_open", "offer_accepted", "quote_issued", "ready", "checkout_ready", "payment_failed")
             db().execute("UPDATE offers SET state = 'released' WHERE order_id = ? AND state IN ('open', 'accepted')",
                          (order_id,))
+            if state == "payment_pending":
+                db().execute("UPDATE orders SET payment_state=NULL WHERE id=?", (order_id,))
             s.change(db(), order_id, "canceled", session.get("role", "buyer"))
         else:
             fulfilment_action(row, action)
@@ -1376,17 +1400,15 @@ def checkout(order_id):
     if not hasattr(payload, "get"):
         abort(400)
     is_json = request.is_json
-    result = payload.get("payment_result", "success")
-    if not isinstance(result, str) or result not in {"success", "failed", "cancelled"}:
-        abort(400, "Choose a supported simulated payment result.")
+    if "payment_result" in payload:
+        abort(400)
     with s.write(db()):
         row = scoped_order(order_id)
         if not row["marketplace"]:
             abort(404)
-        existing = db().execute("SELECT * FROM demo_payments WHERE order_id = ? AND result = 'success'", (order_id,)).fetchone()
-        if existing:
+        if row["accepted_quote"] and row["state"] != "canceled":
             if is_json:
-                return {"state": "paid", "reference": existing["reference"].removeprefix("DEMO-"), "url": url_for("order", order_id=order_id)}
+                return {"state": row["state"], "url": url_for("order", order_id=order_id)}
             return redirect(url_for("order", order_id=order_id))
         expect(row["state"], "checkout_ready", "payment_failed")
         route, address, region = row["route"], row["delivery_address"], row["shipping_region"]
@@ -1424,21 +1446,13 @@ def checkout(order_id):
             if is_json:
                 return {"state": "approval_required", "quote": quote["id"], "total": quote["item"] + quote["delivery"],
                         "item": quote["item"], "delivery": quote["delivery"]}
-            flash(tr("Review the current quote and total before paying.",
-                     "راجع عرض السعر والإجمالي الحالي قبل الدفع."))
+            flash(tr("Review the current quote and total before accepting.",
+                     "راجع عرض السعر والإجمالي الحالي قبل الموافقة."))
             return redirect(url_for("order", order_id=order_id))
-        reference = secrets.token_hex(5).upper()
-        db().execute("INSERT INTO demo_payments VALUES (?, ?, 'simulated', ?, ?, ?, ?)",
-                     (s.uid(), order_id, result, amount, reference, s.now()))
-        db().execute("UPDATE orders SET payment_state = ?, payment_reference = ? WHERE id = ?",
-                     (result, reference, order_id))
-        if result == "success":
-            db().execute("UPDATE orders SET accepted_quote = ? WHERE id = ?", (quote["id"], order_id))
-            s.change(db(), order_id, "paid", "demo_payment", "Simulated payment confirmed; no card details were collected.")
-            response = {"state": "paid", "reference": reference, "total": amount, "url": url_for("order", order_id=order_id)}
-        else:
-            s.change(db(), order_id, "payment_failed", "demo_payment", "Simulated payment was " + result + ". Retry checkout to try again.")
-            response = {"state": "payment_failed", "reference": reference, "retry": True}
+        db().execute("""UPDATE orders SET accepted_quote=?, payment_state='pending',
+                      payment_reference=NULL WHERE id=?""", (quote["id"], order_id))
+        s.change(db(), order_id, "payment_pending", "buyer", "Quote accepted. Awaiting external payment.")
+        response = {"state": "payment_pending", "total": amount, "url": url_for("order", order_id=order_id)}
     if is_json:
         return response
     return redirect(url_for("order", order_id=order_id))

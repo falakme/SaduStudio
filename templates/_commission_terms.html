@@ -10,8 +10,12 @@
 {%- endmacro %}
 
 {% macro payment_status(row) -%}
-  {%- if row.payment_state == 'success' -%}
-    {{ tr('Order confirmed','تم تأكيد الطلب') }}
+  {%- if row.payment_state == 'recorded' -%}
+    {{ tr('External payment recorded','سُجّل الدفع الخارجي') }}
+  {%- elif row.payment_state == 'success' -%}
+    {{ tr('No verified payment record','لا يوجد سجل دفع موثّق') }}
+  {%- elif row.state == 'payment_pending' -%}
+    {{ tr('Payment pending','بانتظار الدفع') }}
   {%- elif row.state == 'canceled' -%}
     {{ tr('Closed without payment','أُغلق دون دفع') }}
   {%- elif row.marketplace -%}

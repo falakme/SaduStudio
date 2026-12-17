@@ -1,6 +1,6 @@
 # Studio and marketplace refinement
 
-The concept now runs from a four-stage editor through a single **Pay** action, weaving, handover and receipt. No card information is collected. Pay records a simulated success for the current accepted amount. No processor or carrier is contacted by this action.
+These screenshots describe an earlier release. For current checkout and handover requirements, see [Marketplace workflows](MARKETPLACE.md). Approving a quote leaves payment pending until Operations records an externally verified settlement.
 
 ## Chromium review
 

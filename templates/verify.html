@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components.html" import icon %}
 {% block title %}{{ tr('Textile passport · Sadu Studio','جواز المنسوج · استوديو السدو') }}{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='atelier-customer.css') }}">
@@ -59,7 +60,7 @@
 <section class="record-context" aria-labelledby="record-context-title">
   <div><p class="record-overline">{{ tr('CULTURAL CONTEXT','السياق الثقافي') }}</p><h2 id="record-context-title">{{ tr('A contemporary design exploration','استكشاف تصميمي معاصر') }}</h2></div>
   <div><p>{{ tr('Al Sadu is a traditional weaving skill in the UAE. This design is shared as a contemporary digital exploration; it does not claim practitioner review or independently verified heritage provenance.', 'السدو مهارة نسيج تقليدية في دولة الإمارات. يُعرض هذا التصميم كاستكشاف رقمي معاصر؛ ولا يدعي مراجعة حرفية متخصصة أو توثيقاً مستقلاً لأصالته التراثية.') }}</p>
-    <a class="text-link" href="https://ich.unesco.org/en/RL/al-sadu-traditional-weaving-skills-in-the-united-arab-emirates-02223" target="_blank" rel="noopener noreferrer">{{ tr('Read the UNESCO UAE heritage entry','اقرأ سجل السدو الإماراتي لدى اليونسكو') }}<span aria-hidden="true">↗</span></a></div>
+    <a class="text-link" href="https://ich.unesco.org/en/RL/al-sadu-traditional-weaving-skills-in-the-united-arab-emirates-02223" target="_blank" rel="noopener noreferrer">{{ tr('Read the UNESCO UAE heritage entry','اقرأ سجل السدو الإماراتي لدى اليونسكو') }}{{ icon('arrow-up-right', 16) }}</a></div>
 </section>
 {% endif %}
 {% endblock %}

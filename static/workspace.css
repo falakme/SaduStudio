@@ -132,3 +132,12 @@
 @media (max-width: 600px) {
   #main .buyer-list .textile-thumb { grid-row: 1/3; }
 }
+
+/* Keep intrinsic canvas dimensions out of the grid track calculation on iOS. */
+#main .textile-thumb { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+#main .textile-thumb > svg { color: var(--muted); }
+#main .textile-thumb.unavailable { text-align: center; overflow-wrap: anywhere; font-size: 11px; }
+@media (prefers-reduced-motion:no-preference) {
+  #main .textile-thumb > svg { animation: textile-loading 1.1s ease-in-out alternate infinite; }
+}
+@keyframes textile-loading { from { opacity: .36; } to { opacity: 1; } }

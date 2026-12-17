@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components.html" import icon, view_form, commission_state with context %}
+{% from "components.html" import icon, commission_state with context %}
 {% from 'components.html' import thumbnail with context %}
 {% block title %}{{ {'maker':tr('Weaver desk','مكتب الحرفية'),'operator':tr('Operations','العمليات'),'orders':tr('My orders','طلباتي')}[page] }} · Sadu Studio{% endblock %}
 {% block head %}
@@ -26,7 +26,7 @@
   <header class="role-mast operator-mast">
     <div class="role-mast-copy">
       <h1>{{ tr('Operations','العمليات') }}</h1>
-      <p>{{ tr('Routine orders move directly between the customer and weaver.', 'تنتقل الطلبات المعتادة مباشرة بين العميلة والحرفية.') }}</p>
+      <p>{{ tr('Review requests, record external payments and resolve handover issues.', 'راجع الطلبات وسجّل المدفوعات الخارجية وعالج مشاكل التسليم.') }}</p>
     </div>
     <a class="button outlined" href="{{ url_for('market.support_queue') }}">{{ icon('chat',18) }} {{ tr('Review support requests','مراجعة طلبات الدعم') }}</a>
   </header>
@@ -97,7 +97,7 @@
         </label>
         <label>{{ tr('Stage','المرحلة') }}
           <select id="queue-stage" aria-controls="queue-results">
-            {% for key,en,ar in [('all','All orders','كل الطلبات'), ('exception','Changes, holds & retries','التعديلات والانتظار وإعادة الدفع'), ('review','Design review','مراجعة التصميم'), ('matching','Matching','المطابقة'), ('quote','Quote & checkout','السعر والدفع'), ('production','Making','التنفيذ'), ('handover','Handover','التسليم'), ('closed','Closed','مغلقة')] %}
+            {% for key,en,ar in [('all','All orders','كل الطلبات'), ('exception','Changes, holds & retries','التعديلات والانتظار وإعادة الدفع'), ('review','Design review','مراجعة التصميم'), ('matching','Matching','المطابقة'), ('quote','Quote & checkout','السعر والدفع'), ('payment','Payment pending','بانتظار الدفع'), ('production','Making','التنفيذ'), ('handover','Handover','التسليم'), ('closed','Closed','مغلقة')] %}
             <option value="{{ key }}">{{ tr(en,ar) }}</option>
             {% endfor %}
           </select>
@@ -112,7 +112,7 @@
       </div>
       <ul id="queue-results" class="order-list ops-order-list operator-list">
         {% for row in rows %}
-        {% set stage = 'review' if row.state in ['review','changes'] else 'matching' if row.state in ['eligible','waitlisted','offer_open'] else 'quote' if row.state in ['offer_accepted','quote_issued','checkout_ready','payment_failed'] else 'production' if row.state in ['paid','ready','weaving','quality'] else 'handover' if row.state in ['ready_handover','ready_pickup','dispatch_ready','dispatched'] else 'closed' %}
+        {% set stage = 'review' if row.state in ['review','changes'] else 'matching' if row.state in ['eligible','waitlisted','offer_open'] else 'quote' if row.state in ['offer_accepted','quote_issued','checkout_ready','payment_failed'] else 'payment' if row.state == 'payment_pending' else 'production' if row.state in ['paid','ready','weaving','quality'] else 'handover' if row.state in ['ready_handover','ready_pickup','dispatch_ready','dispatched'] else 'closed' %}
         <li data-queue="{{ stage }}" data-state="{{ 'handover_hold' if row.fulfilment_issue else row.state }}" data-reference="{{ row.id }}">
           <a href="{{ url_for('order', order_id=row.id) }}">
             <span class="order-title">{{ thumbnail(row.recipe) }}<strong>{{ tr(row.product.name, row.product.ar) }}</strong>
@@ -130,7 +130,7 @@
       <div class="empty role-empty">
         <div class="empty-art">{{ icon('box',25) }}</div>
         <h3>{{ tr('No commissions to coordinate','لا توجد طلبات للتنسيق') }}</h3>
-        <p>{{ tr('There are no orders at the moment. Customers and weavers can complete ordinary orders without an operator step.', 'لا توجد طلبات حالياً. يمكن للعملاء والحرفيات إتمام الطلبات العادية دون تدخل إداري.') }}</p>
+        <p>{{ tr('New requests will appear here. Check Payment pending for accepted quotes awaiting settlement.', 'ستظهر الطلبات الجديدة هنا. راجع الطلبات بانتظار الدفع لمتابعة العروض المقبولة.') }}</p>
       </div>
       {% endif %}
 
@@ -143,10 +143,10 @@
       <ul class="order-list ops-order-list buyer-list">
         {% for row in rows %}
         {% set action = {
-          'checkout_ready':tr('Review quote','راجع العرض'), 'payment_failed':tr('Retry payment','أعد محاولة الدفع'),
+          'checkout_ready':tr('Review quote','راجع العرض'), 'payment_failed':tr('Review quote','راجع العرض'),
+          'payment_pending':tr('Arrange payment','نسّق الدفع'),
           'quote_issued':tr('Review quote','راجع العرض'), 'changes':tr('Revise design','عدّل التصميم'),
           'ready_pickup':tr('Confirm pickup','أكّد الاستلام'), 'dispatched':tr('Confirm receipt','أكّد الاستلام'),
-          'waitlisted':tr('Check availability','تحقق من التوفر') if row.marketplace else ''
         }.get(row.state) %}
         <li><a href="{{ url_for('order',order_id=row.id) }}">
           {{ thumbnail(row.recipe) }}
@@ -180,16 +180,6 @@
 
     {% if page == 'maker' %}
     <aside class="role-rail maker-rail">
-      {% if makers %}
-      <section class="maker-profile">
-        <p class="section-kicker">{{ tr('WEAVER PROFILE','ملف الحرفية') }}</p>
-        <h2>{{ maker.name }}</h2>
-        <div class="profile-tabs">
-          {% for person in makers %}{{ view_form('maker',person.name,person.id,person.id == maker.id) }}{% endfor %}
-        </div>
-        <p class="rail-note">{{ tr('These are synthetic maker profiles.','هذه ملفات حرفيات افتراضية.') }}</p>
-      </section>
-      {% endif %}
       <section class="availability-block">
         <div class="rail-heading"><div><p class="section-kicker">{{ tr('CAPACITY','السعة') }}</p><h2>{{ tr('Availability','التوفر') }}</h2></div><strong><bdi dir="ltr">{{ used }} / {{ maker.capacity }}</bdi><small> h</small></strong></div>
         <meter min="0" max="{{ [maker.capacity,1]|max }}" value="{{ used }}">{{ used }}</meter>

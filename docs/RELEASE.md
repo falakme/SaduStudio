@@ -1,4 +1,4 @@
-# Demo release operations
+# Release operations
 
 Use Python 3.12 and Docker Compose v2. From the repository root, run `docker compose up -d --build --wait` and open port 3000. Docker runs Gunicorn as the unprivileged `sadu` user. The Compose project owns the SQLite volume and persisted session key.
 
@@ -7,8 +7,10 @@ For source development with a separate database:
 ```sh
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-SADU_DATA_DIR="$(mktemp -d)" .venv/bin/gunicorn --no-control-socket --bind 127.0.0.1:3001 app:app
+SADU_DATA_DIR="$(mktemp -d)" .venv/bin/gunicorn --config gunicorn.conf.py --worker-class gevent --no-control-socket --bind 127.0.0.1:3001 app:app
 ```
+
+Keep the [matching scheduler](MATCHING.md) enabled in Gunicorn. Verify the next scheduled pass after startup. The schema 9 upgrade adds matching and external receipt tables idempotently. Preserve a fresh database backup before changing versions.
 
 ## Verification
 
@@ -29,6 +31,7 @@ docker compose exec -T -e SADU_OPERATIONS_PASSWORD studio flask --app app set-op
 .venv/bin/python qa/viewports.py --base-url "$SADU_BASE_URL"
 .venv/bin/python qa/studio_v2.py
 .venv/bin/python qa/journey.py
+.venv/bin/python qa/textile_rows.py
 .venv/bin/python qa/address_book.py
 .venv/bin/python qa/performance.py
 .venv/bin/python qa/revisions.py
@@ -87,7 +90,7 @@ Verify the recovered application and switch the reverse proxy upstream to port 3
 - Guest workspaces use signed sessions. Registered accounts restore their workspace on login. Only Operations can switch roles.
 - A saved design link grants a read-only copy of one revision. Treat resume links as bearer credentials.
 - A public record link exposes a redacted demonstration record. Keep personalized text, customer data and private notes out of product records.
-- The public demo accepts synthetic inputs only. Payments and payouts are simulated. Dispatch and receipt are user-entered records.
+- The customer accepts the quote without being charged. Record external settlement in Operations only after independent verification. No gateway or payout transfer is connected. Dispatch and receipt are user-entered records.
 - Before commercial operation, review identity verification and permissions, privacy and retention controls, payment settlement, external load and security review, and practitioner-approved production and consent workflows.
 
 The Cloud preview is owner-authenticated. For an anonymous demo deployment, configure request-rate and storage quotas at the hosting layer and confirm the local retention policy. Use a separate demo data volume and demo hostname.

@@ -44,7 +44,7 @@
       {% elif section == 'payouts' %}
       <h2 id="settings-title">{{ tr('Payout settings','إعدادات الدفع') }}</h2>
       {% if payouts_enabled %}
-      <p>{{ tr('Use fictional bank details only. No money will be transferred.','استخدمي بيانات مصرفية وهمية فقط. لن تُحوّل أي أموال.') }}</p>
+      <p>{{ tr('Saving details does not initiate a transfer.','حفظ البيانات لا يبدأ تحويلاً مالياً.') }}</p>
       {% if pending %}<p class="settings-note">{{ tr('Bank details are locked while a cash-out request is pending.','لا يمكن تغيير التفاصيل البنكية أثناء مراجعة طلب السحب.') }}</p>{% else %}
       <form class="settings-form" method="post" action="{{ url_for('save_bank_details') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="return_to" value="settings">
         <label class="field-label">{{ tr('Account holder','اسم صاحب الحساب') }}<input name="account_holder" maxlength="100" value="{{ bank.account_holder if bank else '' }}" required></label>

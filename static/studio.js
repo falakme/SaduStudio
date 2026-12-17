@@ -76,7 +76,8 @@
     return payload.order || payload.design || payload.recipe.product;
   }
 
-  function updateDraftStatus(message) {
+  function updateDraftStatus(message, failed = false) {
+    $("save-status").toggleAttribute("data-failed", failed);
     status = message;
     $("save-status").lastElementChild.textContent = status;
   }
@@ -112,7 +113,7 @@
         }
         return true;
       } catch {
-        if (current()) updateDraftStatus(t("Draft could not be saved", "تعذّر حفظ المسودة"));
+        if (current()) updateDraftStatus(t("Draft could not be saved", "تعذّر حفظ المسودة"), true);
         return false;
       }
     }));
@@ -132,6 +133,7 @@
     }
     const destination = new URL(data.studioUrl, location.origin);
     destination.searchParams.set("product", recipe.product);
+    destination.searchParams.set("mode", preferredMode);
     if (editorStep) destination.searchParams.set("step", editorStep);
     if (review) {
       destination.searchParams.set("review", "1");
@@ -444,7 +446,7 @@
     $("request-product").textContent = name;
     $("product-size").textContent = `${product.width} × ${product.length} mm`;
     $("product-price").textContent = price(product.item);
-    $("launch-price").textContent = $("product-price").textContent;
+    $("review-price").textContent = $("product-price").textContent;
     document.title = t(`Design a ${name.toLowerCase()} · Sadu Studio`, `صمّم ${name} · استوديو السدو`);
     $("product-days").textContent = `${days} ${t("days to make","يوماً للنسج")}`;
     $("request-size").textContent = $("product-size").textContent;
@@ -502,9 +504,8 @@
     const personalized = model && !!displayedRecipe.inscription?.trim();
     $("inspect-text").hidden = !personalized || zoom !== 1;
     const view = [displayedRecipe.product, model, detail].join("/");
-    const focus = [view, personalized, displayedRecipe.inscription_band].join("/");
-    if (lastFocus !== focus || zoom === 1) pan = null;
-    lastFocus = focus;
+    if (lastFocus !== view || zoom === 1) pan = null;
+    lastFocus = view;
     const designLabel = t(`Live ${productName.toLowerCase()} design`,`معاينة تصميم ${productName}`);
     const label = model ? designLabel + t(" on a model", " على العارضة") : designLabel;
     const ticket = ++previewRender;
@@ -518,10 +519,11 @@
     } else {
       target.append(el("span",{class:"preview-message preview-message-overlay",text:t("Updating textile preview…","جارٍ تحديث معاينة النسيج…")}));
     }
-    const options = {detail, model, label, zoom, pan, viewport: previewViewport};
+    const options = {detail, stableDetail:true, model, label, zoom, pan, viewport: previewViewport};
     window.SaduWeave.paint(target, displayedRecipe, colors, options).then(frame => {
       if (ticket !== previewRender) return;
       lastFrame = frame;
+      if (frame && zoom > 1) pan = {x:frame.x, y:frame.y};
       if (!prepared) {
         prepared = true;
         window.SaduWeave.prepareStudio(displayedRecipe.product);
@@ -692,7 +694,7 @@
     design = result.design;
     version = result.version;
     savedRecipeFingerprint = JSON.stringify(savedRecipe);
-    status = t(`Saved revision ${version}`,`تم حفظ الإصدار ${version}`);
+    updateDraftStatus(t(`Saved revision ${version}`,`تم حفظ الإصدار ${version}`));
     pendingDrafts.delete(oldScope);
     if (!payload.design) productDrafts.delete(savedRecipe.product);
     if (recipe !== savedRecipe) storeDraft();
@@ -706,7 +708,7 @@
     updatePreview();
     if (openLink) {
       $("resume-link").value = new URL(result.resume, window.location.origin).href;
-      $("copy-link").textContent = t("Copy link","نسخ الرابط");
+      $("copy-link").lastElementChild.textContent = t("Copy link","نسخ الرابط");
       $("save-dialog").showModal();
     }
   }
@@ -721,6 +723,7 @@
   $("redo").onclick = () => swapHistory(forward,back);
   for (const mode of ["model","flat","mock"]) {
     $(mode+"-mode").onclick = () => {
+      if ($(mode+"-mode").getAttribute("aria-pressed") === "true") return;
       chooseMode(mode === "mock" ? "detail" : mode,true);
       zoom = 1;
       syncLocation();
@@ -771,12 +774,13 @@
     if (design && !data.order && url.pathname === data.studioUrl) url.searchParams.set("design",design);
     if (editorStep) url.searchParams.set("step",editorStep);
     else url.searchParams.delete("step");
-    // View preference is local. Remove transient language handoff parameters
-    // so stale URLs cannot override later preview choices on reload.
+    // Keep mode in this history entry even when persistent storage is blocked.
     for (const param of ["mode","zoom","yarn","band"]) url.searchParams.delete(param);
     if (!review.hidden) url.searchParams.set("review","1");
     else url.searchParams.delete("review");
-    const state = {product:recipe.product, design, step:editorStep, review:!review.hidden};
+    const state = {product:recipe.product, design, step:editorStep, review:!review.hidden, mode:preferredMode};
+    // Avoid rate-limited history writes on every keystroke and color change.
+    if (url.href === location.href && Object.entries(state).every(([key,value]) => history.state?.[key] === value)) return;
     history[push && url.href !== location.href ? "pushState" : "replaceState"](state,"",url);
   }
 
@@ -797,7 +801,9 @@
     $("editor-back").hidden = editorStep === 0;
     $("editor-back").setAttribute("aria-label", editorStep === 2
       ? t("Back to pattern","العودة إلى الزخارف") : t("Back to materials","العودة إلى الخيوط"));
-    $("editor-next").firstElementChild.textContent = advancing ? t("Checking…","جارٍ التحقق…") : nextSteps[editorStep];
+    const nextLabel = editorStep === 2 && !recipe.inscription.trim()
+      ? t("Review without lettering","مراجعة بدون كتابة") : nextSteps[editorStep];
+    $("editor-next").firstElementChild.textContent = advancing ? t("Checking…","جارٍ التحقق…") : nextLabel;
     $("edit-band-lettering").disabled = completed < 2;
   }
 
@@ -813,7 +819,12 @@
     if (index === 1) bands();
     if (index === 2) renderLettering();
     syncLocation(push);
-    if (focusHeading) editorPanels[index].querySelector("h3").focus({preventScroll:true});
+    if (focusHeading) {
+      editorPanels[index].querySelector("h3").focus({preventScroll:true});
+      if (matchMedia("(max-width: 850px)").matches) {
+        $("atelier-editor").scrollIntoView({block:"start",behavior:"instant"});
+      }
+    }
   }
 
   function syncLettering() {
@@ -904,24 +915,25 @@
   $("editor-next").onclick = async () => {
     if (busy || advancing || restoring) return;
     const stage = editorStep + 1;
-    if (stage === 3 && recipe.inscription.trim()) {
+    if (stage === 3) {
       // Match server normalization so the approval is still valid on refresh.
       const text = recipe.inscription.normalize("NFC").trim();
-      if (text !== recipe.inscription) change({...recipe, inscription:text});
+      if (text !== recipe.inscription || (!text && Number.isInteger(recipe.inscription_band))) {
+        patch(next => {
+          next.inscription = text;
+          if (!text) delete next.inscription_band;
+        });
+      }
     }
     const snapshot = recipe;
     advancing = true;
     syncSteps();
     $("editor-error").hidden = true;
     try {
-      if (stage === 3 && !recipe.inscription.trim() && !noLettering.checked) {
-        noLettering.focus();
-        throw new Error(t("Add lettering or choose to continue without it.", "أضف كتابة أو اختر المتابعة من دونها."));
-      }
       if (!await flushDrafts()) throw new Error(t("Draft not saved. Retry to continue.", "تعذّر حفظ المسودة. أعد المحاولة للمتابعة."));
       if (recipe !== snapshot || editorStep + 1 !== stage) return;
       if (completed < stage) {
-        const progress = await send("/api/studio/advance", {stage,proof,no_lettering:noLettering.checked});
+        const progress = await send("/api/studio/advance", {stage,proof,no_lettering:!snapshot.inscription});
         if (recipe !== snapshot) return;
         ({proof,completed} = progress);
       }
@@ -959,10 +971,17 @@
     if (busy) return;
     showReview(false);
     window.scrollTo({top:0,behavior:"instant"});
-    if (mobileEditorLayout.matches) $("mobile-editor-open").click();
     openEditorStep(index,true);
   }
   $("review-back").onclick = () => editFromReview(2);
+  document.querySelector('a[href="#product-picker"]')?.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (busy || advancing) return;
+    if (!review.hidden) editFromReview(0);
+    window.scrollTo({top:0,behavior:"instant"});
+    $("product-picker").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  });
   review.querySelectorAll("[data-edit-step]").forEach(control => {
     control.onclick = () => editFromReview(Number(control.dataset.editStep));
   });
@@ -976,62 +995,6 @@
     if (state.review && review.hidden) reviewDesign(false);
   });
 
-  const mobileEditorLayout = matchMedia("(max-width: 600px)");
-  const isMobileEditorOpen = () => document.body.classList.contains("mobile-editor-open");
-  function sizeEditor() {
-    if (!isMobileEditorOpen() || !window.visualViewport) return;
-    const {height,offsetTop} = window.visualViewport;
-    const style = document.body.style;
-    style.setProperty("--visible-height", height+"px");
-    style.setProperty("--visible-top", offsetTop+"px");
-    style.setProperty("--stage-height", Math.max(0,Math.min(height*.38,height-330))+"px");
-  }
-  window.visualViewport?.addEventListener("resize",sizeEditor);
-  window.visualViewport?.addEventListener("scroll",sizeEditor);
-  function closeMobileEditor() {
-    document.body.classList.remove("mobile-editor-open");
-    $("mobile-editor-backdrop").hidden = true;
-    $("mobile-editor-open").setAttribute("aria-expanded","false");
-    $("atelier-editor").removeAttribute("aria-modal");
-    $("atelier-editor").removeAttribute("role");
-    const target = mobileEditorLayout.matches ? $("mobile-editor-open") : editorTabs[editorStep];
-    target.focus({preventScroll: true});
-  }
-  $("mobile-editor-open").onclick = () => {
-    document.body.classList.add("mobile-editor-open");
-    sizeEditor();
-    $("mobile-editor-backdrop").hidden = false;
-    $("mobile-editor-open").setAttribute("aria-expanded","true");
-    $("atelier-editor").setAttribute("role","dialog");
-    $("atelier-editor").setAttribute("aria-modal","true");
-    $("mobile-editor-close").focus({preventScroll: true});
-  };
-  $("mobile-editor-close").onclick = closeMobileEditor;
-  $("mobile-editor-backdrop").onclick = closeMobileEditor;
-  mobileEditorLayout.addEventListener("change", ({matches}) => {
-    if (!matches && isMobileEditorOpen()) closeMobileEditor();
-  });
-  document.addEventListener("focusin", event => {
-    if (isMobileEditorOpen() && !$("atelier-editor").contains(event.target)) {
-      $("mobile-editor-close").focus({preventScroll: true});
-    }
-  });
-  document.addEventListener("keydown", event => {
-    if (!isMobileEditorOpen()) return;
-    if (event.key === "Escape") { closeMobileEditor(); return; }
-    if (event.key !== "Tab") return;
-    const dialog = $("atelier-editor");
-    const tabbable = [...dialog.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')]
-      .filter(node => node.tabIndex >= 0 && node.getClientRects().length && getComputedStyle(node).visibility !== "hidden"
-        && (!node.closest("details:not([open])") || node.matches("summary")));
-    const first = tabbable[0];
-    const last = tabbable[tabbable.length - 1];
-    if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
-      event.preventDefault(); last.focus();
-    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
-      event.preventDefault(); first.focus();
-    }
-  });
   const productDrafts = new Map(Object.entries(databaseDrafts));
   $("reset").onclick = () => {
     noLettering.checked = false;
@@ -1104,9 +1067,9 @@
     $("resume-link").select();
     try {
       await navigator.clipboard.writeText($("resume-link").value);
-      $("copy-link").textContent = t("Copied","تم النسخ");
+      $("copy-link").lastElementChild.textContent = t("Copied","تم النسخ");
     } catch {
-      $("copy-link").textContent = t("Link selected","تم تحديد الرابط");
+      $("copy-link").lastElementChild.textContent = t("Link selected","تم تحديد الرابط");
     }
   };
   function reviewDesign(push = true) {
@@ -1115,7 +1078,6 @@
     $("request-colorway").textContent = paletteName ? t(...paletteName) : t("Custom yarns","خيوط مخصصة");
     const pattern = patternOptions().find(([, , bands]) => bandKey(bands) === bandKey(recipe.bands));
     $("request-pattern").textContent = pattern ? pattern[1] : t("Custom bands","أشرطة مخصصة");
-    if (isMobileEditorOpen()) closeMobileEditor();
     updateRequestDelivery();
     $("request-error").hidden = true;
     showReview(true);
@@ -1141,8 +1103,7 @@
     const amount = window.shippingEstimate(route,shipping_region,item,$("request-shipping").dataset);
     $("request-delivery-line").hidden = route === "pickup";
     $("international-note").hidden = route !== "international";
-    const pending = route === "international" && !Array.from($("country-options").options)
-      .some(option => option.value === address?.country);
+    const pending = route === "international" && !window.SaduAddress?.supported(address?.country);
     $("request-total").toggleAttribute("data-pending", pending);
     $("request-total").textContent = pending ? t("To be quoted","يُحدّد لاحقاً") : price(item + amount);
     $("request-shipping").textContent = pending ? t("Choose a country","اختر البلد") : price(amount);
@@ -1244,7 +1205,7 @@
   const position = (name, count) => Math.max(0, Math.min(count - 1, Number(view.get(name)) | 0));
   selected = position("band", recipe.bands.length);
   selectedYarn = position("yarn", recipe.palette.length);
-  let initialMode = view.get("mode");
+  let initialMode = view.get("mode") || history.state?.mode;
   if (!initialMode) {
     try { initialMode = localStorage.getItem(preferenceKey); } catch { /* Use the default. */ }
   }

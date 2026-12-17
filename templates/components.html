@@ -20,6 +20,7 @@
 {% elif name == 'model' %}<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>
 {% elif name == 'lock' %}<rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>
 {% elif name == 'image' %}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6M16 8h.01" stroke-width="1.7"/>
+{% elif name == 'star' %}<path d="m12 2.5 3 6.2 6.8 1-4.9 4.8 1.1 6.8-6-3.2-6 3.2 1.1-6.8-4.9-4.8 6.8-1Z"/>
 {% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
 {% elif name == 'copy' %}<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/>
 {% elif name == 'trash' %}<path d="M3 6h18M9 6V3h6v3M5 6l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7"/>
@@ -54,23 +55,18 @@
 {% endif %}
 </svg>{% endif %}
 {%- endmacro %}
-{% macro view_form(view, label, maker='b', active=false) -%}
-<form method="post" action="{{ url_for('change_view', view=view) }}">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="maker" value="{{ maker }}">
-  <button class="nav-link{{ ' active' if active }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</button>
-</form>
-{%- endmacro %}
 {% macro commission_state(state, customer=false) -%}
   {% set milestones = {
     'review':('Request received','تم استلام الطلب'),
     'changes':('Revision needed','يلزم تعديل التصميم'),
-    'eligible':('Finding a maker','جارٍ البحث عن حرفية'),
-    'offer_open':('Awaiting weaver acceptance','بانتظار قبول الحرفية'),
-    'waitlisted':('Finding a maker','جارٍ البحث عن حرفية'),
-    'offer_accepted':('Maker confirmed','أكدت الحرفية الطلب'),
+    'eligible':('Finding a weaver','جارٍ البحث عن حرفية'),
+    'offer_open':('Finding a weaver','جارٍ البحث عن حرفية'),
+    'waitlisted':('Finding a weaver','جارٍ البحث عن حرفية'),
+    'offer_accepted':('Weaver accepted','أكدت الحرفية الطلب'),
     'quote_issued':('Quote ready','عرض السعر جاهز'),
-    'checkout_ready':('Ready for checkout','جاهز لإتمام الطلب'),
-    'payment_failed':('Payment needs another try','أعد محاولة الدفع'),
+    'checkout_ready':('Weaver accepted','وافقت الحرفية'),
+    'payment_failed':('Quote needs review','راجع العرض'),
+    'payment_pending':('Payment pending','بانتظار الدفع'),
     'paid':('Order confirmed','تم تأكيد الطلب'),
     'ready':('Ready to weave','جاهز للنسج'),
     'weaving':('In production','قيد النسج'),
@@ -102,6 +98,6 @@
   {% if recipe %}
     {% set product = products[recipe.product|default('bookmark')] %}
     <span class="textile-thumb {{ variant }}" dir="ltr" data-textile='{{ recipe|tojson }}'
-          data-label="{{ tr(product.name, product.ar) }}" aria-hidden="true"></span>
+          data-label="{{ tr(product.name, product.ar) }}" aria-hidden="true">{{ icon("image", 19) }}</span>
   {% endif %}
 {%- endmacro %}

@@ -6,7 +6,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 from studio_flow import advance_to_lettering, review_design
 
-from auth import sign_in_as_admin
+from auth import register, sign_in_as_admin
 
 
 SIZES = [(320, 720), (390, 844), (430, 900), (768, 1024),
@@ -65,7 +65,7 @@ def check_editor_flow(browser, base_url, evidence):
     expect(page.locator("#band-selectors canvas")).to_have_count(3)
 
     page.set_viewport_size({"width": 390, "height": 844})
-    page.locator("#mobile-editor-open").click()
+    page.locator("#band-clear").evaluate("el => el.scrollIntoView({block:'center'})")
     expect(page.locator("#band-clear")).to_be_in_viewport(ratio=1)
     page.screenshot(path=evidence / "editor-bands-mobile.png")
     page.locator("#band-clear").click()
@@ -73,7 +73,6 @@ def check_editor_flow(browser, base_url, evidence):
     page.locator("#band-restore").click()
     expect(page.locator("#mirror")).to_be_checked()
     expect(page.locator("#band-selectors canvas")).to_have_count(3)
-    page.locator("#mobile-editor-close").click()
     page.set_viewport_size({"width": 1440, "height": 950})
 
     page.get_by_role("button", name="Continue to lettering").click()
@@ -235,7 +234,6 @@ def check_model_photos(browser, base_url, evidence):
         model.click()
         expect(preview.locator(".model-photo")).to_be_visible()
         if item == "dress":
-            page.locator("#mobile-editor-open").click()
             advance_to_lettering(page)
             page.locator("#inscription").fill("Amna Al Hasan")
             page.locator("#lettering-full-band").click()
@@ -249,7 +247,6 @@ def check_model_photos(browser, base_url, evidence):
             expect(page.locator("#zoom-in")).to_be_disabled()
             page.locator("#zoom-reset").click()
             expect(page.locator("#zoom-level")).to_have_text("100%")
-            page.locator("#mobile-editor-close").click()
     assert not page.evaluate("performance.getEntriesByType('resource').some(r => r.name.endsWith('.mesh'))")
     page.close()
 
@@ -271,11 +268,7 @@ def run(base_url, evidence):
         make.click()
         page.locator(".market-product").first.click()
         page.wait_for_url("**/studio?product=scarf")
-        sign_in_as_admin(page, base_url, "/studio")
-        # A previous run may have saved Arabic on the Operations account.
-        if page.locator("html").get_attribute("lang") != "en":
-            page.locator('form[action="/language"] button').click()
-            expect(page.locator("html")).to_have_attribute("lang", "en")
+        register(page, base_url, "/studio")
 
         for locale in ("en", "ar"):
             if locale == "ar":
@@ -319,17 +312,14 @@ def run(base_url, evidence):
 
         page.set_viewport_size({"width": 390, "height": 844})
         page.locator("[data-product='bookmark']").click()
-        editor = page.locator("#mobile-editor-open")
-        editor.click()
-        expect(editor).to_have_attribute("aria-expanded", "true")
+        editor = page.locator("#atelier-editor")
+        expect(editor).to_be_visible()
+        expect(page.locator("#editor-next")).to_be_in_viewport(ratio=1)
         advance_to_lettering(page)
         page.locator("#inscription").fill("آمنة Ali")
-        page.locator("#mobile-editor-close").click()
-        expect(editor).to_have_attribute("aria-expanded", "false")
-        expect(editor).to_be_focused()
+        expect(page.locator("#weave canvas")).to_be_in_viewport()
         expect(page.locator("#preview-state")).to_be_visible()
         expect(page.locator("#inscription")).to_have_value("آمنة Ali")
-        editor.click()
         review_design(page)
         expect(page.locator("#request-dialog")).to_contain_text("آمنة Ali")
         expect(page.locator("#review-preview canvas")).to_be_visible()
@@ -338,10 +328,18 @@ def run(base_url, evidence):
         page.wait_for_url("**/orders/**")
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
         expect(page.locator("h1")).to_contain_text("علامة كتاب")
-        page.goto(base_url + "/operator")
-        check_workbench(page, evidence, "operator-ar")
-        page.goto(base_url + "/maker")
-        check_workbench(page, evidence, "maker-ar")
+        for role in ("operator", "maker"):
+            work = browser.new_page(viewport={"width":390, "height":844})
+            work.on("pageerror", lambda error: errors.append(str(error)))
+            if role == "operator":
+                sign_in_as_admin(work, base_url)
+            else:
+                register(work, base_url, "/maker", role="Weaver")
+            if work.locator("html").get_attribute("lang") != "ar":
+                work.locator('form[action="/language"] button').click()
+                expect(work.locator("html")).to_have_attribute("dir", "rtl")
+            check_workbench(work, evidence, f"{role}-ar")
+            work.close()
         assert not errors, errors
         check_editor_flow(browser, base_url, evidence)
         check_model_photos(browser, base_url, evidence)

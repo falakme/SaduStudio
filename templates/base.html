@@ -1,4 +1,4 @@
-{% from "components.html" import icon, view_form with context %}
+{% from "components.html" import icon with context %}
 <!doctype html>
 <html lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ar' else 'ltr' }}">
 <head>
@@ -42,7 +42,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='art-system.css') }}">
   <script src="{{ url_for('static', filename='ui.js') }}" defer></script>
   {% if page == 'studio' %}<script src="{{ url_for('static', filename='refinement.js') }}" defer></script>{% endif %}
-  {% if account and not public and ((role != 'operator' and account_role != 'operator') or (role == 'operator' and account_role == 'operator')) %}<script src="{{ url_for('static', filename='nav-unread.js') }}" defer></script>{% endif %}
+  {% if account and not public and role == account_role %}<script src="{{ url_for('static', filename='nav-unread.js') }}" defer></script>{% endif %}
   {% block head %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='loom.css') }}">
@@ -63,61 +63,56 @@
     <script src="{{ url_for('static',filename='thumbnails.js') }}" defer></script>
   {% endif %}
   {% if page != 'story' %}<link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">{% endif %}
+  {% if not public %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='navigation.css') }}">
+  {% endif %}
 </head>
-<body class="page-{{ page|default('public') }} role-{{ role|default('public') }}">
+<body class="page-{{ page|default('public') }} role-{{ role|default('public') }}{{ ' has-navigation' if not public }}">
   {% block opening %}{% endblock %}
   <a class="skip" href="#main">{{ tr('Skip to content','تخطّ إلى المحتوى') }}</a>
   {% set wordmark %}<img src="{{ url_for('static',filename='brand/Arabic.svg' if lang == 'ar' else 'brand/Horizontal.svg') }}" width="186" height="{{ 50 if lang == 'ar' else 43 }}" alt="{{ tr('Sadu Studio','استوديو السدو') }}">{% endset %}
   <header class="top">
     <div class="top-inner">
-      {% if role == 'buyer' or public or account_role != 'operator' %}
-        <a href="{{ url_for('story') }}" class="brand">{{ wordmark }}</a>
-      {% else %}
-        <form method="post" action="{{ url_for('change_view', view='buyer') }}">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button class="brand">{{ wordmark }}</button>
-        </form>
-      {% endif %}
+      <a href="{{ url_for('operator' if role == 'operator' and not public else 'story') }}" class="brand">{{ wordmark }}</a>
       {% if not public %}
-      <nav aria-label="{{ tr('Main navigation','القائمة الرئيسية') }}">
+      {% macro navigation_item(url, glyph, title, active, short='', unread='', action='') -%}
+        <a class="nav-link{{ ' nav-messages' if unread }}{{ ' nav-updates' if action }}" href="{{ url }}"{% if active %} aria-current="page"{% endif %}
+          {% if unread %}data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}"{% endif %}>
+          {{ icon(glyph,21) }}
+          {% if short %}<span class="nav-long">{{ title }}</span><span class="nav-short">{{ short }}</span>{% else %}{{ title }}{% endif %}
+          {% if unread or action %}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ unread or action }}</span>{% endif %}
+        </a>
+      {%- endmacro %}
+      <nav class="primary-nav" aria-label="{{ tr('Main navigation','القائمة الرئيسية') }}">
         {% if role == 'buyer' %}
-          <a class="nav-link" href="{{ url_for('story') }}#shop" {% if page == 'story' %}aria-current="page"{% endif %}>{{ tr('Shop','تسوّق') }}</a>
-          {% if not account or page in ['story','studio'] %}
-          <a class="nav-link" href="{{ '#product-picker' if page == 'studio' else url_for('studio', product='scarf') }}" {% if page == 'studio' %}aria-current="page"{% endif %}>{{ tr('Design studio','استوديو التصميم') }}</a>
-          {% endif %}
-          {% if not account %}<a class="nav-link" href="{{ url_for('story') }}#heritage">{{ tr('Al Sadu','السدو') }}</a>{% endif %}
+          {{ navigation_item(url_for('story') ~ '#shop', 'grid', tr('Shop','تسوّق'), page == 'story') }}
+          {{ navigation_item('#product-picker' if page == 'studio' else url_for('studio', product='scarf'),
+                         'palette', tr('Design studio','استوديو التصميم'), page == 'studio', tr('Studio','التصميم')) }}
           {% if account %}
-          <a class="nav-link" href="{{ url_for('orders') }}" {% if page in ['orders','commission'] %}aria-current="page"{% endif %}>{{ tr('My orders','طلباتي') }}</a>
+            {{ navigation_item(url_for('orders'), 'box', tr('My orders','طلباتي'), page in ['orders','commission'], tr('Orders','طلباتي')) }}
+          {% else %}
+            {{ navigation_item(url_for('story') ~ '#heritage', 'bookmark', tr('Al Sadu','السدو'), false) }}
           {% endif %}
         {% elif role == 'maker' %}
-          <a class="nav-link" href="{{ url_for('seller') }}" {% if request.endpoint in ['seller','order','work_order'] %}aria-current="page"{% endif %}>{{ icon('layers') }}{{ tr('My work','أعمالي') }}</a>
-          <a class="nav-link" href="{{ url_for('maker_earnings') }}" {% if request.endpoint == 'maker_earnings' %}aria-current="page"{% endif %}>{{ icon('wallet') }}{{ tr('Earnings','الأرباح') }}</a>
+          {{ navigation_item(url_for('seller'), 'layers', tr('My work','أعمالي'), request.endpoint in ['seller','order','work_order'] or page == 'photo') }}
+          {{ navigation_item(url_for('maker_earnings'), 'wallet', tr('Earnings','الأرباح'), request.endpoint == 'maker_earnings') }}
         {% else %}
-          <a class="nav-link" href="{{ url_for('operator') }}" {% if page == "operator" %}aria-current="page"{% endif %}>{{ tr('Marketplace management','إدارة السوق') }}</a>
-          <a class="nav-link nav-messages" href="{{ url_for('market.support_queue') }}" {% if page in ["support-queue","support-thread"] %}aria-current="page"{% endif %} data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}">{{ tr('Support requests','طلبات الدعم') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread support activity','تحديثات دعم غير مقروءة') }}</span></a>
+          {{ navigation_item(url_for('operator'), 'layers', tr('Marketplace management','إدارة السوق'), page in ['operator','commission'], tr('Operations','العمليات')) }}
+          {{ navigation_item(url_for('market.support_queue'), 'chat', tr('Support requests','طلبات الدعم'), page in ['support-queue','support-thread'],
+                         tr('Support','الدعم'), tr('Unread support activity','تحديثات دعم غير مقروءة')) }}
         {% endif %}
-        {% if account and role != 'operator' and account_role != 'operator' %}
-          <a class="nav-link nav-messages" href="{{ url_for('market.inbox') }}" {% if page in ["messages","thread","support-thread"] %}aria-current="page"{% endif %} data-unread-url="{{ url_for('market.unread_messages') }}" data-unread-events="{{ url_for('market.unread_events') }}"> {% if role == 'maker' %}{{ icon('chat') }}{% endif %}{{ tr('Messages','الرسائل') }}<span class="nav-unread-dot" aria-hidden="true" hidden></span><span class="sr-only nav-unread-label" hidden>{{ tr('Unread messages','رسائل غير مقروءة') }}</span></a>
-          <a class="nav-link" href="{{ url_for('market.notifications') }}" {% if page == "notifications" %}aria-current="page"{% endif %}> {% if role == 'maker' %}{{ icon('bell') }}{% endif %}{{ tr('Updates','التنبيهات') }}</a>
+        {% if account and role == account_role and role != 'operator' %}
+          {{ navigation_item(url_for('market.inbox'), 'chat', tr('Messages','الرسائل'), page in ['messages','thread','support-thread','support'],
+                         unread=tr('Unread messages','رسائل غير مقروءة')) }}
+          {{ navigation_item(url_for('market.notifications'), 'bell', tr('Updates','التنبيهات'), page == 'notifications',
+                         action=tr('New order action','إجراء جديد للطلب')) }}
         {% endif %}
       </nav>
       {% endif %}
       <div class="top-tools{{ ' top-tools-account' if not public }}">
         {% if not public %}
         {% if account %}
-        {% if account_role == 'operator' %}
-        <details class="role-menu">
-          <summary>{{ tr('Workspace','مساحة العمل') }} {{ icon('chevron',14) }}</summary>
-          <div>
-            <a href="{{ url_for('account_page') }}">{{ tr('Account','الحساب') }}</a>
-            {{ view_form('operator',tr('Operations','العمليات'),active=role == 'operator') }}
-            {{ view_form('buyer',tr('Customer','العميل'),active=role == 'buyer') }}
-            {{ view_form('maker',tr('Weaver','الحرفية'),session.get('maker','b'),role == 'maker') }}
-          </div>
-        </details>
-        {% else %}
         <a class="top-account" href="{{ url_for('account_page') }}"{% if page == 'account' %} aria-current="page"{% endif %}>{{ tr('Account','الحساب') }}</a>
-        {% endif %}
         {% else %}
         <a class="top-account top-sign-in" {% if page == "auth" and not signup %}aria-current="page"{% endif %} href="{{ url_for('sign_in', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign in','دخول') }}</a>
         <a class="top-account top-sign-up" {% if page == "auth" and signup %}aria-current="page"{% endif %} href="{{ url_for('register', next=destination if page == 'auth' else request.full_path.rstrip('?')) }}">{{ tr('Sign up','إنشاء حساب') }}</a>

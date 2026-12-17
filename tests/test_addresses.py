@@ -7,7 +7,7 @@ from unittest.mock import patch
 from flask import Flask, g, session
 
 import store
-from addresses import EMIRATES, init_addresses, parse_delivery, validate_delivery
+from addresses import COUNTRIES, PHONE_CODES, EMIRATES, init_addresses, parse_delivery, validate_delivery
 from design import DesignError
 
 
@@ -48,6 +48,23 @@ class DeliveryTests(unittest.TestCase):
         os.environ["SADU_SHIPPING_COUNTRIES"] = ""
         with self.assertRaises(DesignError):
             parse_delivery({"route": "international", "address": {**ABROAD, "country": "SA"}})
+
+    def test_country_catalog_and_independent_contact(self):
+        self.assertEqual(len(set(COUNTRIES)), 249)
+        self.assertTrue({"AX", "AQ", "PS", "TF", "AE", "SX"}.issubset(COUNTRIES))
+        self.assertEqual(PHONE_CODES["US"], PHONE_CODES["CA"])
+        self.assertEqual(PHONE_CODES["GB"], PHONE_CODES["JE"])
+        data, errors = validate_delivery({**UAE, "address": {
+            **UAE["address"], "phone_country": "CA", "phone": "(416) 555-0152"}})
+        self.assertFalse(errors)
+        self.assertEqual(data["phone"], "+14165550152")
+        self.assertEqual(data["phone_country"], "CA")
+        self.assertEqual(data["country"], "AE")
+        self.assertIn("postal", validate_delivery({**UAE, "address": {**UAE["address"], "postal": "00000"}})[1])
+        self.assertIn("country", validate_delivery({"route": "international", "address": {
+            **ABROAD, "country": "FR", "postal": "75001"}})[1])
+        self.assertIn("postal", validate_delivery({"route": "international", "address": {
+            **ABROAD, "country": "US", "postal": "00000", "state": "US-CA"}})[1])
 
     def test_forged_fields(self):
         for key, value in [("phone", "123"), ("city", ""), ("emirate", "AE-XX"), ("street", []),

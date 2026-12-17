@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS market_messages (
     body TEXT NOT NULL,
     created INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS orders_by_buyer_state ON orders(buyer,state);
 CREATE INDEX IF NOT EXISTS events_by_order_state ON events(order_id, state, id);
 CREATE INDEX IF NOT EXISTS market_messages_thread ON market_messages(order_id, maker, id);
 CREATE TABLE IF NOT EXISTS market_activity_read (
@@ -62,13 +63,14 @@ CREATE TABLE IF NOT EXISTS market_reviews (
 """
 
 ACTIVITY = {
-    "offer_open": ("Awaiting weaver acceptance", "بانتظار قبول الحرفية"),
+    "offer_open": ("Finding a weaver", "جارٍ البحث عن حرفية"),
     "waitlisted": ("Finding a weaver", "جارٍ البحث عن حرفية"),
     "changes": ("Design changes requested", "طُلب تعديل التصميم"),
     "canceled": ("Request cancelled", "أُلغي الطلب"),
     "payment_failed": ("Payment incomplete", "لم يكتمل الدفع"),
-    "checkout_ready": ("Quote ready for review", "عرض السعر جاهز للمراجعة"),
-    "paid": ("Purchase confirmed", "تم تأكيد الشراء"),
+    "checkout_ready": ("Weaver accepted · Review quote", "وافقت الحرفية · راجع العرض"),
+    "payment_pending": ("Quote accepted · Payment pending", "تم قبول العرض · بانتظار الدفع"),
+    "paid": ("Order confirmed", "تم تأكيد الطلب"),
     "weaving": ("Weaving started", "بدأ النسج"),
     "ready_handover": ("Textile ready", "قطعتك جاهزة"),
     "dispatched": ("Textile on its way", "القطعة في الطريق"),
@@ -211,9 +213,25 @@ def register(app, db, scoped_order):
         )""", (account_id, account_id, account_id)).fetchone()[0])
         return weaver_unread or support_unread
 
+    def action_waiting():
+        # Highlight an actionable change, not every passive status in history.
+        role = session.get("role")
+        if role not in ("buyer", "maker"):
+            return False
+        scope = """o.buyer=:account AND o.state IN
+            ('checkout_ready','changes','dispatched','ready_pickup')""" if role == "buyer" else """
+            o.state IN ('offer_open','paid') AND EXISTS (
+                SELECT 1 FROM offers f WHERE f.order_id=o.id AND f.maker=:account
+                AND (f.state='open' OR (f.state='accepted' AND o.payment_state='recorded')))"""
+        return bool(db().execute(f"""SELECT EXISTS(
+            SELECT 1 FROM orders o WHERE {scope}
+            AND (SELECT MAX(e.id) FROM events e WHERE e.order_id=o.id AND e.state=o.state)
+              NOT IN (SELECT item FROM market_activity_read WHERE account=:account AND kind='event')
+        )""", {"account": g.account["id"]}).fetchone()[0])
+
     @market.get("/messages/unread")
     def unread_messages():
-        return {"unread": has_unread_messages()}
+        return {"unread": has_unread_messages(), "action": action_waiting()}
 
     @market.get("/messages/unread/events")
     def unread_events():
@@ -223,6 +241,7 @@ def register(app, db, scoped_order):
         @stream_with_context
         def events():
             last = None
+            last_action = None
             yield "retry: 1000\n\n"
             for tick in range(50):
                 account = db().execute("SELECT email, role FROM accounts WHERE id=?", (account_id,)).fetchone()
@@ -235,6 +254,11 @@ def register(app, db, scoped_order):
                     yield f"event: unread\ndata: {int(unread)}\n\n"
                 elif tick % 10 == 0:
                     yield ": heartbeat\n\n"
+                if tick % 8 == 0:
+                    action = action_waiting()
+                    if action != last_action:
+                        last_action = action
+                        yield f"event: action\ndata: {int(action)}\n\n"
                 time.sleep(.5)
 
         return Response(events(), mimetype="text/event-stream", headers={
@@ -310,13 +334,15 @@ def register(app, db, scoped_order):
         maker = session.get("role") == "maker"
         rows = db().execute("""
             WITH visible AS (
-                SELECT o.id, o.state, o.fulfilment_issue FROM orders o
+                SELECT o.id, o.state, o.fulfilment_issue, o.marketplace, o.payment_state FROM orders o
                 WHERE (:maker=0 AND o.buyer=:account) OR (:maker=1 AND EXISTS (
                     SELECT 1 FROM offers f WHERE f.order_id=o.id AND f.maker=:account
                     AND f.state IN ('open','accepted','complete')))
             )
             SELECT 'event' AS kind, e.id AS item, o.id AS order_id, e.at AS stamp,
-                   o.state, o.fulfilment_issue, r.item IS NULL AS unread
+                   CASE WHEN o.marketplace AND o.state='paid' AND o.payment_state IS NOT 'recorded'
+                        THEN 'payment_pending' ELSE o.state END AS state,
+                   o.fulfilment_issue, r.item IS NULL AS unread
             FROM visible o JOIN events e ON e.id=(
                 SELECT MAX(id) FROM events WHERE order_id=o.id AND state=o.state)
             LEFT JOIN market_activity_read r ON r.account=:account AND r.kind='event' AND r.item=e.id
@@ -386,6 +412,7 @@ def register(app, db, scoped_order):
         values = sorted(skills) + ["product:" + key for key in sorted(products)]
         with store.write(db()):
             db().execute("UPDATE makers SET skills=? WHERE id=?", (",".join(values), g.account["id"]))
+            store.match_pending(db())
         flash("تم حفظ اختيارات العمل." if session.get("locale") == "ar" else "Work preferences saved.")
         return redirect(url_for("seller"), code=303)
 

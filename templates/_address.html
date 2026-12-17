@@ -10,15 +10,21 @@
     {% else %}
     <input id="{{ id }}" data-field="{{ key }}" value="{{ value }}" maxlength="{{ 64 if list and key != 'city' else address_limits[key] }}"
            autocomplete="{{ ('section-' ~ route ~ ' shipping ' ~ autocomplete) if autocomplete else 'off' }}"
-           aria-describedby="{{ id }}-error" dir="{{ 'ltr' if key in ['phone','phone_country','postal','country'] else 'auto' }}"
-           {% if key=='phone' %}type="tel" inputmode="tel"{% elif list %}type="search" list="{{ list }}" {% endif %}>
+           aria-describedby="{{ id }}-error" dir="{{ 'ltr' if key in ['phone','postal'] else 'auto' }}"
+           {% if key=='phone' %}type="tel" inputmode="tel"{% elif key in ['country','phone_country'] %}type="search" role="combobox" aria-expanded="false"
+             aria-controls="{{ id }}-choices" aria-autocomplete="list" spellcheck="false"
+             placeholder="{{ tr('Name or code','الاسم أو الرمز') }}"
+           {% elif list %}type="search" list="{{ list }}" {% endif %}>
     {% endif %}
     <small id="{{ id }}-error" class="destination-error" aria-live="polite"></small>
+    {% if key in ['country','phone_country'] %}
+    <span id="{{ id }}-choices" role="listbox" class="destination-options" aria-label="{{ tr(en,ar) }}" hidden></span>
+    {% endif %}
   </label>
 {% endmacro %}
 <link rel="stylesheet" href="{{ url_for('static',filename='address.css') }}">
 <div id="destination" data-csrf="{{ csrf }}" data-initial="{{ address_route|default('pickup') }}">
-  <script type="application/json" id="destination-options">{{ {'rules':address_rules,'codes':phone_codes}|tojson }}</script>
+  <script type="application/json" id="destination-options">{{ {'rules':address_rules,'codes':phone_codes,'countries':countries}|tojson }}</script>
   <input type="hidden" id="request-route" value="{{ address_route|default('pickup') }}">
   <input type="hidden" id="request-region" value="world">
   <fieldset class="destination-choices">
@@ -41,18 +47,16 @@
     </div>
   </div>
   {% endif %}
-  <datalist id="calling-codes"></datalist>
-  <datalist id="country-options"></datalist>
   <datalist id="uae-localities"></datalist>
   {% for route in ['uae','international'] if route == 'uae' or address_rules %}
   <fieldset class="destination-grid" data-pane="{{ route }}" disabled hidden>
     <legend>{{ tr('Delivery details','بيانات التوصيل') }}</legend>
     {% if route=='international' %}
-    {{ field(route,'country','Destination country','بلد الوجهة','country',list='country-options') }}
-    <p class="destination-countries"></p>
+    {{ field(route,'country','Destination country','بلد الوجهة','country',list=true) }}
+    <p class="destination-countries" role="status"></p>
     {% endif %}
     {{ field(route,'name','Recipient’s full name','اسم المستلم الكامل','name') }}
-    {{ field(route,'phone_country','Calling code','مفتاح الاتصال',list='calling-codes',value='AE') }}
+    {{ field(route,'phone_country','Calling code','مفتاح الاتصال',list=true,value='AE') }}
     {{ field(route,'phone','Phone number','رقم الهاتف','tel') }}
     {% if route=='uae' %}
     {{ field(route,'emirate','Emirate','الإمارة','address-level1',options=emirates) }}

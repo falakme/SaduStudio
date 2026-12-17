@@ -1,4 +1,6 @@
 """Render locked orders alongside newer saved revisions in disposable Chromium sessions."""
+import base64
+import io
 import json
 import logging
 import os
@@ -9,6 +11,7 @@ import tempfile
 from threading import Thread
 from unittest.mock import patch
 
+from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server
 
@@ -59,9 +62,51 @@ def seed(web, buyer, maker):
                            (order, owner, "Pickup arrangements", stamp))
 
 
+def check_delivery(browser, buyer, base):
+    # New context with session cookies only, no HTTP cache or design storage.
+    context = browser.new_context(storage_state=buyer.context.storage_state(), is_mobile=True,
+                                  has_touch=True, device_scale_factor=3, viewport={"width":390,"height":790})
+    page = context.new_page()
+    page.set_default_timeout(9000)
+    timings = """performance.getEntriesByType('resource')
+        .filter(r=>r.name.includes('/static/thumb/')).map(r=>r.transferSize)"""
+    for visit in ("cold", "warm"):
+        page.goto(base + "/orders")
+        expect(page.locator(".buyer-list canvas")).to_have_count(5)
+        sizes = page.evaluate(timings)
+        assert len(sizes) == 8, sizes
+        assert (sum(sizes) > 0) == (visit == "cold"), sizes
+        print(visit, sum(sizes), "thumbnail bytes", flush=True)
+        images = page.locator(".buyer-list canvas").evaluate_all("nodes=>nodes.map(n=>n.toDataURL())")
+        if visit == "cold":
+            original = images
+        else:
+            # Subpixel antialiasing on fringe curves may vary across frames.
+            for cold, warm in zip(original, images):
+                a, b = [Image.open(io.BytesIO(base64.b64decode(url.split(",")[1]))) for url in (cold, warm)]
+                assert a.size == b.size
+                assert max(ImageStat.Stat(ImageChops.difference(a, b)).mean) < .1
+        assert page.locator(".buyer-list canvas").first.evaluate("c=>c.width>=2*c.clientWidth")
+    # Hold the first product offline. Other products must still appear. Then
+    # reject the compact map, forcing the original product asset fallback.
+    stalled = []
+    page.route("**/thumb/pillow-rounded-warp.png*", lambda route: stalled.append(route))
+    page.goto(base + "/orders", wait_until="domcontentloaded")
+    expect(page.locator(".buyer-list canvas")).to_have_count(3)
+    assert len(stalled) == 1
+    stalled[0].abort()
+    expect(page.locator(".buyer-list canvas")).to_have_count(5)
+    page.unroute("**/thumb/pillow-rounded-warp.png*")
+    page.route("**/*scarf-warp.png*", lambda route: route.abort())
+    page.goto(base + "/orders")
+    expect(page.locator(".buyer-list .unavailable")).to_have_text("Scarf")
+    context.close()
+
+
 def run(web, base, browser):
     buyer, maker, admin = [browser.new_page(reduced_motion="reduce") for _ in range(3)]
     seed(web, register(buyer, base), register(maker, base, role="Weaver"))
+    check_delivery(browser, buyer, base)
     sign_in_as_admin(admin, base)
     errors = []
     pages = [(buyer, [("home", "/"), ("studio", "/studio?product=scarf"), ("orders", "/orders"),
@@ -132,7 +177,11 @@ def run(web, base, browser):
                     page.evaluate("document.fonts.ready")
                     page.screenshot(path=OUT / f"{name}-{lang}-{width}.png")
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (name, lang, width)
-            print(lang, width, titles, flush=True)
+                    nav = page.locator("header .primary-nav")
+                    if width == 390 and nav.count():
+                        box = nav.bounding_box()
+                        assert box and abs(box["y"] + box["height"] - 900) < 1, (name, box)
+            print(lang, width, len(titles), "headings", flush=True)
             assert len(set(titles.values())) == 1, titles
     assert not errors, errors
 

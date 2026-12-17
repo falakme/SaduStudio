@@ -13,7 +13,7 @@
 .button.small { min-height: 36px; padding: 7px 12px; border-radius: var(--radius); }
 .button.wide { justify-content: space-between; }
 :is(.weaver-primary, .weaver-secondary, .weaver-decline) { min-height: 50px; }
-:is(.editor-next, .editor-back, .band-add, .mobile-editor-launch, .icon-btn, .plain-btn) { border-radius: var(--radius); }
+:is(.editor-next, .editor-back, .band-add, .icon-btn, .plain-btn) { border-radius: var(--radius); }
 :is(.top-account, .photo-choose) { border-radius: var(--radius); }
 
 /* Compact secondary actions are still comfortably padded and distinct from text. */
@@ -56,4 +56,3 @@
 .commission-rail .button,
 .auth-form .button,
 .account-page .button { border-radius: var(--radius); }
-.page-studio .mobile-editor-launch { border-radius: var(--radius); }

@@ -35,7 +35,7 @@
       box-shadow 200ms ease, opacity 160ms ease, translate 200ms var(--ease-arrive),
       scale 170ms var(--ease-arrive);
   }
-  :is(button:enabled:not(.mobile-editor-backdrop), .button, summary, .auth-role-options label, .work-jumps a,
+  :is(button:enabled, .button, summary, .auth-role-options label, .work-jumps a,
       .photo-choose, .top-account, .weaver-primary, .weaver-secondary, .weaver-decline):active {
     scale: .975;
     transition-duration: 80ms;
@@ -69,7 +69,6 @@
   #lettering-band-field, #band-restore {
     animation: row-arrival 220ms var(--ease-arrive);
   }
-  .mobile-editor-backdrop { animation: page-arrival 200ms ease-out; }
   /* Expand short forms in place. Keep floating selects and long lists instant. */
   @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
     :is(.weaver-availability, .weaver-revision, .cashout-bank, .change-form)::details-content {

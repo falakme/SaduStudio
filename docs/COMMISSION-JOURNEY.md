@@ -1,5 +1,7 @@
 > Historical screenshots from the earlier release. See [current checkout and review](REFINEMENT.md).
 
+**Archive.** See [Marketplace workflows](MARKETPLACE.md) for the current payment and fulfilment process.
+
 # Commission journey
 
 [Collection](journey/collection-en-1440.webp) · [Mobile band controls](journey/editor-bands-mobile.webp) · [Release and rollback](RELEASE.md)

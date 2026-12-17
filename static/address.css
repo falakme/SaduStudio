@@ -27,3 +27,29 @@
 #destination .destination-field>span { font:var(--type-label); }
 #destination .destination-choices span { font:var(--type-label); }
 #destination .destination-choices small { margin-top:3px; }
+
+/* A local, searchable list avoids native datalists that ignore option labels. */
+#destination .destination-field:has([role=combobox]) { position:relative; }
+#destination .destination-options {
+  position:absolute; z-index:4; inset-inline-start:0; top:100%;
+  min-width:100%; width:min(320px,94cqi); max-height:min(238px,32svh);
+  overflow:auto; overscroll-behavior:contain;
+  color:var(--text); background:var(--paper); border:1px solid var(--wine);
+  border-radius:4px; box-shadow:0 6px 16px #3218281a; font:var(--type-label);
+}
+#destination .destination-options [role=option] {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-height:44px; padding:8px 12px; cursor:pointer;
+}
+#destination .destination-options bdi { flex:none; color:var(--wine); }
+#destination .destination-options :is([aria-selected=true],[role=option]:hover) { background:var(--blush); }
+#destination .destination-countries.unsupported { color:var(--wine); }
+#destination [role=combobox] { scroll-margin-block:60px min(300px,40svh); }
+#destination [data-key=organization] { grid-column:1/-1; }
+@supports (grid-template-rows:subgrid) {
+  @container (min-width:321px) {
+    #destination :is([data-key=phone_country],[data-key=phone]) {
+      display:grid; grid-row:span 3; grid-template-rows:subgrid; align-self:stretch;
+    }
+  }
+}
