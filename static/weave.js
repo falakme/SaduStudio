@@ -167,36 +167,42 @@
     return {width, height, data, surface, v, model:true};
   }
 
-  // Fit wide screens without cropping the head or hem. Continue just the
-  // soft light from the studio wall into the margins, at low resolution.
-  function framePortrait(display, portrait, viewport) {
+  const modelBackdrops = new Map();
+
+  function modelBackdrop(product) {
+    if (!modelBackdrops.has(product)) {
+      const image = loadImage(product + "-model-wide.webp").catch(() => null);
+      modelBackdrops.set(product, image);
+    }
+    return modelBackdrops.get(product);
+  }
+
+  // Keep the woven portrait in its original coordinates. Use the wider
+  // photograph for the surrounding wall and blend only along the wall edges.
+  function framePortrait(display, portrait, backdrop, photo, crop, viewport) {
     const {width, height} = portrait;
-    const aspect = Math.max(width / height, viewport.width / viewport.height);
+    const backdropScale = backdrop.naturalHeight / photo.naturalHeight;
+    const backdropHeight = crop.height * backdropScale;
+    const backdropWidth = Math.min(backdrop.naturalWidth, backdropHeight * viewport.width / viewport.height);
+    const aspect = backdropWidth / backdropHeight;
     display.height = Math.min(height, Math.floor(Math.sqrt(maxPreviewPixels / aspect)));
     display.width = Math.round(display.height * aspect);
     const ctx = display.getContext("2d");
-    const w = Math.round(width * display.height / height);
-    const x = Math.round((display.width - w) / 2);
-    if (x > 0) {
-      const wall = canvas(6, 12);
-      const light = wall.getContext("2d");
-      light.imageSmoothingQuality = "high";
-      const margin = x + Math.ceil(.12*w);
-      for (const left of [true,false]) {
-        light.drawImage(portrait, left ? 0 : width-125, 0, 125, height, 0, 0, wall.width, wall.height);
-        ctx.drawImage(wall, left ? 0 : display.width-margin, 0, margin, display.height);
-      }
-      const layer = portrait.getContext("2d");
-      const fade = layer.createLinearGradient(0,0,width,0);
-      fade.addColorStop(0,"transparent");
-      fade.addColorStop(.115,"black");
-      fade.addColorStop(.885,"black");
-      fade.addColorStop(1,"transparent");
-      layer.globalCompositeOperation = "destination-in";
-      layer.fillStyle = fade;
-      layer.fillRect(0,0,width,height);
-    }
-    ctx.drawImage(portrait, x, 0, w, display.height);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(backdrop, (backdrop.naturalWidth - backdropWidth) / 2, crop.y * backdropScale,
+      backdropWidth, backdropHeight, 0, 0, display.width, display.height);
+
+    const layer = portrait.getContext("2d");
+    const fade = layer.createLinearGradient(0, 0, width, 0);
+    fade.addColorStop(0, "transparent");
+    fade.addColorStop(.105, "black");
+    fade.addColorStop(.895, "black");
+    fade.addColorStop(1, "transparent");
+    layer.globalCompositeOperation = "destination-in";
+    layer.fillStyle = fade;
+    layer.fillRect(0, 0, width, height);
+    const portraitWidth = crop.width * backdropScale / backdropWidth * display.width;
+    ctx.drawImage(portrait, (display.width - portraitWidth) / 2, 0, portraitWidth, display.height);
   }
 
   function motifPainter(ctx, yarn, scale, ground = yarn[2] || yarn[0]) {
@@ -948,6 +954,11 @@
     const [x, y, w, h] = options.detail ? detailCrop(product, recipe, options.letteringFocus || (!options.stableDetail && text)) : [0, 0, 1, 1];
     const bounds = {x: x * photo.width, y: y * photo.height, width: w * photo.width, height: h * photo.height};
     const crop = previewCrop(bounds, recipe, options);
+    const view = options.viewport;
+    const backdrop = map.model && view && crop.width === photo.width &&
+      view.width / view.height > crop.width / crop.height
+      ? await modelBackdrop(product) : null;
+    if (renders.get(target) !== token) return;
     const scale = previewScale(crop, options.viewport, target.id === "weave" || options.thumbnail);
     // Rasterize the yarn pattern densely enough to resolve edges after projection.
     const textureScale = map.model && product === "dress" ? 12 : Math.max(4, Math.min(8, Math.ceil(scale * 2)));
@@ -972,7 +983,6 @@
     const display = current || canvas(width, height);
     const before = cameraFrames.get(target);
     before?.stop?.();
-    const view = options.viewport;
     const after = target.id === "weave" && view ? {
       key, focus:options.letteringFocus, detail:options.detail,
       x:crop.x + crop.width/2, y:crop.y + crop.height/2,
@@ -983,13 +993,12 @@
       before.snapshot = canvas(current.width,current.height);
       before.snapshot.getContext("2d").drawImage(current,0,0);
     }
-    const extend = map.model && crop.width === photo.width && options.viewport.width / options.viewport.height > width / height;
-    const layer = extend ? canvas(width, height) : display;
+    const layer = backdrop ? canvas(width, height) : display;
     if (layer.width !== width) layer.width = width;
     if (layer.height !== height) layer.height = height;
     project(layer, photo, map, crop, product, plain, named, leftTrim);
-    if (extend) {
-      framePortrait(display, layer, options.viewport);
+    if (backdrop) {
+      framePortrait(display, layer, backdrop, photo, crop, view);
       layer.width = 0;
     }
     display.classList.toggle("model-photo", !!map.model);
