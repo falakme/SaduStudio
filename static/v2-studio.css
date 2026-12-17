@@ -466,3 +466,47 @@ body.page-studio, .page-studio #main.shell {background:var(--paper)}
 }
 #weave:has(.camera-frame) > canvas {grid-area:1/1;z-index:1}
 #weave:has(.camera-frame) > canvas.camera-frame {pointer-events:none;z-index:0}
+
+/* Keep the textile centered as each choice passes through the reading area. */
+.studio-index, #mast-price { display:none }
+.editor-step h3 span {color:var(--muted);font-weight:500}
+@media(min-width:901px) {
+  .page-studio #main .atelier-mast {
+    position:sticky; top:0; z-index:6; background:var(--paper);
+    padding-block:6px; gap:24px; box-shadow:0 1px var(--line);
+  }
+  .page-studio #main #product-name {font-size:22px}
+  #mast-price {display:block;margin-inline-start:auto;font:var(--type-label)}
+  .page-studio #main .studio-grid {
+    grid-template-columns:minmax(0,1fr) clamp(340px,28vw,440px);
+    gap:clamp(42px,4.5vw,84px);
+  }
+  .page-studio #main .preview-panel {
+    top:max(68px,calc(50svh - min(29svh,26vw) - 28px));
+    display:flex; flex-direction:column;
+  }
+  .page-studio #main .preview-panel .preview-surface {
+    height:clamp(270px,min(58svh,52vw),790px);order:-1;
+  }
+  .page-studio #main .preview-panel .panel-head {justify-content:center;padding:6px 0}
+  .page-studio #main .preview-panel .panel-head>div:first-child {
+    position:absolute;clip-path:inset(50%);width:1px;height:1px
+  }
+  .page-studio #main #editor-content {gap:clamp(210px,36svh,490px);padding-top:16svh}
+  .page-studio #main #request-dialog {scroll-margin-top:90px;margin-top:30svh}
+  .page-studio #main .editor-step {scroll-margin-top:max(90px,19svh)}
+  .page-studio #main #editor-lettering {padding-bottom:14svh}
+}
+@media(min-width:1151px){
+  .studio-index {
+    display:grid;position:fixed;inset-inline-end:4px;top:50%;transform:translateY(-50%);z-index:4
+  }
+  .studio-index a:not([hidden]) {display:grid;place-items:center;width:36px;height:36px}
+  .studio-index a::before {
+    content:"";width:4px;height:4px;border-radius:4px;background:var(--muted)
+  }
+  .studio-index a[aria-current=location]::before {height:28px;background:var(--wine)}
+  @media(prefers-reduced-motion:no-preference){
+    .studio-index a::before {transition:height .35s ease,background .25s}
+  }
+}

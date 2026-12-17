@@ -20,10 +20,16 @@
     <h1 id="product-name" data-studio-product="{{ boot.recipe.product }}">{{ tr(product.name, product.ar) }}</h1>
     <bdi id="product-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi>
   </div>
+  <bdi id="mast-price">{{ aed(product.item) }}</bdi>
   <a id="choose-textile" href="{{ url_for('shop') }}">{{ icon('arrow', 16) }}{{ tr('Choose another textile','اختر قطعة أخرى') }}</a>
 </header>
 <p id="product-change-note" role="status"></p>
 <div id="studio-alert" class="warning" role="alert" hidden></div>
+<nav class="studio-index" aria-label="{{ tr('Design sections','أقسام التصميم') }}">
+  {% for target, label in [('editor-materials',tr('Colors','الألوان')),('editor-pattern',tr('Pattern','الزخرفة')),('editor-lettering',tr('Lettering','الكتابة')),('request-dialog',tr('Review','المراجعة'))] %}
+  <a href="#{{ target }}" aria-label="{{ label }}" title="{{ label }}" {{ 'hidden' if loop.last }}></a>
+  {% endfor %}
+</nav>
 <div class="studio-grid">
   <section class="panel preview-panel" aria-label="{{ tr('Live textile preview','معاينة النسيج') }}">
     <div class="panel-head">
@@ -73,7 +79,7 @@
       </div>
       <div class="editor-content" id="editor-content">
         <section id="editor-materials" class="editor-step" aria-labelledby="materials-label">
-          <h3 id="materials-label" tabindex="-1">{{ tr('Choose your colors','اختر ألوانك') }}</h3>
+          <h3 id="materials-label" tabindex="-1">{{ tr('Color.','الألوان.') }} <span>{{ tr('Choose your palette.','اختر مجموعة ألوانك.') }}</span></h3>
           <div class="editor-field">
             <p class="editor-label" id="colorways-label">{{ tr('Compare colorways','قارن مجموعات الألوان') }}</p>
             <div id="colorways" class="colorways" role="group" aria-labelledby="colorways-label" data-refinement="roving-group"></div>
@@ -86,7 +92,7 @@
           </div>
         </section>
         <section id="editor-pattern" class="editor-step" aria-labelledby="pattern-label">
-          <h3 id="pattern-label" tabindex="-1">{{ tr('Choose a pattern','اختر زخرفة') }}</h3>
+          <h3 id="pattern-label" tabindex="-1">{{ tr('Pattern.','الزخرفة.') }} <span>{{ tr('Arrange the bands.','رتّب الأشرطة.') }}</span></h3>
           <div id="pattern-presets" class="pattern-presets" role="group" aria-labelledby="pattern-label" data-refinement="roving-group"></div>
           <div id="band-editor">
             <div class="band-picker">
@@ -146,7 +152,7 @@
           </div>
         </section>
         <section id="editor-lettering" class="editor-step" aria-labelledby="lettering-label">
-          <h3 id="lettering-label" tabindex="-1">{{ tr('Lettering (optional)','الكتابة (اختيارية)') }}</h3>
+          <h3 id="lettering-label" tabindex="-1">{{ tr('Lettering.','الكتابة.') }} <span>{{ tr('Add a name or skip.','أضف اسماً أو تخطّ هذه الخطوة.') }}</span></h3>
           <label class="lettering-skip">
             <input type="checkbox" id="lettering-none">
             {{ tr('Leave unlettered','بدون كتابة') }}

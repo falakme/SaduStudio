@@ -466,6 +466,7 @@
 
   // Zoom to the actual projected letters only during this editing step.
   // Keep this transient camera out of history and saved view preferences.
+  let patternCamera;
   let letteringStage = false;
   let letteringOverride = false;
   let previousView;
@@ -491,7 +492,21 @@
     zoom = detail ? 1 : closeUp;
   }
   document.addEventListener("studio-stage", ({detail: step}) => {
-    if (letteringStage === (step === 2)) return;
+    // Inspect the weave while choosing bands. Keep the saved view intact.
+    if (patternCamera) {
+      ({detail, modelView} = patternCamera);
+      patternCamera = null;
+    }
+    const enteringPattern = step === 1;
+    if (enteringPattern && previousView) {
+      letteringStage = false;
+      focusLetters();
+    }
+    if (enteringPattern && !detail && zoom === 1) {
+      patternCamera = {detail, modelView};
+      modelView = false;
+      detail = true;
+    }
     letteringStage = step === 2;
     updatePreview();
   });
@@ -507,6 +522,7 @@
     $("request-product").textContent = name;
     $("product-size").textContent = `${product.width} × ${product.length} mm`;
     $("product-price").textContent = price(product.item);
+    $("mast-price").textContent = $("product-price").textContent;
     $("review-price").textContent = $("product-price").textContent;
     $("product-days").textContent = `${days} ${t("days to make","يوماً للنسج")}`;
     $("request-size").textContent = $("product-size").textContent;
@@ -629,6 +645,10 @@
   function setZoom(level) {
     level = Math.max(1, Math.min(zoomLimit(), level));
     if (level === zoom) return;
+    if (patternCamera) {
+      patternCamera = null;
+      chooseMode("detail", true);
+    }
     // Manual zoom takes precedence over a pending scroll or restored focus.
     if (letteringStage || recipe.inscription.trim()) {
       letteringOverride = true;
@@ -811,9 +831,10 @@
   $("next-view").onclick = () => moveView(1);
   for (const mode of ["model","flat","mock"]) {
     $(mode+"-mode").onclick = () => {
-      if (!previousView && $(mode+"-mode").getAttribute("aria-pressed") === "true") return;
+      if (!patternCamera && !previousView && $(mode+"-mode").getAttribute("aria-pressed") === "true") return;
       letteringOverride = letteringStage || !!recipe.inscription.trim();
       previousView = null;
+      patternCamera = null;
       chooseMode(mode === "mock" ? "detail" : mode,true);
       zoom = 1;
       syncLocation();
@@ -889,10 +910,18 @@
 
   // The document is the only scroll container. Observe the section beside
   // the textile, without trapping the wheel or moving keyboard focus.
+  const markers = [...document.querySelectorAll(".studio-index a")];
+  markers.forEach((marker, i) => marker.onclick = event => {
+    event.preventDefault();
+    const section = [...editorPanels, review][i];
+    section.querySelector("h2,h3").focus({preventScroll:true});
+    section.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+  });
   let visibleSection = -1;
   function highlight(index) {
     if (index === visibleSection) return;
     visibleSection = index;
+    markers.forEach((marker,i) => marker.setAttribute("aria-current", i === index ? "location" : "false"));
     editorStep = Math.min(index,2);
     document.dispatchEvent(new CustomEvent("studio-stage", {detail:index}));
     if (!restoring) syncLocation();
@@ -1085,6 +1114,7 @@
 
   function showReview(active) {
     review.hidden = !active;
+    markers[3].hidden = !active;
     document.querySelector(".studio-actions").hidden = active;
     syncSteps();
   }

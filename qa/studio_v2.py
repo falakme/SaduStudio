@@ -114,6 +114,12 @@ def check_camera(browser):
             expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
             expect(page.locator(".camera-frame")).to_have_count(0)
         assert page.evaluate("window.moves") == (0 if motion == "reduce" else 2)
+        if width > 900:
+            page.locator(".studio-index a").nth(1).click()
+            expect(page.locator("#mock-mode")).to_have_attribute("aria-pressed", "true")
+            assert page.locator(".preview-surface").bounding_box()["y"] >= page.locator(".atelier-mast").bounding_box()["height"]
+            page.locator(".studio-index a").first.click()
+            expect(page.locator("#model-mode")).to_have_attribute("aria-pressed", "true")
         page.close()
 
 

@@ -25,7 +25,7 @@ def check_workbench(page, evidence, name):
 def check_editor_flow(browser, base_url, evidence):
     page = browser.new_page(viewport={"width": 1440, "height": 950}, reduced_motion="reduce")
     page.goto(base_url + "/studio?product=scarf")
-    initial = page.locator("#weave canvas")
+    initial = page.locator("#weave canvas:not(.camera-frame)")
     expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
     starting_preview = initial.evaluate("canvas => canvas.toDataURL()")
     page.get_by_role("button", name="Indigo", exact=True).click()
@@ -40,7 +40,7 @@ def check_editor_flow(browser, base_url, evidence):
     page.screenshot(path=evidence / "editor-materials.png")
 
     page.locator("#pattern-label").focus()
-    expect(page.get_by_role("heading", name="Choose a pattern")).to_be_focused()
+    expect(page.get_by_role("heading", name="Pattern. Arrange the bands.")).to_be_focused()
     page.get_by_role("button", name="Stepped rhythm").click()
     expect(page.get_by_role("button", name="Stepped rhythm")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#pattern-presets canvas")).to_have_count(3)
@@ -172,7 +172,7 @@ def check_preview_retry(browser, base_url, evidence):
     page.screenshot(path=evidence / "preview-error-en.png")
     offline = False
     retry.click()
-    expect(page.locator("#weave canvas")).to_be_visible()
+    expect(page.locator("#weave canvas:not(.camera-frame)")).to_be_visible()
     expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
     assert requests >= 2 and not failures, failures
     page.close()
@@ -280,9 +280,9 @@ def run(base_url, evidence):
             expect(options.last).to_be_focused()
             for product in PRODUCTS:
                 choose_textile(page, product)
-                expect(page.locator("#weave canvas").first).to_be_visible()
+                expect(page.locator("#weave canvas:not(.camera-frame)").first).to_be_visible()
                 expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
-                fits = page.locator("#weave canvas").evaluate("""
+                fits = page.locator("#weave canvas:not(.camera-frame)").evaluate("""
                     canvas => {
                         const art = canvas.getBoundingClientRect();
                         const frame = canvas.closest(".preview-surface").getBoundingClientRect();
@@ -312,12 +312,12 @@ def run(base_url, evidence):
         expect(page.locator("#editor-next")).to_be_in_viewport(ratio=1)
         advance_to_lettering(page)
         page.locator("#inscription").fill("آمنة Ali")
-        expect(page.locator("#weave canvas")).to_be_in_viewport()
+        expect(page.locator("#weave canvas:not(.camera-frame)")).to_be_in_viewport()
         expect(page.locator("#preview-state")).to_be_visible()
         expect(page.locator("#inscription")).to_have_value("آمنة Ali")
         review_design(page)
         expect(page.locator("#request-dialog")).to_contain_text("آمنة Ali")
-        expect(page.locator("#weave canvas")).to_be_visible()
+        expect(page.locator("#weave canvas:not(.camera-frame)")).to_be_visible()
         page.screenshot(path=evidence / "mobile-review-ar.png", animations="disabled")
         page.locator("#request-form button[type=submit]").click()
         page.wait_for_url("**/orders/**")

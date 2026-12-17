@@ -974,7 +974,7 @@
     before?.stop?.();
     const view = options.viewport;
     const after = target.id === "weave" && view ? {
-      key, focus:options.letteringFocus,
+      key, focus:options.letteringFocus, detail:options.detail,
       x:crop.x + crop.width/2, y:crop.y + crop.height/2,
       scale:Math.min(view.width/crop.width,view.height/crop.height)
     } : null;
@@ -999,6 +999,11 @@
     if (after) {
       cameraFrames.set(target, after);
       if (before?.snapshot) moveCamera(target, display, before, after);
+      else if (before && (before.key !== key || before.detail !== after.detail) &&
+               !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        display.animate([{opacity:.55, transform:"scale(1.025)"}, {opacity:1, transform:"none"}],
+          {duration:420, easing:"cubic-bezier(.2,.65,.25,1)"});
+      }
     }
     return {
       x: (crop.x - bounds.x + crop.width/2) / bounds.width,
