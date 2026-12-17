@@ -58,7 +58,6 @@
       <div class="history">
         <button type="button" id="undo" class="icon-btn" title="{{ tr('Undo','تراجع') }}" aria-label="{{ tr('Undo','تراجع') }}" disabled>{{ icon('undo', 17) }}</button>
         <button type="button" id="redo" class="icon-btn" title="{{ tr('Redo','إعادة') }}" aria-label="{{ tr('Redo','إعادة') }}" disabled>{{ icon('redo', 17) }}</button>
-        <span class="tool-divider"></span>
         <button type="button" id="reset" class="plain-btn" title="{{ tr('Restore this product’s starting design. You can undo this.', 'استعد التصميم الأولي لهذه القطعة. يمكنك التراجع.') }}">{{ tr('Reset','إعادة ضبط') }}</button>
       </div>
       <button type="button" id="save-design" class="button outlined small">{{ icon('save', 16) }}{{ tr('Save design','حفظ التصميم') if account else tr('Sign in to save','سجّل الدخول للحفظ') }}</button>
@@ -87,11 +86,11 @@
         <section id="editor-materials" class="editor-step" role="tabpanel" aria-labelledby="editor-tab-materials">
           <h3 tabindex="-1">{{ tr('Choose your colors','اختر ألوانك') }}</h3>
           <div class="editor-field">
-            <p class="editor-label" id="colorways-label">{{ tr('Colorways','مجموعات الألوان') }}</p>
+            <p class="editor-label" id="colorways-label">{{ tr('Compare colorways','قارن مجموعات الألوان') }}</p>
             <div id="colorways" class="colorways" role="group" aria-labelledby="colorways-label" data-refinement="roving-group"></div>
           </div>
           <div class="editor-field">
-            <p class="editor-label" id="yarn-roles-label">{{ tr('Individual yarns','الخيوط الفردية') }}</p>
+            <p class="editor-label" id="yarn-roles-label">{{ tr('Adjust individual yarns','عدّل ألوان الخيوط') }}</p>
             <div id="palette-options" class="palette-options" role="group" aria-labelledby="yarn-roles-label" data-refinement="roving-group"></div>
             <p id="active-yarn" class="active-yarn" role="status"></p>
             <div id="yarn-choices" class="yarn-choices" role="group" aria-labelledby="active-yarn" data-refinement="roving-group"></div>
@@ -135,9 +134,9 @@
                 <div id="band-repeat">
                   <span class="editor-label" id="repeat-label">{{ tr('Repeat','التكرار') }}</span>
                   <div class="band-stepper" role="group" aria-labelledby="repeat-label">
-                    <button type="button" id="repeat-less" aria-label="{{ tr('Decrease repeats','قلّل التكرار') }}">−</button>
+                    <button type="button" id="repeat-less" aria-label="{{ tr('Decrease repeats','قلّل التكرار') }}">{{ icon('minus',16) }}</button>
                     <output id="repeat"></output>
-                    <button type="button" id="repeat-more" aria-label="{{ tr('Increase repeats','زد التكرار') }}">+</button>
+                    <button type="button" id="repeat-more" aria-label="{{ tr('Increase repeats','زد التكرار') }}">{{ icon('plus',16) }}</button>
                   </div>
                 </div>
                 <label class="band-flip" id="band-flip">

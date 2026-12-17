@@ -62,6 +62,18 @@ def seed(web, buyer, maker):
                            (order, owner, "Pickup arrangements", stamp))
 
 
+def check_cutout(canvas):
+    # A blank canvas or an opaque photo rectangle must both fail.
+    expect(canvas).to_be_visible()
+    assert canvas.evaluate("""c => {
+        const ctx = c.getContext('2d');
+        const {width:w, height:h} = c;
+        return [[0,0],[0,h-1],[w-1,0],[w-1,h-1]].every(
+            ([x,y]) => ctx.getImageData(x,y,1,1).data[3] === 0
+        ) && ctx.getImageData(w/2,h/2,1,1).data[3] > 200;
+    }""")
+
+
 def check_delivery(browser, buyer, base):
     # New context with session cookies only, no HTTP cache or design storage.
     context = browser.new_context(storage_state=buyer.context.storage_state(), is_mobile=True,
@@ -73,6 +85,8 @@ def check_delivery(browser, buyer, base):
     for visit in ("cold", "warm"):
         page.goto(base + "/orders")
         expect(page.locator(".buyer-list canvas")).to_have_count(5)
+        for canvas in page.locator(".buyer-list canvas").all():
+            check_cutout(canvas)
         sizes = page.evaluate(timings)
         assert len(sizes) == 8, sizes
         assert (sum(sizes) > 0) == (visit == "cold"), sizes
@@ -174,11 +188,28 @@ def run(web, base, browser):
                         const box = el.getBoundingClientRect();
                         return !box.width || box.bottom < 0 || box.top > innerHeight || el.querySelector('canvas');
                     })""")
+                    if name in ("order", "work", "passport"):
+                        check_cutout(page.locator("#order-preview canvas, #record-preview canvas").first)
                     page.evaluate("document.fonts.ready")
+                    assert page.locator("footer").count() == int(name == "home"), name
+                    assert page.evaluate("""() => [...document.body.querySelectorAll('*')].every(el =>
+                        !el.getClientRects().length || !/monospace|courier|menlo|consolas/i.test(
+                            getComputedStyle(el).fontFamily))"""), name
                     page.screenshot(path=OUT / f"{name}-{lang}-{width}.png")
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (name, lang, width)
+                    if name in ("order", "passport"):
+                        if name == "order":
+                            page.locator(".design-notes > summary").click()
+                        page.locator(".record-pattern > summary").click()
+                        samples = page.locator(".record-pattern canvas")
+                        expect(samples).to_have_count(page.locator(".record-pattern li").count())
+                        expect(samples.first).to_be_visible()
+                        page.screenshot(path=OUT / f"{name}-bands-{lang}-{width}.png")
                     nav = page.locator("header .primary-nav")
-                    if width == 390 and nav.count():
+                    if name == "home":
+                        assert nav.evaluate("el=>getComputedStyle(el).position !== 'fixed'")
+                    elif width == 390 and name != "passport":
+                        expect(nav).to_be_visible()
                         box = nav.bounding_box()
                         assert box and abs(box["y"] + box["height"] - 900) < 1, (name, box)
             print(lang, width, len(titles), "headings", flush=True)

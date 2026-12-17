@@ -1471,7 +1471,8 @@ def work_order(order_id):
 
 def public_record(token):
     record = db().execute("""SELECT records.issued, records.revoked, orders.attribution,
-        orders.revision, makers.name, revisions.recipe FROM records JOIN orders ON orders.id = records.order_id
+        orders.revision, orders.finished_at, CASE WHEN orders.attribution = 1 THEN makers.name END AS name,
+        revisions.recipe FROM records JOIN orders ON orders.id = records.order_id
         JOIN revisions ON revisions.design = orders.design AND revisions.version = orders.revision
         JOIN offers ON offers.order_id = orders.id AND offers.state IN ('accepted', 'complete')
         JOIN makers ON makers.id = offers.maker WHERE token = ?""", (token,)).fetchone()
@@ -1498,7 +1499,8 @@ def verify(token):
 
 @app.get("/verify/<token>/qr")
 def qr(token):
-    public_record(token)
+    if public_record(token)["revoked"]:
+        abort(410)
     buf = io.BytesIO()
     origin = public_origin
     path = url_for("verify", token=token, _external=not origin)

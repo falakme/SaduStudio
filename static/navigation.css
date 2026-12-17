@@ -7,23 +7,23 @@
   .top .primary-nav .nav-link { padding-inline:5px; }
 }
 @media screen and (max-width:700px) {
-  html:has(.has-navigation) {
+  html:has(.app-navigation) {
     --mobile-nav-height:calc(62px + env(safe-area-inset-bottom, 0px));
     scroll-padding-bottom:calc(var(--mobile-nav-height) + 12px);
   }
-  body.has-navigation { padding-bottom:var(--mobile-nav-height); }
-  .has-navigation .top, .has-navigation .top-inner {
+  body.app-navigation { padding-bottom:var(--mobile-nav-height); }
+  .app-navigation .top, .app-navigation .top-inner {
     position:static;
     transform:none;
     overflow:visible;
   }
-  .has-navigation .top .top-inner {
+  .app-navigation .top .top-inner {
     display:flex;
     justify-content:space-between;
     min-height:58px;
     padding-block:6px;
   }
-  .top .top-inner .primary-nav {
+  .app-navigation .top .top-inner .primary-nav {
     position:fixed;
     inset:auto 0 0;
     z-index:20;
@@ -38,7 +38,7 @@
     border-top:1px solid var(--line);
     overflow:visible;
   }
-  .top .top-inner .primary-nav .nav-link {
+  .app-navigation .top .top-inner .primary-nav .nav-link {
     min-height:100%;
     flex-direction:column;
     justify-content:center;
@@ -52,9 +52,9 @@
     outline-offset:-3px;
   }
   .primary-nav .nav-long { display:none; }
-  .primary-nav :is(svg,.nav-short) { display:block; }
-  .top .top-inner .primary-nav .nav-link:is([aria-current],:focus-visible,:hover) { color:var(--wine); }
-  .primary-nav .nav-link[aria-current]::before {
+  .primary-nav .nav-short, .app-navigation .primary-nav svg { display:block; }
+  .app-navigation .top .top-inner .primary-nav .nav-link:is([aria-current],:focus-visible,:hover) { color:var(--wine); }
+  .app-navigation .primary-nav .nav-link[aria-current]::before {
     content:"";
     position:absolute;
     inset-block-start:-1px;
@@ -62,12 +62,18 @@
     height:3px;
     background:currentColor;
   }
-  .primary-nav .nav-unread-dot {
+  .app-navigation .primary-nav .nav-unread-dot {
     position:absolute;
     inset-block-start:7px;
     inset-inline-start:calc(50% + 6px);
     background:var(--wine);
     box-shadow:0 0 0 2px var(--bg);
   }
-  html.keyboard-open .top .top-inner .primary-nav { display:none; }
+  html.keyboard-open .app-navigation .top .top-inner .primary-nav { display:none; }
+  /* The storefront keeps the same links in its masthead, in document flow. */
+  .page-story .top { border-bottom:0; }
+  .page-story .top .top-inner { row-gap:0; padding-block:6px 0; }
+  .page-story .top .primary-nav { overflow:visible; }
+  .page-story .top .primary-nav .nav-link { padding-inline:2px; gap:4px; outline-offset:-2px; }
+  .page-story .primary-nav .nav-unread-dot { width:6px; height:6px; background:var(--wine); }
 }

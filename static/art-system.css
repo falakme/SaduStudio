@@ -60,7 +60,6 @@ html[lang="ar"] {
   --type-support: 400 13px/1.75 var(--sans);
 }
 body { font-optical-sizing: auto; }
-:where(dd,output,time,bdi,input[type=number],.price,.total) { font-variant-numeric: tabular-nums; }
 :where(button,summary,a) { touch-action: manipulation; }
 :where(.field-label,.pill) { font: var(--type-label); }
 @media(max-width:680px) {

@@ -180,7 +180,7 @@
 }
 
 .offer-terms dt { margin-bottom: 3px; font-size: 11px; }
-.offer-terms dd { font-size: 13px; font-variant-numeric: tabular-nums; }
+.offer-terms dd { font-size: 13px; }
 
 .offer-terms .offer-payout {
   grid-column: 1 / -1;

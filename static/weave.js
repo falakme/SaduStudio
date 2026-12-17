@@ -588,6 +588,10 @@
           pixels[index] += detail;
           pixels[index + 1] += detail;
           pixels[index + 2] += detail;
+          // Tassels extend beyond the woven UV surface. Within their measured
+          // bounds recover fine strands from contrast against the source paper.
+          const thread = Math.min(1, Math.max(0, (243 - luminance[x]) / 27));
+          pixels[index + 3] = Math.max(pixels[index + 3], thread * 255);
         }
       }
     }
@@ -653,6 +657,9 @@
     const corners = new Uint32Array(4);
     const weights = new Float32Array(4);
     const white = product === "pillow" ? 209 : 199;
+    // The dress already has an alpha silhouette; its map covers only trim.
+    // Portrait maps describe the cloth, never the surrounding person.
+    const cutout = !map.model && product !== "dress";
     const modelWhite = product === "dress" ? 141 : 129;
 
     for (let row = 0; row < height; row++) {
@@ -673,6 +680,8 @@
         weights[2] = (1 - fx) * fy * map.data[corners[2] * 4 + 3];
         weights[3] = fx * fy * map.data[corners[3] * 4 + 3];
         const coverage = weights[0] + weights[1] + weights[2] + weights[3];
+        const index = (row * width + col) * 4;
+        if (cutout) output[index + 3] = coverage;
         if (!coverage) continue;
 
         let reference = 0;
@@ -705,11 +714,12 @@
         const start = (topRow * texture.width + leftCol) * 4;
         const right = leftCol < texture.width - 1 ? 4 : 0;
         const below = topRow < texture.height - 1 ? texture.width * 4 : 0;
-        const index = (row * width + col) * 4;
         const lum = output[index] * .299 + output[index + 1] * .587 + output[index + 2] * .114;
         const shade = map.model ? Math.pow(output[index + 1] / modelWhite, .88)
           : product === "dress" ? .64 + lum / 110 : Math.pow(lum / white, 1.37);
-        const alpha = coverage / 255;
+        // Coverage is already in the alpha channel on the cutout. Mixing
+        // the backdrop into these pixels a second time creates a pale rim.
+        const alpha = cutout ? 1 : coverage / 255;
         for (let channel = 0; channel < 3; channel++) {
           const sample = start + channel;
           const upper = texture.data[sample] * (1 - blendX) + texture.data[sample + right] * blendX;
@@ -885,6 +895,20 @@
     };
   }
   window.SaduWeave={paint, thumbnailArtwork, prepareStudio, bandSwatch, patternSwatch, texture, cancel: target => renders.delete(target)};
+
+  // Only draw band samples when the sequence is expanded. Public recipes
+  // are redacted on the server, before this script sees the data.
+  for (const pattern of document.querySelectorAll("[data-pattern-source]")) {
+    pattern.addEventListener("toggle", () => {
+      if (!pattern.open) return;
+      const {recipe, colors} = JSON.parse(document.getElementById(pattern.dataset.patternSource).textContent);
+      for (const target of pattern.querySelectorAll("[data-band]:empty")) {
+        const index = Number(target.dataset.band);
+        const text = index === recipe.inscription_band ? recipe.inscription : "";
+        target.append(bandSwatch(recipe.bands[index], recipe.palette, colors, text));
+      }
+    });
+  }
 
   // Project the shop canvases during the still title hold. Skipping the
   // opening cancels its animations, so both outcomes must start rendering.

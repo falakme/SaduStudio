@@ -85,10 +85,10 @@ html:has(#film[open]) {overflow:hidden}
 }
 @media screen and (max-width:960px) {
   .page-story .foot {grid-template-columns:1fr auto;gap:14px}
-  .page-story .foot-links {grid-column:1/-1;grid-row:2;justify-content:start;border-top:1px solid var(--line);padding-top:10px}
+  .page-story .foot-links {grid-column:1/-1;grid-row:2;justify-content:start}
 }
 @media screen and (max-width:540px) {
   .page-story .foot {grid-template-columns:1fr;gap:8px}
-  .page-story .foot-links {display:grid;grid-template-columns:repeat(2,1fr);padding-block:8px;border-bottom:1px solid var(--line)}
+  .page-story .foot-links {display:grid;grid-template-columns:repeat(2,1fr);padding-block:8px}
 }
 .study-photo.reference-photo {object-fit:contain;padding:9%}

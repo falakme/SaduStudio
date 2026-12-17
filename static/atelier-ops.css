@@ -90,12 +90,12 @@
 .scenario-breakdown{margin:12px 0 9px}
 .scenario-breakdown>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px solid var(--ops-rule);font-size:12px}
 .scenario-breakdown dt{color:var(--ops-muted)}
-.scenario-breakdown dd{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scenario-breakdown dd{font-weight:700;white-space:nowrap;}
 .scenario-breakdown>div:first-child{font-size:13px;color:var(--ops-ink);font-weight:700}
 .scenario-breakdown>div:first-child dt{color:var(--ops-ink)}
 .scenario-workload{border-inline-start:2px solid var(--ops-oxblood);padding:7px 10px;color:var(--ops-muted);font-size:11px;line-height:1.45}
 .loads li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--ops-rule);font-size:12px}
-.loads strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.loads strong{white-space:nowrap}
 .loads em{display:inline-block;margin-inline-start:7px;color:var(--ops-oxblood);font-size:9px;font-style:normal;text-transform:uppercase;letter-spacing:.08em}
 .rules-sheet{border-bottom:1px solid var(--ops-rule)}
 .rules-sheet summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 12px;font:400 21px/1.1 var(--serif,Georgia,serif)}
@@ -123,7 +123,7 @@
 .breakdown{margin-top:9px}
 .breakdown>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--ops-rule);font-size:12px}
 .breakdown dt{color:var(--ops-muted)}
-.breakdown dd{font-weight:700;text-align:end;font-variant-numeric:tabular-nums}
+.breakdown dd{font-weight:700;text-align:end;}
 .breakdown .total{border-top:1px solid var(--ops-ink);margin-top:5px;padding-top:12px;font-size:14px}
 .actions{border-top:2px solid var(--ops-oxblood)!important}
 .actions h2{margin-bottom:8px}
@@ -164,7 +164,7 @@
 .worksheet-table{width:100%;border-collapse:collapse;font-size:11px}
 .worksheet-table th,.worksheet-table td{text-align:start;padding:9px 7px;border-bottom:1px solid var(--ops-rule);vertical-align:top}
 .worksheet-table th{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--ops-muted)}
-.worksheet-table td:first-child{font-variant-numeric:tabular-nums;font-weight:700}
+.worksheet-table td:first-child{font-weight:700}
 .buyer-commission .detail-hero{margin-bottom:0}
 .buyer-commission .desk-grid{margin-top:0}
 .buyer-commission__mast{display:block}

@@ -212,6 +212,29 @@
     return control;
   }
 
+  // Crop the same woven bands as the live preview. Keep only three small
+  // samples, independent of the currently selected yarn, zoom or lettering.
+  let colorwayKey;
+  function refreshColorways() {
+    const key = recipe.product + bandKey(recipe.bands);
+    if (colorwayKey === key || editorStep !== 0 || !review.hidden) return;
+    const root = $("colorways");
+    for (const [index, [, , yarns]] of colorways.entries()) {
+      const tile = root.children[index].querySelector(".colorway-sample");
+      const palette = yarns.slice(0, rules.max_colors);
+      const bands = recipe.bands.map(band => ({...band, color:Math.min(band.color, palette.length - 1)}));
+      const cloth = window.SaduWeave.patternSwatch({...recipe, palette, bands}, colors);
+      const sample = el("canvas", {width:300, height:144});
+      const scale = Math.max(sample.width / cloth.width, sample.height / cloth.height);
+      const width = sample.width / scale, height = sample.height / scale;
+      sample.getContext("2d").drawImage(cloth, (cloth.width-width)/2, (cloth.height-height)/2,
+        width, height, 0, 0, sample.width, sample.height);
+      cloth.width = 0;
+      tile.replaceChildren(sample);
+    }
+    colorwayKey = key;
+  }
+
   let selectedYarn = 0;
   function palette() {
     selectedYarn = Math.min(selectedYarn, recipe.palette.length - 1);
@@ -243,17 +266,23 @@
         next.palette[selectedYarn] = color;
       }))
     ));
-    $("colorways").replaceChildren(...colorways.map(([en, ar, yarns], index) => {
+    const root = $("colorways");
+    if (!root.childElementCount) root.append(...colorways.map(([en, ar, yarns], index) => {
       const values = yarns.slice(0, rules.max_colors);
       const option = button("", () => patch(next => {
         next.palette = values;
         next.bands.forEach(band => { band.color = Math.min(band.color, values.length - 1); });
-      }), "colorway", {id: `colorway-${index}`, "aria-pressed": String(values.join() === recipe.palette.join())});
+      }), "colorway", {id: `colorway-${index}`, "aria-description": values.map(id => t(...colors[id])).join(" · ")});
       option.append(el("span", {class: "colorway-sample", "aria-hidden": "true"},
         values.map(color => el("span", {class: `yarn-chip yarn-${color}`}))),
         el("span", {class: "colorway-name", text: t(en, ar)}));
       return option;
     }));
+    colorways.forEach(([, , yarns], index) => {
+      const active = yarns.slice(0, rules.max_colors).join() === recipe.palette.join();
+      root.children[index].setAttribute("aria-pressed", String(active));
+    });
+    if (prepared) refreshColorways();
   }
 
   function patternOptions() {
@@ -527,6 +556,7 @@
       if (!prepared) {
         prepared = true;
         window.SaduWeave.prepareStudio(displayedRecipe.product);
+        requestAnimationFrame(refreshColorways);
       }
       target.querySelector(".preview-message")?.remove();
       target.setAttribute("aria-busy","false");
@@ -816,6 +846,7 @@
       $("editor-content").scrollTop = 0;
     }
     syncSteps();
+    if (index === 0 && prepared) refreshColorways();
     if (index === 1) bands();
     if (index === 2) renderLettering();
     syncLocation(push);
@@ -879,7 +910,10 @@
       chooseMode(preferredMode);
       zoom = 1;
     }
-    if (switched || recipe.inscription.trim()) noLettering.checked = false;
+    if (switched || recipe.inscription.trim()) {
+      noLettering.checked = false;
+      heldLettering = null;
+    }
     syncLettering();
     if (editorStep > completed) openEditorStep(completed, false, switched);
     else {
@@ -889,13 +923,23 @@
     if (switched) restoreProgress();
   }
 
+  // Skipping is reversible within this edit. Drafts and commissions always
+  // contain only the visible choice. Never persist the hidden string.
+  let heldLettering;
   noLettering.onchange = () => {
-    if (noLettering.checked) patch(next => {
-      next.inscription = "";
-      delete next.inscription_band;
-    });
-    else {
+    if (noLettering.checked) {
+      heldLettering = {text:recipe.inscription, band:recipe.inscription_band};
+      patch(next => {
+        next.inscription = "";
+        delete next.inscription_band;
+      });
+    } else {
       completed = Math.min(2,completed);
+      if (heldLettering) patch(next => {
+        next.inscription = heldLettering.text;
+        if (next.bands[heldLettering.band]) next.inscription_band = heldLettering.band;
+      });
+      heldLettering = null;
       $("inscription").disabled = false;
       $("inscription").focus();
     }

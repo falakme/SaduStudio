@@ -6,7 +6,6 @@
   --wv-paper: var(--bg);
   --wv-accent: var(--wine);
   --wv-white: var(--paper);
-  font-variant-numeric: tabular-nums;
 }
 .weaver-page .weaver-welcome {
   background: transparent;
@@ -37,7 +36,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-block: 1px solid var(--line);
+
   border-radius: 0;
   background: transparent;
 }
@@ -73,14 +72,14 @@
 .weaver-page .weaver-earnings-total p { color: var(--text) }
 .weaver-earnings .weaver-earnings-total > div + div { border-color: var(--line) }
 .weaver-order .weaver-design { border: 0; background: var(--sage) }
-.weaver-order #order-preview { border-radius: 0; background: var(--sand) }
+.weaver-order #order-preview { border: 0; background: transparent }
 .loom-yarns { display: flex; flex-wrap: wrap; padding: 0; gap: 6px 16px; font-size: 14px; list-style: none }
 .loom-yarns li { display:flex; gap:6px; align-items:center }
 .weaver-order .weaver-action-panel { background: var(--paper); border:0 }
 .weaver-order .weaver-order-terms:not(:has(div:nth-child(3))) { grid-template-columns: repeat(2,minmax(0,1fr)) }
 #finish-form h3 { display: inline-block; margin: 24px 0 12px }
 #finish-progress { display: inline-block; margin-inline-start: 8px; direction: ltr; color: var(--wine) }
-#finish-form label { cursor:pointer; border-top: 1px solid var(--line) }
+#finish-form label { cursor:pointer; border:0; min-height:44px }
 #finish-form label:has(input:checked) { background: var(--sage) }
 #finish-form button { margin-top: 16px }
 .weaver-sheet .sheet-toolbar, .weaver-order .inspection-notes { background: var(--sand); color: var(--text) }

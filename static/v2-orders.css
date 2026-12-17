@@ -22,11 +22,9 @@
 .buyer-commission-list .buyer-designs section {
   background:transparent;
   border:0;
-  border-top:2px solid var(--wine);
   border-radius:0;
   padding-inline:0;
 }
-.buyer-commission-list .buyer-designs section:first-child { border-color: var(--muted); }
 .commission-steps {
   display:grid;
   grid-template-columns:repeat(5,minmax(0,1fr));
@@ -48,11 +46,18 @@
 .commission-heading .pill:is(.paid,.delivered) { background:var(--sage); }
 .commission-page .commission-card h2, .commission-journey summary { font:600 18px/1.45 var(--sans); letter-spacing:0; }
 .commission-page .commission-rail { background:var(--paper); gap:0; }
-.commission-page .commission-next { border-top:1px solid var(--line); }
+.commission-page .commission-next { background:transparent; padding-inline:0; }
+.commission-page .commission-preview { background:var(--sand); }
+.commission-page .commission-preview :is(.commission-preview-header,.commission-preview-meta) { border:0; }
+.commission-page .commission-preview-meta { justify-content:center; padding-block:18px; }
+.commission-page .commission-preview-header { padding-block:18px; }
+.commission-page .commission-art { background:transparent; }
+.commission-page .commission-quote .breakdown > div { border:0; padding-block:6px; }
+.commission-page .commission-quote .breakdown .total { margin-top:10px; padding-top:16px; border-block-start:1px solid var(--line); }
 .commission-page .commission-revision { border-radius:3px; background:var(--sand); }
 .commission-page .commission-provenance { background:var(--sage); }
 .commission-page .commission-journey { background:transparent; padding:0; }
-.commission-journey summary { cursor:pointer; padding-block:12px; border-block:1px solid var(--line); }
+.commission-journey summary { cursor:pointer; padding-block:12px; border:0; }
 .commission-journey .commission-timeline { margin:18px 8px; }
 .commission-next h2 { scroll-margin-top:100px; }
 @media(max-width:600px) {
@@ -66,7 +71,7 @@
 
 .commission-quote .breakdown dd { unicode-bidi:isolate; text-align:end; }
 
-.commission-page .commission-quote .total { border-top:1px solid var(--line); padding-block:14px; align-items:baseline; }
+.commission-page .commission-quote .total { padding-block:14px; align-items:baseline; }
 .commission-quote .total dd { font-size:clamp(20px,2vw,24px); font-weight:650; color:var(--wine); }
 .commission-quote .previous-term { color:var(--muted); font-size:14px; }
 .delivery-recap summary { cursor:pointer; min-height:44px; padding-block:12px; font-weight:600; }

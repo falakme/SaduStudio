@@ -5,6 +5,7 @@
   --row-pad: clamp(12px, 1.4vw, 18px);
   --type-row: 600 16px/1.5 var(--sans);
   font: var(--type-body);
+  --section-gap: clamp(26px, 3vw, 42px);
 }
 #main h1, #main h1 > span:first-child {
   font: var(--type-title);
@@ -42,8 +43,7 @@
   flex: none;
   padding: 2px;
   overflow: hidden;
-  background: var(--paper);
-  border-radius: 3px;
+  background: transparent;
   line-height: 1;
   box-sizing: border-box;
 }
@@ -65,12 +65,12 @@
 #main .operator-list .order-title strong { align-self:end; }
 #main .operator-list .order-title small { align-self:start; }
 #main .messages-page .message-nav { background: transparent; border: 0; }
-#main .message-nav h2 { padding: 0 0 14px; border-bottom: 2px solid var(--text); }
+#main .message-nav h2 { padding: 0 0 4px; border: 0; }
 #main .conversation-copy { display:grid; gap: 3px; min-width:0; flex:1; }
 #main .conversation-copy small { white-space:normal; overflow-wrap:anywhere; }
 #main .message-nav a, #main .weaver-earning-row, #main .buyer-list a,
 #main .activity-entry, #main .buyer-designs a {
-  padding: var(--row-pad) 6px;
+  padding: var(--row-pad) 2px;
   gap: var(--row-gap);
   border-block-start: 0;
   border-block-end: 1px solid var(--line);
@@ -90,7 +90,7 @@
 }
 #main .activity-entry strong { font: var(--type-row); }
 #main .activity-entry small, #main .activity-date { display:block; }
-#main .activity-entry.unread { border-inline-start: 3px solid var(--wine); background:var(--paper); }
+#main .activity-entry.unread { background:transparent; border-inline-start:0; }
 #main :is(.activity-badge, .message-unread) { color:var(--wine); font:var(--type-label); }
 #main :is(.activity-entry, .buyer-list a, .message-nav a, .weaver-earning-row, .buyer-designs a):is(:hover,:focus-visible) {
   background:var(--blush);
@@ -119,12 +119,11 @@
 .page-messages #main .messages-layout { display:block; }
 .page-messages #main .message-nav .textile-thumb { --size:68px; }
 .page-messages #main .message-nav a { padding-inline:6px; }
-.page-messages #main .message-nav h2 { padding-bottom:15px; }
-.page-notifications #main .market-activity-list { margin-top:28px; border-top:2px solid var(--text); }
+
+.page-notifications #main .market-activity-list { margin-top:24px; border:0; }
 #main .buyer-list li { border:0; }
 #main .conversation-copy > strong, #main .chat-person h2 { text-align:start; }
 #main .activity-badge { white-space:nowrap; }
-#main :is(.activity-entry,.message-nav a) .textile-thumb { background:var(--paper); }
 @media(max-width:700px) {
   .page-messages #main .message-nav .textile-thumb { --size:58px; }
 }
@@ -141,3 +140,67 @@
   #main .textile-thumb > svg { animation: textile-loading 1.1s ease-in-out alternate infinite; }
 }
 @keyframes textile-loading { from { opacity: .36; } to { opacity: 1; } }
+
+
+/* Use space around headings and fine rules only between adjacent records. */
+#main .queue-heading { padding-bottom:4px; border:0; }
+#main :is(.buyer-list, .operator-list, .market-activity-list) li:last-child,
+#main :is(.buyer-list, .market-activity-list) li:last-child :is(a,.activity-entry),
+#main :is(.message-nav, .buyer-designs section, .weaver-cards) > a:last-child,
+#main .weaver-earnings-list li:last-child .weaver-earning-row { border-block-end:0; }
+#main .buyer-designs { margin-block-start:var(--section-gap); }
+#main .buyer-designs section { padding:0; }
+#main .buyer-designs h2 { margin-bottom:6px; }
+#main .operator-list li:first-child { border-top:0; }
+#main .chat-header, #main .chat-terms { border:0; }
+#main .activity-badge, #main .message-unread {
+  display:inline-flex;
+  gap:6px;
+  align-items:center;
+  font:var(--type-support);
+  font-weight:600;
+}
+#main :is(.activity-badge,.message-unread)::before {
+  content:"";
+  inline-size:6px;
+  block-size:6px;
+  background:currentColor;
+  border-radius:50%;
+}
+#main .activity-entry strong { font-weight:500; }
+#main .activity-entry.unread strong { font-weight:650; }
+#main .activity-date { margin-block-start:3px; }
+#main .textile-thumb canvas { background:transparent; }
+#main :is(input,textarea,select,code,pre,kbd,samp) { font-family:var(--sans); }
+[lang="ar"] #main :is(input,textarea,select,button,small,summary,bdi) { letter-spacing:normal; }
+
+/* Locked design notes, shared by the private order and public passport. */
+.record-swatches {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  margin:16px 0 4px;
+  padding:0;
+  gap:12px;
+  list-style:none;
+}
+.record-swatches li,.record-pattern li { display:flex; gap:10px; align-items:center; }
+.record-swatches i {
+  display:block;
+  flex:none;
+  width:30px;
+  height:24px;
+  border-radius:2px;
+  box-shadow:inset 0 0 0 1px #30232a18;
+}
+.record-pattern summary {
+  color:var(--wine);
+  font:var(--type-label);
+  min-height:44px;
+}
+.record-pattern ol { display:grid; padding:0; margin:0 0 12px; gap:10px; }
+.record-pattern canvas { display:block; width:58px; height:auto; }
+.record-pattern [data-band]:empty { display:none; }
+.design-notes { padding:0 clamp(16px,2vw,24px) 12px; }
+.design-notes > summary { min-height:44px; color:var(--wine); font:var(--type-label); }
+.design-notes .record-swatches { margin-top:4px; font:var(--type-support); }
+.design-notes .record-pattern ol { font:var(--type-support); overflow-wrap:anywhere; }

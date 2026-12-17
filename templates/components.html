@@ -101,3 +101,29 @@
           data-label="{{ tr(product.name, product.ar) }}" aria-hidden="true">{{ icon("image", 19) }}</span>
   {% endif %}
 {%- endmacro %}
+
+{% macro yarns(recipe) -%}
+    <ul class="record-swatches">
+      {% for key in recipe.palette if colors.get(key) %}
+      <li><i class="yarn-{{ key }}" aria-hidden="true"></i>{{ tr(colors[key][0],colors[key][1]) }}</li>
+      {% endfor %}
+    </ul>
+{%- endmacro %}
+{% macro pattern(recipe, source) -%}
+    <details class="record-pattern" data-pattern-source="{{ source }}">
+      <summary>{{ tr('Band sequence','تسلسل الأشرطة') }} ({{ recipe.bands|length }}) {{ icon('chevron',16) }}</summary>
+      <ol>
+        {% for band in recipe.bands %}
+        {% set motif = motifs.get(band.motif) %}
+        <li>
+          <span data-band="{{ loop.index0 }}"></span>
+          <span>{% if recipe.inscription and recipe.inscription_band == loop.index0 %}
+            {{ tr('Lettering','الكتابة') }} · <bdi>{{ recipe.inscription }}</bdi>
+          {% else %}
+            {{ tr(motif.name, motif.ar) if motif else band.motif }}{% if band.mirror %} {{ tr('(mirrored)','(معكوس)') }}{% endif %} · {{ tr('Repeats','التكرار') }} {{ band.repeat }}
+          {% endif %}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </details>
+{%- endmacro %}

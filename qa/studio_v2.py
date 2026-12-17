@@ -13,6 +13,9 @@ def check_language_and_review(page):
         get() { throw new DOMException('Denied', 'SecurityError'); }
     })""")
     page.goto(base + "/studio?product=scarf")
+    samples = page.locator("#colorways canvas")
+    expect(samples).to_have_count(3)
+    assert samples.evaluate_all("tiles => new Set(tiles.map(tile => tile.toDataURL())).size") == 3
     page.locator("#flat-mode").click()
     page.reload()
     expect(page.locator("#flat-mode")).to_have_attribute("aria-pressed", "true")
@@ -28,6 +31,10 @@ def check_language_and_review(page):
     expect(page.locator("#mock-mode")).to_have_attribute("aria-pressed", "true")
     advance_to_lettering(page)
     page.locator("#inscription").fill("Liwa ليوا")
+    page.locator("#lettering-none").check()
+    expect(page.locator("#inscription")).to_have_value("")
+    page.locator("#lettering-none").uncheck()
+    expect(page.locator("#inscription")).to_have_value("Liwa ليوا")
     page.locator('form[action="/language"] button').click()
     expect(page.locator("html")).to_have_attribute("dir", "rtl")
     expect(page.locator("#inscription")).to_have_value("Liwa ليوا")

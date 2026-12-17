@@ -4,7 +4,6 @@
   --ops-ink: var(--text);
   --ops-muted: var(--muted);
   color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 .role-workspace-operator .operator-mast {
   background: transparent;

@@ -66,3 +66,19 @@ Updates shows the latest status per order and groups messages by conversation.
 Keep the event history in the order detail and individual messages in the thread.
 
 [See bilingual workspace examples](textile-rows/README.md).
+
+## Page composition
+
+Keep the footer and the editorial homepage together. Mobile application pages
+use the fixed role navigation with the safe-area inset. The storefront uses
+its header navigation at every width. Public passports provide language,
+sharing and print controls without an account navigation bar.
+
+Use proportional text for every script, including numeric values and identifiers.
+Use bdi for mixed-direction content. Keep Arabic letter spacing natural.
+Group related information through alignment and space. Keep a single fine
+rule between repeated records, and emphasize the total once in each quote.
+
+Render flat textile views with transparency on the page surface. For a public
+record the sage field and design caption belong to the layout. Neither is
+part of the textile bitmap. [Current examples](production/README.md).

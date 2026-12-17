@@ -67,7 +67,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='navigation.css') }}">
   {% endif %}
 </head>
-<body class="page-{{ page|default('public') }} role-{{ role|default('public') }}{{ ' has-navigation' if not public }}">
+<body class="page-{{ page|default('public') }} role-{{ role|default('public') }}{{ ' app-navigation' if not public and page != 'story' }}">
   {% block opening %}{% endblock %}
   <a class="skip" href="#main">{{ tr('Skip to content','تخطّ إلى المحتوى') }}</a>
   {% set wordmark %}<img src="{{ url_for('static',filename='brand/Arabic.svg' if lang == 'ar' else 'brand/Horizontal.svg') }}" width="186" height="{{ 50 if lang == 'ar' else 43 }}" alt="{{ tr('Sadu Studio','استوديو السدو') }}">{% endset %}
@@ -110,6 +110,7 @@
       </nav>
       {% endif %}
       <div class="top-tools{{ ' top-tools-account' if not public }}">
+        {% block public_tools %}{% endblock %}
         {% if not public %}
         {% if account %}
         <a class="top-account" href="{{ url_for('account_page') }}"{% if page == 'account' %} aria-current="page"{% endif %}>{{ tr('Account','الحساب') }}</a>
@@ -131,9 +132,9 @@
     {% block content %}{% endblock %}
     {% if request.endpoint == 'order' and row is defined and not row.fulfilment_issue %}{% include '_fulfilment.html' %}{% endif %}
   </main>
+  {% if page == 'story' %}
   <footer class="foot">
     <div class="foot-signature">{{ wordmark }}</div>
-    {% if page == 'story' %}
     {% set support_url = url_for('account_page', section='support') %}
     <nav class="foot-links" aria-label="{{ tr('Footer','روابط التذييل') }}">
       <a href="#shop">{{ tr('Collection','المجموعة') }}</a>
@@ -141,8 +142,8 @@
       <a href="#craft-notes">{{ tr('Cultural sources','المصادر الثقافية') }}</a>
       <a href="{{ support_url if account else url_for('sign_in', next=support_url) }}">{{ tr('Support','الدعم') if account else tr('Sign in for support','سجّل الدخول للدعم') }}</a>
     </nav>
-    {% endif %}
     <div>{{ tr('Liwa, Al Dhafra','ليوا، الظفرة') }} · <a href="https://falak.me" rel="noopener">Falak.me {{ icon('arrow-up-right',14) }}</a></div>
   </footer>
+  {% endif %}
 </body>
 </html>

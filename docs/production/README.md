@@ -3,15 +3,29 @@
 These screenshots use isolated accounts and synthetic orders. The homepage
 retains the existing art direction. Workspace titles use DM Sans or Noto Sans
 Arabic. At 700 CSS pixels and below the same navigation landmark moves to
-the bottom. The Studio action bar shares its safe-area offset.
+the bottom on application pages. The homepage retains its navigation in the header and is the only page with a footer. The Studio action bar shares the safe-area offset with navigation.
 
 Studio | Orders | Messages | Updates
 --- | --- | --- | ---
-![Studio](product-en-390.webp) | ![Orders](orders-en-390.webp) | ![Messages](messages-en-390.webp) | ![Updates](updates-en-390.webp)
+![Studio](studio-en-390.webp) | ![Orders](orders-en-390.webp) | ![Messages](messages-en-390.webp) | ![Updates](updates-en-390.webp)
 
 Arabic Studio | Saved revisions | Weaver queue | Operations
 --- | --- | --- | ---
-![Studio](product-ar-390.webp) | ![Designs](designs-ar-390.webp) | ![Work](maker-ar-390.webp) | ![Operations](operator-ar-390.webp)
+![Studio](studio-ar-390.webp) | ![Designs](designs-ar-390.webp) | ![Work](maker-ar-390.webp) | ![Operations](operator-ar-390.webp)
+
+## From design to public record
+
+Homepage | Order details | Order yarns and bands | Public passport
+--- | --- | --- | ---
+![Home](home-en-390.webp) | ![Order](order-ar-390.webp) | ![Design details](order-bands-en-390.webp) | ![Passport](passport-en-390.webp)
+
+![Studio](studio-en-1440.webp)
+
+The public record omits private lettering and only shows the maker when
+attribution was authorized. The [band sequence](passport-bands-ar-390.webp) is rendered as it opens.
+Copy and native sharing use the public URL without query parameters.
+Withdrawing a passport removes its design and disables QR generation.
+Existing printed codes still open the withdrawal notice.
 
 ## Rendering
 
@@ -19,6 +33,9 @@ Run `sh tools/thumbnail-assets.sh` with ImageMagick after changing projection
 artwork. It builds 384px WebP sources and nearest-neighbor PNG coordinate maps.
 The browser shares the Studio projection logic and fetches nearby product
 sources concurrently. Failed compact loads fall back to the original pair.
+For flat products the renderer derives alpha coverage from the same map,
+preserving fringe edges by local contrast. The dress uses its original alpha
+channel and portraits retain the model and surroundings.
 Only public assets are cached across visits. Recipe JSON comes from authorized
 rows and locked revisions. Public records still omit private personalization.
 

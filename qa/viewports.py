@@ -204,7 +204,7 @@ def check_pillow_alignment(browser, base_url, evidence):
     assert preview.locator("canvas").evaluate("""canvas => {
         const ctx = canvas.getContext('2d');
         // The fabric must end before the right and bottom margins.
-        const clear = (x,y) => ctx.getImageData(x,y,1,1).data[2] > 225;
+        const clear = (x,y) => ctx.getImageData(x,y,1,1).data[3] < 16;
         return clear(canvas.width - 2, canvas.height / 2)
             && clear(canvas.width / 2, canvas.height - 2)
             && !clear(canvas.width / 2, canvas.height / 2);

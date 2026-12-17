@@ -38,7 +38,7 @@
   background: var(--sage);
   color: var(--text);
 }
-.chat-terms strong { padding-inline-start: 6px; font-variant-numeric: tabular-nums; }
+.chat-terms strong { padding-inline-start: 6px; }
 .message-content .chat-timeline { max-height: none; background: var(--paper); }
 .chat-timeline:focus-visible { outline: 2px solid var(--wine); outline-offset: -3px; }
 .chat-timeline .chat-empty { min-height: 100%; }

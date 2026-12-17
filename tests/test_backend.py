@@ -1067,6 +1067,9 @@ class BackendTests(unittest.TestCase):
             token = web.db().execute("SELECT token FROM records WHERE order_id=?", (order_id,)).fetchone()[0]
         visitor = web.app.test_client()
         passport = visitor.get(f"/verify/{token}").data
+        self.assertEqual(visitor.get(f"/verify/{token}/qr").status_code, 200)
+        self.assertNotIn(b"inscription_band", passport)
+        self.assertIn(b'data-pattern-source="record-weave"', passport)
         self.assertIn(b'data-print', passport)
         self.assertNotIn(b'onclick=', passport)
         self.assertNotIn(b'Amna', passport)
@@ -1076,6 +1079,8 @@ class BackendTests(unittest.TestCase):
         self.assertIn(b'Record withdrawn', withdrawn)
         self.assertNotIn(b'record-weave', withdrawn)
         self.assertNotIn(b'data-copy-record', withdrawn)
+        self.assertNotIn(b'data-pattern-source', withdrawn)
+        self.assertEqual(visitor.get(f"/verify/{token}/qr").status_code, 410)
         self.assertEqual(buyer.get(order_url).status_code, 200)
         self.assertEqual(buyer.get("/operator").status_code, 403)
         self.assertEqual(weaver.get("/operator").status_code, 403)

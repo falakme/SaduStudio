@@ -55,7 +55,6 @@
 .page-studio .zoom-readout {
   width: 72px;
   font: 650 12px/1 "DM Sans", sans-serif;
-  font-variant-numeric: tabular-nums;
 }
 @media (hover: hover) {
   .page-studio .zoom-control:enabled:hover {
@@ -82,7 +81,7 @@
     padding-inline-end: 52px;
   }
 }
-.page-studio .preview-tools{padding:9px 2px 7px;gap:8px;border-bottom:1px solid #ffffff27}
+.page-studio .preview-tools{padding:9px 2px 7px;gap:8px;border:0}
 .page-studio .save-status{color:#d7c9b7;font-size:11px}
 .page-studio .history .icon-btn{color:#d3c9be}
 .page-studio .history .plain-btn{color:#cec5ba}
@@ -359,7 +358,7 @@
 
 #band-editor, #band-controls { display: grid; gap: 14px; }
 #band-editor {
-  border-top: 1px solid var(--editor-line);
+  border: 0;
   padding-block-start: 8px;
   container-type: inline-size;
 }
@@ -474,7 +473,7 @@
 #band-editor .band-actions {
   margin: 0;
   padding-top: 12px;
-  border-top: 1px solid var(--editor-line);
+  border: 0;
   align-items: center;
   justify-content: space-between;
   gap: 2px;
@@ -653,7 +652,6 @@
   .page-studio .preview-panel { position: sticky; top: 16px; }
 }
 
-.page-studio .foot{max-width:1600px;padding-inline:clamp(16px,3.2vw,54px)}
 
 @media(max-width:1100px){
   .page-studio .studio-grid{grid-template-columns:minmax(0,1fr) minmax(315px,345px);gap:18px}
@@ -690,7 +688,7 @@
   .page-studio .preview-tools .button{font-size:10px;min-height:31px;padding:5px 7px}
   .page-studio .preview-note{font-size:9px}
   .page-studio .controls{position:relative;grid-template-columns:1fr;gap:8px;padding-top:9px}
-  #atelier-editor-title, #pattern-label, #band-picker-label, #band-add span {
+  #atelier-editor-title, #band-picker-label, #band-add span {
     position: absolute;
     width: 1px;
     height: 1px;
