@@ -14,6 +14,9 @@
   </header>
   <div class="settings-layout">
     <nav class="settings-nav" aria-label="{{ tr('Account sections','أقسام الحساب') }}">
+      {% if account_role == 'buyer' %}
+      <a href="{{ url_for('orders', _anchor='designs') }}"><span class="settings-symbol">{{ icon('layers',19) }}</span>{{ tr('Drafts and saved designs','المسودات والتصاميم المحفوظة') }} {{ icon('arrow',16) }}</a>
+      {% endif %}
       {% for key, symbol, en, ar in [('profile','model','Your details','بياناتك'), ('security','lock','Security','الأمان'), ('payouts','wallet','Payout settings','إعدادات الدفع'), ('support','chat','Support','الدعم'), ('delete','trash','Delete account','حذف الحساب')] %}
       {% if (key != 'payouts' or account_role == 'maker') and (key != 'delete' or account_role != 'operator') %}
       <a href="{{ url_for('account_page', section=key) }}" {% if section == key %}aria-current="page"{% endif %}>

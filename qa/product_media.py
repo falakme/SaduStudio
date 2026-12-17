@@ -168,11 +168,21 @@ def check_locale(browser, locale):
         if width in (390, 1440):
             page.screenshot(path=EVIDENCE / f"{locale}-{width}.png", full_page=True, animations="disabled")
             page.screenshot(path=EVIDENCE / f"{locale}-{width}-viewport.png", animations="disabled")
+    expect(page.locator("footer")).to_have_count(1)
+    expect(page.locator(".hero-paths .primary")).to_have_attribute("href", "/shop")
+    page.locator(".hero-paths .primary").click()
+    expect(page.locator(".page-shop")).to_be_visible()
+    expect(page.locator("footer")).to_have_count(0)
+    expect(page.locator("html")).to_have_attribute("lang", locale)
+    for width in (390, 768, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert_no_horizontal_overflow(page, width, locale)
+        page.screenshot(path=EVIDENCE / f"shop-{locale}-{width}.png", animations="disabled")
     for index, key in enumerate(("scarf", "pillow", "dress", "bookmark")):
         product = page.locator(".market-product").nth(index)
         product.locator(".study" if index % 2 == 0 else "strong").click()
         page.wait_for_url(f"**/studio?product={key}")
-        expect(page.locator("#product-picker [aria-pressed=true]")).to_have_attribute("data-product", key)
+        expect(page.locator("#product-name")).to_have_attribute("data-studio-product", key)
         expect(page.locator("#weave canvas").first).to_be_visible(timeout=15000)
         expect(page.locator("html")).to_have_attribute("lang", locale)
         page.go_back()

@@ -92,3 +92,17 @@ html:has(#film[open]) {overflow:hidden}
   .page-story .foot-links {display:grid;grid-template-columns:repeat(2,1fr);padding-block:8px}
 }
 .study-photo.reference-photo {object-fit:contain;padding:9%}
+
+/* Gallery and campaign share the same studies, at the same scale. */
+.page-shop #main.shell {max-width:1600px;padding:0}
+.page-shop #main .market-shop {padding-block:clamp(30px,4.2vw,72px)}
+.page-shop .market-shop header {gap:12px 48px;margin-bottom:clamp(24px,3vw,48px)}
+.page-shop #main h1 {font:var(--type-display);font-size:clamp(42px,5vw,80px);color:var(--wine);margin:0}
+[lang=ar] .page-shop #main h1 {font:500 clamp(30px,3.6vw,58px)/1.45 var(--sans)}
+.page-shop .market-shop header p {max-width:39ch;line-height:1.65;color:var(--muted);margin:0}
+.page-shop .market-product-info {grid-template-rows:auto 1fr auto auto}
+.page-shop .market-product-info small {color:var(--wine);margin-top:4px}
+.page-story footer.foot {background:var(--blush);border:0;position:relative;padding-block:clamp(34px,4vw,66px)}
+.page-story footer.foot::before {content:"";position:absolute;inset:0 0 auto;height:7px;background:url(selvedge.svg) repeat-x center / auto 100%}
+.page-story footer.foot .foot-links {border:0}
+.page-story footer.foot a:hover {text-decoration:underline;text-underline-offset:4px}

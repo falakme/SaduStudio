@@ -36,10 +36,26 @@
   color:var(--green);
 }
 .record-status::before { content:""; inline-size:7px; block-size:7px; background:currentColor; border-radius:50%; }
-.record-caption { font:var(--type-label); }
+.record-caption { min-height:44px; font:var(--type-label); }
 .record-caption bdi { white-space:nowrap; }
+.record-detail:not([hidden]) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:44px;
+  padding:8px 12px;
+  font:inherit;
+  background:transparent;
+  color:var(--wine);
+  border:1px solid currentColor;
+  border-radius:var(--radius);
+}
+.record-detail:hover { background:var(--sadu-paper); }
+.record-detail[aria-pressed=true] { background:var(--wine); color:white; border-color:var(--wine); }
+.record-detail[aria-pressed=true] line:nth-of-type(2) { display:none; }
 #record-preview {
-  height:clamp(330px,calc(100svh - 356px),570px);
+  height:clamp(330px,calc(100svh - 380px),570px);
   background:none;
   border:none;
   margin:0;

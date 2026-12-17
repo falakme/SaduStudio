@@ -59,3 +59,13 @@ docker compose up -d --no-build --wait
 - [Cultural source register and practitioner review requirements](CULTURAL-SOURCES.md)
 - [Visual direction and references](docs/VISUAL-DIRECTION.md)
 - [Front-end component and license decisions](docs/COMPONENTS.md)
+
+## Storefront and search
+
+The public collection at /shop and /ar/shop shares the homepage studies. Each piece opens its own Studio. The Studio link resumes the latest product draft, while choosing a piece opens that product’s own draft. My orders separates autosaves from saved revisions. Removing a commissioned design retires its share link and keeps its production record and order Timeline intact.
+
+Set SADU_PUBLIC_ORIGIN to the canonical HTTPS origin before release. Check /robots.txt and /sitemap.xml through the public proxy. The sitemap lists only the homepage and Shop in English and Arabic. Private and session-specific pages, including the Studio, and unlisted passports carry noindex. Product list markup describes the pieces without treating estimates as binding offers.
+
+After publication, the domain owner can verify the domain in Google Search Console using DNS, submit sitemap.xml, and use URL Inspection on all four public URLs. Check the live rendered HTML and selected canonical. Structured data can be checked in Schema Markup Validator. The list has no offers, ratings or reviews and does not target a Google shopping rich result.
+
+The database initializer adds retired_designs if absent. Back up SQLite and uploads before release. Keep the table on rollback. Older code predating retirement may list commissioned designs again, so keep the retirement filter when rolling back unrelated UI changes.

@@ -34,6 +34,7 @@ jobs:
       - run: python qa/journey.py
       - run: python qa/textile_rows.py
       - run: python qa/address_book.py
+      - run: python qa/design_library.py
       - run: python qa/revisions.py
       - run: python qa/product_media.py
       - name: Confirm the deployed build

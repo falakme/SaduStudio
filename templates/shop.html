@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "components.html" import icon with context %}
+{% block title %}{{ tr('Shop Al Sadu-inspired textiles · Sadu Studio','تسوّق قطعاً مستوحاة من السدو · استوديو السدو') }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static',filename='collection.css') }}">
+<script defer src="{{ url_for('static',filename='collection.js') }}"></script>
+{% endblock %}
+{% block content %}
+<section class="market-shop" aria-labelledby="collection-title">
+  <header>
+    <h1 id="collection-title">{{ tr('Choose your textile','اختر قطعتك') }}</h1>
+    <p>{{ tr('Select a piece to explore yarns, compose a pattern and add a name if you wish.', 'اختر قطعة لاستكشاف الخيوط وتنسيق النقوش وإضافة اسم إن رغبت.') }}</p>
+  </header>
+  {% include "_collection.html" %}
+</section>
+{% endblock %}

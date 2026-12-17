@@ -34,7 +34,7 @@ def switch(page, lang):
 
 
 def product(page, key, spec, lang):
-    expect(page.locator("#product-picker [aria-pressed=true]")).to_have_attribute("data-product", key)
+    expect(page.locator("#product-name")).to_have_attribute("data-studio-product", key)
     expect(page.locator("#product-name")).to_have_text(spec["ar" if lang == "ar" else "name"])
     expect(page.locator("#product-size")).to_have_text(f"{spec['width']} × {spec['length']} mm")
     expect(page.locator("#product-price")).to_contain_text(str(spec["item"] // 100))
@@ -159,7 +159,7 @@ def journey(page, specs, lang, width):
     page.locator("#inscription").fill("Leila")
     page.goto(link)
     expect(page.locator("#inscription")).to_have_value(name)
-    expect(page.locator("#product-picker [aria-pressed=true]")).to_have_attribute("data-product", "scarf")
+    expect(page.locator("#product-name")).to_have_attribute("data-studio-product", "scarf")
 
 
 def main():

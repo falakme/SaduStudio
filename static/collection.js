@@ -1,7 +1,7 @@
 const trigger = document.querySelector('.film-link');
 const film = document.querySelector('#film');
-const stage = film.querySelector('.film-stage');
-if (film.showModal) {
+const stage = film?.querySelector('.film-stage');
+if (film?.showModal) {
   trigger.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -21,9 +21,9 @@ if (film.showModal) {
 
 const sectionLinks = document.querySelectorAll('.top nav a[href*="#"]');
 function markSection() {
-  const section = ['#heritage', '#craft-notes'].includes(location.hash) ? '#heritage' : '#shop';
+  const section = ['#heritage', '#craft-notes'].includes(location.hash) ? '#heritage' : null;
   for (const link of sectionLinks) {
-    if (link.hash === section) link.setAttribute('aria-current', 'page');
+    if (link.hash === section) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   }
 }

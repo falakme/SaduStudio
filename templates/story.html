@@ -27,7 +27,7 @@
     <h1 id="shop-hero-title">{{ tr('The art of Al Sadu','فن السدو') }}</h1>
     <p>{{ tr('Choose your colours, compose a pattern and weave in a name. Design a personal textile to commission from a weaver in Liwa.', 'اختر ألوانك ونسّق نقوشك وأضف اسماً إلى النسيج. صمّم قطعة خاصة بك واطلب نسجها من حرفية في ليوا.') }}</p>
     <div class="hero-paths">
-      <a class="button primary" href="#shop">{{ tr('Design your piece','صمّم قطعتك') }} {{ icon('arrow-down',18) }}</a>
+      <a class="button primary" href="{{ url_for('shop') }}">{{ tr('Design your piece','صمّم قطعتك') }} {{ icon('arrow',18) }}</a>
       <a class="film-link" href="{{ film_url }}" aria-haspopup="dialog" aria-controls="film" rel="noreferrer"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor"/><path d="M8 6.5 14 10 8 13.5Z" fill="currentColor"/></svg>{{ tr('Watch film','شاهد الفيلم') }} <bdi>2:10</bdi></a>
     </div>
   </div>
@@ -55,33 +55,7 @@
   <header>
     <h2 id="shop-title">{{ tr('Choose your textile','اختر قطعتك') }}</h2>
   </header>
-  {% set descriptions = {
-    'scarf': tr('Long bands, finished with fringe','شرائط طويلة وأهداب ناعمة'),
-    'pillow': tr('A square canvas for bold repeats','مساحة مربّعة لتكرار النقوش'),
-    'dress': tr('A woven panel down the front','شريط منسوج يمتد على الجهة الأمامية'),
-    'bookmark': tr('A name between the pages','اسم بين صفحات الكتاب')
-  } %}
-  <template id="studio-resources">
-    {% for file in ['weave.js','studio.js','atelier-studio.css','studio-art.css','v2-studio.css','customer-market.css','select-menu.js','shipping.js'] %}
-      <link rel="prefetch" as="{{ 'script' if file.endswith('.js') else 'style' }}" href="{{ url_for('static', filename=file) }}">
-    {% endfor %}
-  </template>
-  <div class="market-products" id="collection">
-    {% for key, image in [('scarf','scarf-sample.webp'),('pillow','pillow-rounded.webp'),('dress','dress-shop.webp'),('bookmark','bookmark-sample.webp')] %}
-    {% set product=products[key] %}
-    <a class="market-product" href="{{ url_for('studio',product=key) }}">
-      <span class="study" aria-hidden="true">
-        <img class="study-photo" decoding="async" fetchpriority="low" data-fallback="{{ url_for('static',filename=image) }}" src="{{ url_for('static',filename='collection/study-' ~ loop.index0 ~ '.webp') }}" alt="" width="551" height="689">
-      </span>
-      <span class="market-product-info">
-        <strong>{{ tr(product.name,product.ar) }}</strong>{{ icon('arrow-up-right',22) }}
-        <span>{{ descriptions[key] }}</span>
-        <small>{{ tr('Estimate','تقدير السعر') }} <bdi>{{ aed(product.item) }}</bdi></small>
-      </span>
-    </a>
-    {% endfor %}
-  </div>
-  <p class="disclosure">{{ tr('AI-generated styling studies show how your design could look. Colours and weave may vary.', 'صور مولّدة بالذكاء الاصطناعي لتوضيح شكل القطع. قد تختلف الألوان وتفاصيل النسيج.') }}</p>
+  {% include "_collection.html" %}
 </section>
 <section id="heritage" class="heritage-intro" aria-labelledby="heritage-title">
   <div class="heritage-image"><img src="{{ url_for('static', filename='sadu-loom.webp') }}" alt="{{ tr('Illustration of a weaver at a ground loom','صورة توضيحية لحرفية تعمل على نول أرضي') }}" width="1536" height="1024" loading="lazy"></div>

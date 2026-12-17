@@ -14,7 +14,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from playwright.sync_api import Page, expect, sync_playwright
-from studio_flow import advance_to_lettering, review_design
+from studio_flow import advance_to_lettering, choose_textile, review_design
 
 from auth import PASSWORD, register, sign_in_as_admin
 
@@ -58,7 +58,8 @@ def assert_mobile_and_localized(browser) -> None:
     page.set_default_timeout(8000)
     page.goto(f"{BASE}/studio?product=bookmark")
     page.wait_for_load_state("domcontentloaded")
-    assert page.locator('#product-picker button[data-product]').count() == 4
+    expect(page.locator("#product-picker")).to_have_count(0)
+    expect(page.locator("#choose-textile")).to_be_visible()
     overflow = page.evaluate(
         "document.documentElement.scrollWidth > window.innerWidth"
     )
@@ -191,10 +192,10 @@ def flow(page: Page, label: str, decline: bool, fixture_db: Path) -> None:
     page.goto(f"{BASE}/studio?product=bookmark")
     page.wait_for_load_state("domcontentloaded")
     for product in ("bookmark", "scarf", "dress", "pillow"):
-        page.locator(f'#product-picker button[data-product="{product}"]').click()
+        choose_textile(page, product)
         page.wait_for_timeout(200)
         screenshot(page, f"{label}-{product}")
-    page.locator('#product-picker button[data-product="bookmark"]').click()
+    choose_textile(page, "bookmark")
     advance_to_lettering(page)
     if decline:
         page.get_by_role("button", name="Full band").click()

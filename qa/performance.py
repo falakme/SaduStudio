@@ -1,7 +1,7 @@
 """Chromium Studio measurements on an isolated app. No network throttling.
 
 Load times run from navigation start to a rendered canvas and two animation frames.
-Switch times run from the click event through the same paint boundary. Resource
+Mode times run from click. Product times start with navigation from Shop. Resource
 sizes are browser transferSize values for static assets at the end of each pass.
 """
 import json
@@ -16,8 +16,12 @@ if urlsplit(BASE).hostname not in {"localhost", "127.0.0.1", "::1"}:
     raise ValueError("Use a disposable local app")
 
 
-def metric(page, selector=None):
-    if selector:
+def metric(page, selector=None, product=None):
+    if product:
+        page.locator("#choose-textile").click()
+        page.locator(f'.market-product[data-product="{product}"]').click()
+        page.wait_for_url(f"**/studio?product={product}")
+    elif selector:
         page.locator(selector).evaluate("""element => element.addEventListener('click',
             () => performance.mark('switch'), {once:true, capture:true})""")
         page.locator(selector).click()
@@ -44,14 +48,14 @@ def measure(browser, width):
     for cache in ("cold", "warm"):
         load = metric(page)
         page.wait_for_load_state("networkidle")
-        switches = {}
-        for product in ("dress", "pillow", "bookmark", "scarf"):
-            switches[product] = metric(page, f'#product-picker [data-product="{product}"]')
-        for mode in ("flat", "mock", "model"):
-            switches[mode] = metric(page, f"#{mode}-mode")
         assets = page.evaluate("""() => performance.getEntriesByType('resource')
             .filter(r => new URL(r.name).pathname.startsWith('/static/'))
             .map(r => ({path:new URL(r.name).pathname, bytes:r.transferSize}))""")
+        switches = {}
+        for product in ("dress", "pillow", "bookmark", "scarf"):
+            switches[product] = metric(page, product=product)
+        for mode in ("flat", "mock", "model"):
+            switches[mode] = metric(page, f"#{mode}-mode")
         assert not failures, failures
         print(json.dumps(dict(width=width, cache=cache, load_ms=load, switches_ms=switches,
                               static_requests=len(assets), transfer_bytes=sum(a["bytes"] for a in assets),

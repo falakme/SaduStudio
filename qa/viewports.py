@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-from studio_flow import advance_to_lettering, review_design
+from studio_flow import advance_to_lettering, choose_textile, review_design
 
 from auth import register, sign_in_as_admin
 
@@ -139,7 +139,7 @@ def check_phone_preview(browser, base_url):
         const ctx = c.getContext('2d');
         return ctx.getImageData(c.width/2, c.height/2, 1, 1).data[3] > 0;
     }""")
-    page.locator('[data-product="dress"]').click()
+    choose_textile(page, "dress")
     expect(page.locator("#flat-mode")).to_have_attribute("aria-pressed", "true")
     expect(preview).to_have_attribute("aria-busy", "false")
     expect(canvas).to_be_visible()
@@ -219,7 +219,7 @@ def check_model_photos(browser, base_url, evidence):
     preview = page.locator("#weave")
     model = page.locator("#model-mode")
     for item in ("scarf", "bookmark", "dress", "pillow"):
-        page.locator(f"[data-product='{item}']").click()
+        choose_textile(page, item)
         expect(preview).to_have_attribute("aria-busy", "false")
         if item in ("bookmark", "pillow"):
             expect(model).to_be_hidden()
@@ -275,16 +275,14 @@ def run(base_url, evidence):
                 page.locator('form[action="/language"] button').click()
                 expect(page.locator("html")).to_have_attribute("dir", "rtl")
             page.set_viewport_size({"width": 1440, "height": 1000})
-            options = page.locator("#product-picker button[data-product]")
+            options = page.locator("#colorways button")
             options.first.focus()
             page.keyboard.press("ArrowLeft" if locale == "ar" else "ArrowRight")
             expect(options.nth(1)).to_be_focused()
             page.keyboard.press("End")
             expect(options.last).to_be_focused()
             for product in PRODUCTS:
-                picker = page.locator(f"[data-product='{product}']")
-                picker.click()
-                expect(picker).to_have_attribute("aria-pressed", "true")
+                choose_textile(page, product)
                 expect(page.locator("#weave canvas").first).to_be_visible()
                 expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")
                 fits = page.locator("#weave canvas").evaluate("""
@@ -311,7 +309,7 @@ def run(base_url, evidence):
                     page.screenshot(path=evidence / f"studio-{locale}-{width}.png", full_page=True)
 
         page.set_viewport_size({"width": 390, "height": 844})
-        page.locator("[data-product='bookmark']").click()
+        choose_textile(page, "bookmark")
         editor = page.locator("#atelier-editor")
         expect(editor).to_be_visible()
         expect(page.locator("#editor-next")).to_be_in_viewport(ratio=1)
@@ -353,7 +351,7 @@ def run(base_url, evidence):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base-url", default="http://127.0.0.1:3000")
+    parser.add_argument("--base-url", default=os.getenv("SADU_BASE_URL", "http://127.0.0.1:3000"))
     parser.add_argument("--output", type=Path, default=Path("qa/output"))
     args = parser.parse_args()
     run(args.base_url.rstrip("/"), args.output)

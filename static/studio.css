@@ -286,10 +286,6 @@ th{color:var(--wine)}
 .story-source a:hover{color:var(--wine);text-decoration:underline}
 .story-source svg{margin-inline-start:4px}
 .designer-hero{padding-bottom:19px}
-.product-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px;max-width:535px}
-.product-picker button{display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 9px;min-height:43px;border:1px solid var(--border);border-radius:8px;background:var(--paper);color:var(--muted);font-weight:650}
-.product-picker button:hover,.product-picker button[aria-pressed=true]{background:var(--pink);color:var(--wine);border-color:#c18387}
-.product-picker button svg{width:20px;height:20px}
 @media(max-width:850px){
   .story-panel{margin-top:22px;min-height:510px}
   .story-copy{padding:28px}
@@ -306,9 +302,6 @@ th{color:var(--wine)}
   .story-chapter h1{font-size:clamp(41px,10vw,53px)}
   .story-chapter p{margin-top:8px}
   .story-controls{margin-top:19px}
-  .product-picker{gap:5px;margin-bottom:10px}
-  .product-picker button{padding-inline:4px;gap:5px;font-size:12px}
-  .product-picker button svg{width:15px;height:15px}
 }
 
 
@@ -323,10 +316,6 @@ body{background-color:var(--bg)}
 [lang=ar] .atelier-title h1{font:500 clamp(37px,5vw,63px)/1.4 var(--sans);letter-spacing:0}
 .studio-grid{gap:clamp(20px,3vw,42px);grid-template-columns:minmax(0,1fr) minmax(310px,345px)}
 .panel{border:0;border-radius:0;background:transparent;box-shadow:none}
-.product-picker{display:flex;max-width:none;margin:0;gap:0;border-bottom:1px solid var(--border)}
-.product-picker button{flex:1;border:0;border-radius:0;background:transparent;min-height:46px;font-size:14px}
-.product-picker button[aria-pressed=true]{background:none;color:var(--wine);box-shadow:inset 0 -3px var(--wine)}
-.product-picker button:hover{background:var(--soft)}
 .preview-panel .panel-head{padding:16px 0;min-height:0}
 .preview-panel h2,.customize h2,.padded h2,.desk-grid .panel-head h2{font:400 28px/1.1 Georgia,serif;letter-spacing:-.035em}
 .segmented{border:0;border-radius:0;padding:0;background:transparent;gap:0}
@@ -360,7 +349,7 @@ body{background-color:var(--bg)}
 dialog{border-radius:3px;border-top:4px solid var(--wine)}.pill{border-radius:0}
 [lang=ar] .brand,[lang=ar] .story-chapter h1,[lang=ar] .hero h1,[lang=ar] .panel h2{font-family:var(--sans);letter-spacing:0}
 @media(max-width:850px){.studio-grid{grid-template-columns:minmax(0,1fr)}.controls{border:0;padding:0;gap:22px}.price-card{padding:14px 0}.top-inner{min-height:0}.atelier-mast{margin:19px 0 14px;min-height:110px}}
-@media(max-width:560px){.atelier-mast{grid-template-columns:1.3fr .7fr;min-height:97px;margin:16px 0 9px}.atelier-title h1{font-size:34px}.atelier-title p{font-size:9px}.product-picker button{font-size:12px;gap:4px;min-height:41px}.product-picker button svg{width:15px}.preview-surface{min-height:170px}.preview-panel .panel-head{padding:10px 0}.preview-panel h2,.customize h2{font-size:23px}.segmented button{font-size:10px;padding:6px}.controls{gap:8px}.preview-tools{padding:7px 0}.story-chapter h1{font-size:37px}.brand{font-size:23px}}
+@media(max-width:560px){.atelier-mast{grid-template-columns:1.3fr .7fr;min-height:97px;margin:16px 0 9px}.atelier-title h1{font-size:34px}.atelier-title p{font-size:9px}.preview-surface{min-height:170px}.preview-panel .panel-head{padding:10px 0}.preview-panel h2,.customize h2{font-size:23px}.segmented button{font-size:10px;padding:6px}.controls{gap:8px}.preview-tools{padding:7px 0}.story-chapter h1{font-size:37px}.brand{font-size:23px}}
 @media print{.order-preview{break-inside:avoid}.panel{border:0}}
 .weave.dress-preview{transform:none;max-width:none;padding:0}
 .dress-preview>svg{display:block;width:100%;height:clamp(365px,42vw,570px)}

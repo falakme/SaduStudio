@@ -101,6 +101,14 @@ def check_delivery(browser, buyer, base):
                 assert a.size == b.size
                 assert max(ImageStat.Stat(ImageChops.difference(a, b)).mean) < .1
         assert page.locator(".buyer-list canvas").first.evaluate("c=>c.width>=2*c.clientWidth")
+    # Simulate a mobile browser restoring a cleared canvas after memory pressure.
+    first = page.locator(".buyer-list canvas").first
+    first.evaluate("""c => {
+        c.getContext('2d').clearRect(0, 0, c.width, c.height);
+        c.dispatchEvent(new Event('contextrestored'));
+    }""")
+    expect(page.locator(".buyer-list canvas")).to_have_count(5)
+    check_cutout(first)
     # Hold the first product offline. Other products must still appear. Then
     # reject the compact map, forcing the original product asset fallback.
     stalled = []
@@ -184,7 +192,7 @@ def run(web, base, browser):
                     if name != "home" and page.locator("h1:visible").count():
                         titles[name] = page.locator("h1:visible").first.evaluate(
                             "el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight].join('/')}")
-                    page.wait_for_function("""() => [...document.querySelectorAll('[data-textile]')].every(el => {
+                    page.wait_for_function("""() => [...document.querySelectorAll('.textile-thumb[data-textile]')].every(el => {
                         const box = el.getBoundingClientRect();
                         return !box.width || box.bottom < 0 || box.top > innerHeight || el.querySelector('canvas');
                     })""")
@@ -197,6 +205,18 @@ def run(web, base, browser):
                             getComputedStyle(el).fontFamily))"""), name
                     page.screenshot(path=OUT / f"{name}-{lang}-{width}.png")
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (name, lang, width)
+                    if name == "passport":
+                        detail = page.locator(".record-detail")
+                        preview = page.locator("#record-preview canvas")
+                        original = preview.evaluate("c=>c.toDataURL()")
+                        detail.press("Enter")
+                        expect(detail).to_have_attribute("aria-pressed", "true")
+                        expect(preview).to_have_attribute("aria-label", detail.get_attribute("data-detail-label"))
+                        assert preview.evaluate("c=>c.toDataURL()") != original
+                        page.screenshot(path=OUT / f"detail-{lang}-{width}.png")
+                        detail.press("Space")
+                        expect(detail).to_have_attribute("aria-pressed", "false")
+                        check_cutout(preview)
                     if name in ("order", "passport"):
                         if name == "order":
                             page.locator(".design-notes > summary").click()

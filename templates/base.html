@@ -10,12 +10,27 @@
   <meta name="apple-mobile-web-app-title" content="Sadu Studio">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>{% block title %}Sadu Studio{% endblock %}</title>
-  {% if request.endpoint == 'story' %}
-  <meta name="description" content="{{ tr('Design an Al Sadu-inspired textile and commission your piece from a weaver in Liwa.', 'صمّم قطعة مستوحاة من السدو واطلب نسجها من حرفية في ليوا.') }}">
-  <meta property="og:title" content="{{ tr('Sadu Studio · Contemporary Al Sadu','استوديو السدو · سدو معاصر') }}">
+  {% if canonical %}
+  {% set description = tr('Explore scarves, pillows, dresses and bookmarks. Compare estimates and choose a textile to design with a Liwa weaver.', 'استكشف الأوشحة والوسائد والفساتين وعلامات الكتب وقارن التقديرات واختر قطعة لتصميمها مع حرفية من ليوا.') if page == 'shop' else tr('Design an Al Sadu-inspired textile and commission your piece from a weaver in Liwa.', 'صمّم قطعة مستوحاة من السدو واطلب نسجها من حرفية في ليوا.') %}
+  {% set social_image = brand_origin ~ '/static/collection/' ~ ('study-0.webp' if page == 'shop' else 'thread-1200.webp') %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  {% for code, href in [('en',english),('ar',arabic),('x-default',english)] %}
+  <link rel="alternate" hreflang="{{ code }}" href="{{ href }}">
+  {% endfor %}
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ description }}">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="{{ brand_origin }}/static/collection/thread-1200.webp">
-  <link rel="canonical" href="{{ brand_origin }}/">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:image" content="{{ social_image }}">
+  <meta property="og:locale" content="{{ lang }}_AE">
+  <meta name="twitter:card" content="summary_large_image">
+  {% if page == 'story' %}
+  <script type="application/ld+json">{{ {'@context':'https://schema.org','@graph':[
+    {'@type':'Organization','name':'Sadu Studio','url':english,'logo':brand_origin ~ '/static/brand/Primary.svg'},
+    {'@type':'WebSite','name':'Sadu Studio','url':english,'inLanguage':['en','ar']}
+  ]}|tojson }}</script>
+  {% endif %}
   {% else %}
   <meta name="robots" content="noindex, nofollow">
   {% endif %}
@@ -24,7 +39,7 @@
   <link rel="preload" href="{{ fonts }}dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   {% if lang == 'ar' %}
   <link rel="preload" href="{{ fonts }}noto-sans-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  {% elif page == 'story' %}
+  {% elif page in ['story','shop'] %}
   <link rel="preload" href="{{ fonts }}instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
   {% endif %}
   <link rel="icon" href="{{ url_for('static',filename='brand/favicon.ico') }}">
@@ -85,8 +100,8 @@
       {%- endmacro %}
       <nav class="primary-nav" aria-label="{{ tr('Main navigation','القائمة الرئيسية') }}">
         {% if role == 'buyer' %}
-          {{ navigation_item(url_for('story') ~ '#shop', 'grid', tr('Shop','تسوّق'), page == 'story') }}
-          {{ navigation_item('#product-picker' if page == 'studio' else url_for('studio', product='scarf'),
+          {{ navigation_item(url_for('shop'), 'grid', tr('Shop','تسوّق'), page == 'shop') }}
+          {{ navigation_item('#main' if page == 'studio' else url_for('studio'),
                          'palette', tr('Design studio','استوديو التصميم'), page == 'studio', tr('Studio','التصميم')) }}
           {% if account %}
             {{ navigation_item(url_for('orders'), 'box', tr('My orders','طلباتي'), page in ['orders','commission'], tr('Orders','طلباتي')) }}
@@ -137,7 +152,7 @@
     <div class="foot-signature">{{ wordmark }}</div>
     {% set support_url = url_for('account_page', section='support') %}
     <nav class="foot-links" aria-label="{{ tr('Footer','روابط التذييل') }}">
-      <a href="#shop">{{ tr('Collection','المجموعة') }}</a>
+      <a href="{{ url_for('shop') }}">{{ tr('Collection','المجموعة') }}</a>
       <a href="#heritage">{{ tr('How it works','طريقة الطلب') }}</a>
       <a href="#craft-notes">{{ tr('Cultural sources','المصادر الثقافية') }}</a>
       <a href="{{ support_url if account else url_for('sign_in', next=support_url) }}">{{ tr('Support','الدعم') if account else tr('Sign in for support','سجّل الدخول للدعم') }}</a>

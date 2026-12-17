@@ -35,16 +35,4 @@ if ("IntersectionObserver" in window && matchMedia("(prefers-reduced-motion: no-
     document.addEventListener('focusin', updateKeyboard);
     document.addEventListener('focusout', updateKeyboard);
   }
-  if (document.querySelector('.page-story #heritage') && nav.querySelector('[href$="#heritage"]')) {
-    const links = nav.querySelectorAll('a');
-    function updateSection() {
-      for (const link of links) {
-        if (link.hash === (location.hash === '#heritage' ? '#heritage' : '#shop')) {
-          link.setAttribute('aria-current', 'location');
-        } else link.removeAttribute('aria-current');
-      }
-    }
-    window.addEventListener('hashchange', updateSection);
-    updateSection();
-  }
 })();

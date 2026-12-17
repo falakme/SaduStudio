@@ -7,3 +7,26 @@
 .buyer-designs a span { margin-inline-start: auto; color: var(--muted); font-size: 12px; }
 .buyer-designs a:hover { color: var(--wine); }
 @media (max-width: 600px) { .buyer-designs { grid-template-columns: 1fr; } }
+
+#designs { scroll-margin-block-start: 6rem; gap: clamp(24px, 5vw, 64px); }
+.library-heading, .library-row, .library-confirm form > div {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+#main .library-heading h2 { margin:0; }
+.library-clear, .library-delete {
+  display:grid; place-items:center; min-height:44px; min-width:44px; flex:none;
+  color:var(--wine); background:transparent; font:var(--type-label);
+}
+.library-delete { color:var(--muted); }
+.library-clear:hover, .library-delete:hover { background:var(--blush); color:var(--wine); }
+.library-row + .library-row { border-block-start:1px solid var(--line); }
+#main .buyer-designs .library-row a { flex:1; grid-template-columns:auto minmax(0,1fr) auto; border:none; min-width:0; }
+#main .library-row small { display:block; color:var(--muted); font:var(--type-support); }
+.library-confirm {
+  width:min(420px,90vw); margin:auto; padding:clamp(22px,4vw,32px);
+  color:var(--text); background:var(--paper); border:none; border-radius:6px;
+}
+.library-confirm::backdrop { background:rgb(42 24 29 / 40%); }
+.library-confirm p { margin:12px 0 24px; color:var(--muted); }
+.library-confirm button { flex:1; justify-content:center; }
+@media (max-width:760px) { #designs { grid-template-columns:1fr; } }

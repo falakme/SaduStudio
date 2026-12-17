@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "components.html" import icon, reference_images %}
-{% block title %}{{ tr('Design a textile · Sadu Studio','صمّم قطعة منسوجة · استوديو السدو') }}{% endblock %}
+{% block title %}{{ tr('Design a ' ~ product.name|lower ~ ' · Sadu Studio','صمّم ' ~ product.ar ~ ' · استوديو السدو') }}{% endblock %}
 {% block head %}
 <link rel="preload" as="script" href="{{ url_for('static', filename='weave.js') }}">
 <link rel="preload" as="script" href="{{ url_for('static', filename='studio.js') }}">
@@ -16,22 +16,17 @@
 {% block content %}
 <header class="atelier-mast">
   <div class="atelier-title">
-    <h1>{{ tr('Design your textile','صمّم قطعتك') }}</h1>
+    <h1 id="product-name" data-studio-product="{{ boot.recipe.product }}">{{ tr(product.name, product.ar) }}</h1>
+    <bdi id="product-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi>
   </div>
-    <div id="product-picker" class="product-picker" role="group" aria-label="{{ tr('Choose what to design','اختر ما تريد تصميمه') }}" data-refinement="roving-group">
-  {% for key, option in products.items() %}
-  <button type="button" data-product="{{ key }}" aria-pressed="{{ 'true' if boot.recipe.product == key else 'false' }}">
-    {{ icon(key, 22) }}<span>{{ tr(option.name, option.ar) }}</span>
-  </button>
-  {% endfor %}
-</div>
+  <a id="choose-textile" href="{{ url_for('shop') }}">{{ icon('arrow', 16) }}{{ tr('Choose another textile','اختر قطعة أخرى') }}</a>
 </header>
 <p id="product-change-note" role="status"></p>
 <div id="studio-alert" class="warning" role="alert" hidden></div>
 <div class="studio-grid">
-  <section class="panel preview-panel" aria-labelledby="preview-title">
+  <section class="panel preview-panel" aria-label="{{ tr('Live textile preview','معاينة النسيج') }}">
     <div class="panel-head">
-      <div><h2 id="preview-title"><span id="product-name">{{ tr(product.name, product.ar) }}</span></h2><p> <bdi id="product-size" dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></p><p id="preview-state" class="preview-state" aria-live="polite">{{ tr('Your current design','تصميمك الحالي') }}</p></div>
+      <div>{{ icon(boot.recipe.product, 17) }}<p id="preview-state" class="preview-state" aria-live="polite">{{ tr('Your current design','تصميمك الحالي') }}</p></div>
       <div class="segmented" role="group" data-refinement="roving-group" aria-label="{{ tr('Preview mode','وضع المعاينة') }}">
         <button type="button" id="model-mode" aria-pressed="false" hidden>{{ icon('model', 16) }}<span>{{ tr('On model','على العارضة') }}</span></button>
         <button type="button" id="flat-mode" aria-pressed="true">{{ icon('image', 16) }}<span>{{ tr('Product','القطعة') }}</span></button>

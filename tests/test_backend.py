@@ -79,6 +79,22 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(send("quote-requests", proof=proof).status_code, 200)
         self.assertEqual(send("quote-requests", proof=proof).status_code, 422)
 
+    def test_studio_renders_only_the_selected_product_and_draft(self):
+        headers = {"X-CSRF-Token": self.register()}
+        rules = self.rules()
+        for key, name in (("scarf", "Salma"), ("pillow", "Fatima")):
+            draft = {**starter(rules, key), "inscription": name}
+            self.assertEqual(self.client.post("/api/drafts", json={"recipe": draft},
+                                              headers=headers).status_code, 204)
+        for key, spec in web.PRODUCTS.items():
+            page = self.client.get("/studio?product=" + key).get_data(as_text=True)
+            self.assertIn("<title>Design a " + spec["name"].lower(), page)
+            self.assertIn(f'{spec["width"]} × {spec["length"]} mm', page)
+            self.assertNotIn("product-picker", page)
+            self.assertEqual("Salma" in page, key == "scarf")
+            self.assertEqual("Fatima" in page, key == "pillow")
+        self.assertIn("<title>Design a pillow", self.client.get("/studio").get_data(as_text=True))
+
     def test_guest_review_preserves_existing_account_draft(self):
         email = f"{s.uid()}@example.test"
         account_headers = {"X-CSRF-Token": self.register(email=email)}
@@ -227,6 +243,58 @@ class BackendTests(unittest.TestCase):
             self.assertTrue(asset.cache_control.immutable)
         self.assertEqual(self.client.get("/studio").cache_control.no_store, True)
 
+    def test_design_library_delete_is_owner_only_and_preserves_orders(self):
+        token = self.register()
+        headers = {"X-CSRF-Token": token}
+        other = web.app.test_client()
+        other_token = self.register(other)
+        with self.client.session_transaction() as session:
+            owner = session["buyer"]
+
+        def selection(kind, target="all"):
+            with web.app.app_context():
+                rows = [row for row in web.library_rows(owner)[kind] if target in ("all", row["id"])]
+                return {"csrf": token, "kind": kind, "target": target, "confirm": "delete",
+                        "stamp": web.library_stamp(rows)}
+
+        endpoint = "/orders/designs/delete"
+        recipe = starter(self.rules(), "scarf")
+        saved = self.client.post("/api/designs", json={"recipe": recipe}, headers=headers).json
+        payload = {"recipe": recipe, "design": saved["design"], "version": 1}
+        order = self.submit(self.client, payload, headers).json["url"]
+        duplicate = "/studio?copy_order=" + order.split("/")[-1]
+        form = selection("saved", saved["design"])
+        self.assertEqual(other.post(endpoint, data={**form, "csrf": other_token}).status_code, 404)
+        self.assertEqual(self.client.post(endpoint, data={**form, "csrf": ""}).status_code, 403)
+        self.assertEqual(self.client.post(endpoint, data={**form, "confirm": ""}).status_code, 400)
+        self.assertEqual(other.get(duplicate).status_code, 404)
+        edited = {**payload, "recipe": {**recipe, "inscription": "Rima"}}
+        self.assertEqual(self.client.post("/api/drafts", json=edited, headers=headers).status_code, 204)
+        self.assertEqual(self.client.post(endpoint, data=form).status_code, 409)
+        self.assertEqual(self.client.post(endpoint, data=selection("drafts", "design:" + saved["design"])).status_code, 303)
+        self.assertEqual(self.client.get(saved["resume"]).status_code, 200)
+        self.assertEqual(self.client.post(endpoint, data=selection("saved", saved["design"])).status_code, 303)
+        self.assertEqual(self.client.get(saved["resume"]).status_code, 404)
+        self.assertEqual(self.client.get("/studio?design=" + saved["design"]).status_code, 404)
+        self.assertEqual(self.client.post("/api/designs", json=edited, headers=headers).status_code, 404)
+        self.assertEqual(self.client.get(order).status_code, 200)
+        self.assertEqual(self.client.get(duplicate).status_code, 200)
+        for product in ("scarf", "pillow"):
+            payload = {"recipe": starter(self.rules(), product)}
+            self.client.post("/api/designs", json=payload, headers=headers)
+            self.client.post("/api/drafts", json=payload, headers=headers)
+        stale = selection("drafts")
+        self.client.post("/api/drafts", json={"recipe": starter(self.rules(), "dress")}, headers=headers)
+        self.assertEqual(self.client.post(endpoint, data=stale).status_code, 409)
+        self.assertEqual(self.client.post(endpoint, data=selection("saved")).status_code, 303)
+        with web.app.app_context():
+            self.assertEqual(len(web.library_rows(owner)["drafts"]), 3)
+            self.assertEqual(len(web.library_rows(owner)["saved"]), 0)
+        self.assertEqual(self.client.post(endpoint, data=selection("drafts")).status_code, 303)
+        with web.app.app_context():
+            self.assertFalse(web.library_rows(owner)["drafts"])
+            self.assertEqual(s.revision(web.db(), saved["design"], 1)["recipe"], encode(web.validate(recipe, self.rules())))
+
     def test_sign_in_restores_account_drafts_designs_and_orders(self):
         email = f"{s.uid()}@example.test"
         guest_token = self.csrf()
@@ -304,6 +372,39 @@ class BackendTests(unittest.TestCase):
     def test_mutations_require_csrf(self):
         response = self.client.post("/api/designs", json={"recipe": {}})
         self.assertEqual(response.status_code, 403)
+
+    def test_public_discovery(self):
+        import json
+        import re
+        import xml.etree.ElementTree as ET
+        sitemap = ET.fromstring(self.client.get("/sitemap.xml").data)
+        urls = [el.text for el in sitemap.findall(".//{*}loc")]
+        self.assertEqual(set(urls), {web.SITE + path for path in ("/", "/shop", "/ar", "/ar/shop")})
+        self.assertIn("Sitemap: " + web.SITE + "/sitemap.xml", self.client.get("/robots.txt").text)
+        titles, descriptions = set(), set()
+        for url in urls:
+            response = web.app.test_client().get(url.removeprefix(web.SITE))
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("X-Robots-Tag", response.headers)
+            html = response.text
+            self.assertIn(f'rel="canonical" href="{url}"', html)
+            self.assertIn(f'property="og:url" content="{url}"', html)
+            for locale in ("ar", "en", "x-default"):
+                self.assertIn(f'hreflang="{locale}"', html)
+            titles.add(re.search(r"<title>(.*?)</title>", html)[1])
+            descriptions.add(re.search(r'name="description" content="([^"]+)"', html)[1])
+            self.assertNotIn('href="#shop"', html)
+            data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html)[1])
+            self.assertEqual(data["@context"], "https://schema.org")
+            if url.endswith("/shop"):
+                self.assertNotIn("<footer", html)
+                self.assertEqual(len(data["itemListElement"]), 4)
+                for key in web.PRODUCTS:
+                    self.assertIn(f'href="/studio?product={key}"', html)
+            else:
+                self.assertIn("<footer", html)
+        self.assertEqual((len(titles), len(descriptions)), (4, 4))
+        self.assertEqual(self.client.get("/shop?ref=campaign").location, "/shop")
 
     def test_only_clean_storefront_is_indexable(self):
         home = self.client.get("/")
@@ -938,6 +1039,22 @@ class BackendTests(unittest.TestCase):
         with web.app.app_context():
             self.assertEqual(s.order_row(web.db(), order_id)["state"], "ready_handover")
 
+    def test_timeline_missing_audit_and_cancel(self):
+        token = self.register()
+        submitted = self.submit(self.client, {"recipe": starter(self.rules()), "route": "pickup"},
+                                {"X-CSRF-Token": token})
+        url = submitted.json["url"]
+        with web.app.app_context(), s.write(web.db()):
+            web.db().execute("DELETE FROM events WHERE order_id=?", (url.rsplit("/", 1)[-1],))
+        page = self.client.get(url).data
+        self.assertIn(b"Commission requested", page)
+        self.assertIn(b"Confirm cancellation", page)
+        for code in (302, 409):
+            self.assertEqual(self.client.post(url + "/cancel", data={"csrf": token}).status_code, code)
+        closed = self.client.get(url).data
+        self.assertEqual(closed.count(b"Commission canceled"), 1)
+        self.assertNotIn(b"Confirm cancellation", closed)
+
     def test_pickup_one_tap_checkout_and_legacy_receipts(self):
         """Exercise request, maker acceptance, demo purchase, completion and pickup."""
         buyer = web.app.test_client()
@@ -1181,6 +1298,15 @@ class BackendTests(unittest.TestCase):
         delivered = buyer.post(f"/orders/{order_id}/confirm_delivery", data={"csrf": buyer_token})
         self.assertEqual(delivered.status_code, 302)
         self.assertEqual(buyer.post(f"/orders/{order_id}/confirm_delivery", data={"csrf": buyer_token}).status_code, 409)
+        timeline = buyer.get(submitted.json["url"]).get_data(as_text=True).split('id="commission-timeline">Timeline')[1]
+        milestones = ["Commission requested", "Matching started", "Weaver accepted", "Quote sent",
+                      "Quote revised", "Quote approved", "Making started", "Finishing checks completed",
+                      "Dispatched", "Handover paused", "Handover resumed", "Receipt confirmed"]
+        for label in milestones:
+            self.assertEqual(timeline.count(label), 1, label)
+        self.assertEqual(sorted(milestones, key=timeline.index), milestones)
+        self.assertNotIn("Payment received", timeline)
+        self.assertNotIn("Located parcel", timeline)
         with web.app.app_context():
             self.assertEqual(s.order_row(web.db(), order_id)["state"], "delivered")
             self.assertEqual(web.db().execute("SELECT COUNT(*) FROM earnings_credit WHERE order_id=?", (order_id,)).fetchone()[0], 1)

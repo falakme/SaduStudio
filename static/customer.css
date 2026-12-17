@@ -12,9 +12,6 @@ body.page-studio{--bg:#f3eee2;--paper:#fbf8f0;--text:#29281f;--muted:#625e51;--b
 .design-steps li span{font-size:10px;letter-spacing:.08em;opacity:.8}
 .page-studio .studio-grid{grid-template-columns:minmax(0,1fr) minmax(300px,350px);gap:clamp(20px,3vw,40px);align-items:start}
 .page-studio .preview-panel{min-width:0}
-.page-studio .product-picker{max-width:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--border);margin:0}
-.page-studio .product-picker button{border:0;border-radius:0;min-height:48px;background:transparent;color:var(--muted);font-weight:600}
-.page-studio .product-picker button[aria-pressed=true]{color:var(--wine);background:transparent;box-shadow:inset 0 -2px var(--wine)}
 .page-studio .preview-panel .panel-head{padding:16px 0 13px;min-height:0}
 .page-studio .preview-panel h2,.page-studio .customize h2{font:400 26px/1.1 Georgia,"Instrument Serif",serif;letter-spacing:-.02em}
 .page-studio .preview-state{margin-top:4px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
@@ -61,8 +58,6 @@ body.page-studio{--bg:#f3eee2;--paper:#fbf8f0;--text:#29281f;--muted:#625e51;--b
   .design-steps{padding:10px 0 13px;justify-content:space-between}
   .design-steps li{gap:5px;font-size:10px}
   .design-steps li+li::before{width:12px;margin-inline:4px}
-  .page-studio .product-picker button{font-size:11px;gap:4px;padding-inline:2px;min-height:43px}
-  .page-studio .product-picker button svg{width:16px;height:16px}
   .page-studio .preview-panel .panel-head{align-items:flex-start;gap:7px;flex-wrap:wrap;padding-block:12px}
   .page-studio .preview-panel h2,.page-studio .customize h2{font-size:22px}
   .page-studio .preview-surface{min-height:210px}
@@ -80,7 +75,6 @@ body.page-studio{--bg:#f3eee2;--paper:#fbf8f0;--text:#29281f;--muted:#625e51;--b
 }
 @media(max-width:360px){
   .design-steps li+li::before{width:6px;margin-inline:2px}
-  .page-studio .product-picker button{font-size:10px}
   .page-studio .preview-tools{flex-wrap:wrap}
   .page-studio .preview-tools>.button{margin-inline-start:auto}
 }

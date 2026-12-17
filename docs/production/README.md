@@ -66,3 +66,9 @@ UAE | Canada
 Pay | Making
 --- | ---
 ![One-step checkout](uae-pay.webp) | ![Ready to weave](uae-making.webp)
+
+## Marketplace discovery
+
+[Desktop Shop](shop-en-1440.webp) · [Arabic mobile Shop](shop-ar-390.webp) · [Draft and saved design controls](library-ar-390.webp) · [Quote and Timeline](timeline.webp) · [Arabic passport](passport-ar-390.webp)
+
+The Shop and homepage use one product list. The Studio opens a single product and links back to the collection. The Timeline uses stored events and the original submission timestamp. Selecting Pay approves the quote for production without a charge. Only a recorded receipt can appear as a payment event.

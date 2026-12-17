@@ -24,3 +24,14 @@ def review_design(page):
     expect(page.locator("#request-estimate")).to_have_text(price)
     expect(page.locator("#request-product")).to_have_text(page.locator("#product-name").text_content())
     expect(page.locator("#request-size")).to_have_text(page.locator("#product-size").text_content())
+
+
+def choose_textile(page, product):
+    expect(page.locator("#product-picker")).to_have_count(0)
+    page.locator("#choose-textile").click()
+    card = page.locator(f'.market-product[data-product="{product}"]')
+    expect(card).to_have_attribute("href", f"/studio?product={product}")
+    card.click()
+    page.wait_for_url(f"**/studio?product={product}")
+    expect(page.locator("#product-name")).to_have_attribute("data-studio-product", product)
+    expect(page.locator("#weave")).to_have_attribute("aria-busy", "false")

@@ -45,8 +45,41 @@
 .commission-heading .pill:is(.changes,.payment_failed,.waitlisted,.canceled) { background:var(--blush); color:var(--wine); }
 .commission-heading .pill:is(.paid,.delivered) { background:var(--sage); }
 .commission-page .commission-card h2, .commission-journey summary { font:600 18px/1.45 var(--sans); letter-spacing:0; }
-.commission-page .commission-rail { background:var(--paper); gap:0; }
-.commission-page .commission-next { background:transparent; padding-inline:0; }
+.commission-page .commission-rail { gap:16px; }
+.commission-page .commission-next {
+  background:var(--paper);
+  padding:clamp(18px, 2.4vw, 32px);
+  gap:12px;
+  grid-template-columns:minmax(0,1fr);
+}
+.commission-page .commission-next > p, .cancel-commission p {
+  color:var(--muted);
+  font-size:15px;
+  line-height:1.6;
+}
+.commission-page .cancel-commission summary {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:6px;
+  color:var(--wine);
+  font-weight:600;
+  font-size:14px;
+  cursor:pointer;
+  padding-block:14px;
+  text-align:center;
+}
+.cancel-commission[open] summary svg { transform:rotate(180deg); }
+.cancel-commission[open] { background:var(--blush); padding:0 14px 14px; }
+.commission-journey .commission-timeline li { padding-inline-start:20px; padding-block-end:20px; }
+.commission-journey .commission-timeline li::before { background:var(--wine); }
+.commission-journey .commission-timeline li:last-child { padding-block-end:0; }
+.commission-journey .commission-event { font-size:15px; line-height:1.55; align-items:baseline; }
+.commission-journey .commission-event strong { font-weight:600; }
+.commission-journey time, .timeline-actor { color:var(--muted); font-size:14px; }
+.commission-journey li[aria-current] { color:var(--wine); }
+.commission-journey li[aria-current]::before { box-shadow:0 0 0 5px var(--blush); }
+
 .commission-page .commission-preview { background:var(--sand); }
 .commission-page .commission-preview :is(.commission-preview-header,.commission-preview-meta) { border:0; }
 .commission-page .commission-preview-meta { justify-content:center; padding-block:18px; }
@@ -83,15 +116,6 @@
 .commission-page .customer-checkout .checkout-failed { color:var(--wine); font-size:15px; }
 .commission-page .payment-confirmation.payment-pending { background:var(--lilac); font:var(--type-body); }
 .commission-page .payment-confirmation { background:var(--sage); border:0; border-radius:4px; }
-.commission-page .order-message-link {
-  min-height:44px;
-  margin:0;
-  border:none;
-  padding-inline:0;
-  background:transparent;
-  font-size:14px;
-}
-.commission-page .order-message-link:hover { text-decoration:underline; text-underline-offset:.3em; }
 .commission-page .quote-note strong { display:block; margin-bottom:4px; }
 .buyer-commission-list .buyer-designs a span { font-size:14px; }
 @media(min-width:960px) {

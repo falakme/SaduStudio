@@ -158,7 +158,7 @@ ACCOUNT_ENDPOINTS = {
     "revise_price", "fulfilment_issue", "account_page", "sign_out", "change_view", "save", "request_quote", "orders", "seller",
     "capacity", "operator", "update_rules", "order", "command", "work_order", "checkout", "maker_earnings",
     "update_maker_name", "save_bank_details", "request_cashout",
-    "account_profile", "account_password", "account_delete",
+    "account_profile", "account_password", "account_delete", "delete_design",
 }
 
 
@@ -209,7 +209,7 @@ def limit_attempts(scope, identity, limit, window=300):
 def session_and_expiry():
     if request.endpoint == "market.photo":
         request.max_content_length = 5 * 1024 * 1024
-    if request.endpoint in {"static", "health", "verify", "qr"}:
+    if request.endpoint in {"static", "health", "verify", "qr", "robots", "sitemap"}:
         return
     account_id = session.get("account")
     g.account = db().execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone() if account_id else None
@@ -249,7 +249,7 @@ def session_and_expiry():
             request.endpoint in ("market.photo", "market.retry_inspection", "request_quote")):
         limit_attempts(request.endpoint, g.account["id"], 30)
     needs_account = request.endpoint in ACCOUNT_ENDPOINTS or (
-        request.endpoint == "studio" and (request.args.get("design") or request.args.get("order")))
+        request.endpoint == "studio" and any(request.args.get(k) for k in ("design", "order", "copy_order")))
     if needs_account and not g.account:
         if request.path.startswith("/api/"):
             abort(401, "Sign in to save designs and manage commissions.")
@@ -277,7 +277,8 @@ def headers(response):
             response.headers["Cache-Control"] = "public, max-age=86400"
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
-        if request.endpoint != "story" or request.query_string:
+        if ((request.endpoint not in PUBLIC_PAGES and request.endpoint not in {"robots", "sitemap"})
+                or request.query_string or response.status_code >= 400):
             response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["Referrer-Policy"] = "no-referrer"
     return response
@@ -526,7 +527,11 @@ def language():
     if g.account:
         with s.write(db()):
             db().execute("UPDATE accounts SET locale = ? WHERE id = ?", (session["locale"], g.account["id"]))
-    return redirect(local_destination(request.form.get("back")))
+    back = local_destination(request.form.get("back"))
+    for endpoint, path in PUBLIC_PAGES.items():
+        if back == path:
+            return redirect(url_for(endpoint.removesuffix("_ar") + ("_ar" if session["locale"] == "ar" else "")))
+    return redirect(back)
 
 
 def reconcile_legacy_payment(row):
@@ -563,39 +568,87 @@ def design_view(row, order_id=None, exact=False, route="pickup", product_key=DEF
     recipe["locale"] = session.get("locale", "en")
     owned = row if not copy else None
     workspace = session["buyer"]
-    if owned:
-        db_drafts = db().execute("""SELECT recipe FROM design_drafts
-            WHERE workspace = ? AND scope = ? AND base_version = ?""",
-            (workspace, draft_scope(recipe["product"], owned["id"], order_id), owned["version"])).fetchone()
-        drafts = {recipe["product"]: json.loads(db_drafts["recipe"])} if db_drafts and not exact else {}
-    elif not copy:
-        rows = db().execute("""SELECT product, recipe FROM design_drafts
-            WHERE workspace = ? AND scope = product ORDER BY updated DESC, rowid DESC""", (workspace,))
-        drafts = {draft["product"]: json.loads(draft["recipe"]) for draft in rows}
-    else:
-        drafts = {}
+    draft = None
+    if not exact and not copy:
+        if owned:
+            draft = db().execute("""SELECT recipe FROM design_drafts
+                WHERE workspace = ? AND scope = ? AND base_version = ?""",
+                (workspace, draft_scope(recipe["product"], owned["id"], order_id), owned["version"])).fetchone()
+        elif "product" in request.args:
+            draft = db().execute("""SELECT recipe FROM design_drafts
+                WHERE workspace = ? AND scope = product AND product = ?""", (workspace, product_key)).fetchone()
+        else:
+            draft = db().execute("""SELECT recipe FROM design_drafts WHERE workspace = ? AND scope = product
+                ORDER BY updated DESC, rowid DESC LIMIT 1""", (workspace,)).fetchone()
+    # The selected draft drives both first paint and the live editor. Keep
+    # unrelated drafts out of the page, including their personal inscriptions.
+    if draft:
+        recipe = json.loads(draft["recipe"])
+        recipe.setdefault("product", DEFAULT_PRODUCT)
+        recipe["locale"] = session.get("locale", "en")
     order_delivery = s.order_row(db(), order_id) if order_id else None
     return render_template("studio.html", page="studio", product=product_for(recipe), boot={
-        "recipe": recipe, "starters": {key: starter(rules, key) for key in PRODUCTS}, "rules": rules, "colors": COLORS,
-        "motifs": MOTIFS, "products": studio_products(), "design": owned["id"] if owned else None,
+        "recipe": recipe, "starter": starter(rules, recipe["product"]), "rules": rules, "colors": COLORS,
+        "motifs": MOTIFS, "product": studio_products()[recipe["product"]], "design": owned["id"] if owned else None,
         "version": owned["version"] if owned else None, "resume": owned["resume"] if owned else None,
-        "order": order_id, "loaded": bool(row), "exact": exact, "route": route, "drafts": drafts,
+        "order": order_id, "loaded": bool(row), "exact": exact, "route": route, "draft": bool(draft),
         "reviewKey": session.setdefault("review_key", secrets.token_urlsafe(16)),
         "shippingRegion": order_delivery["shipping_region"] if order_delivery else None,
         "deliverySnapshot": json.loads(order_delivery["address_snapshot"]) if order_delivery and order_delivery["address_snapshot"] else None,
-        "authenticated": bool(g.account), "explicitProduct": "product" in request.args,
-        "draftProduct": next(iter(drafts), None), "claimBrowserDrafts": session.get("claim_browser_drafts", False),
+        "authenticated": bool(g.account),
+        "claimBrowserDrafts": session.get("claim_browser_drafts", False),
         "accountRequired": url_for("register"), "draftUrl": url_for("save_draft"),
         "locale": recipe["locale"], "csrf": session["csrf"], "studioUrl": url_for("studio"),
     })
 
 
-@app.get("/")
-def story():
+SITE = public_origin or "https://sadustudio.falak.me"
+PUBLIC_PAGES = {"story": "/", "shop": "/shop", "story_ar": "/ar", "shop_ar": "/ar/shop"}
+
+
+@app.get("/robots.txt")
+def robots():
+    return app.response_class(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n", mimetype="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    from xml.etree import ElementTree as ET
+    root = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for path in PUBLIC_PAGES.values():
+        ET.SubElement(ET.SubElement(root, "url"), "loc").text = SITE + path
+    return app.response_class(ET.tostring(root, encoding="utf-8", xml_declaration=True),
+                              mimetype="application/xml")
+
+
+@app.get("/shop/")
+@app.get("/ar/shop/")
+@app.get("/ar/")
+def storefront_slash():
+    return redirect(request.path.rstrip("/"), 301)
+
+
+@app.get("/", endpoint="story")
+@app.get("/ar", endpoint="story_ar")
+@app.get("/shop", endpoint="shop")
+@app.get("/ar/shop", endpoint="shop_ar")
+def storefront():
+    page = request.endpoint.removesuffix("_ar")
     editor = {key: request.args[key] for key in ("design", "order", "product") if request.args.get(key)}
     if editor:
         return redirect(url_for("studio", **editor))
-    return render_template("story.html", page="story", brand_origin=public_origin or "https://sadustudio.falak.me")
+    if request.query_string and not (page == "story" and request.query_string == b"intro=1"):
+        return redirect(url_for(request.endpoint), 301)
+    if request.endpoint.endswith("_ar"):
+        if not g.account:
+            session["locale"] = "ar"
+        elif session["locale"] != "ar":
+            return redirect(url_for(page))
+    elif session.get("locale") == "ar":
+        return redirect(url_for(page + "_ar"))
+    return render_template(page + ".html", page=page, brand_origin=SITE,
+                           canonical=SITE + request.path, english=SITE + PUBLIC_PAGES[page],
+                           arabic=SITE + PUBLIC_PAGES[page + "_ar"])
 
 
 @app.get("/studio")
@@ -607,6 +660,9 @@ def studio():
     if g.get("account_role") == "operator":
         return redirect(url_for("operator"))
     require("buyer")
+    if request.args.get("copy_order"):
+        source = scoped_order(request.args["copy_order"])
+        return design_view(s.revision(db(), source["design"], source["revision"]), exact=True, copy=True)
     if order_id:
         order = scoped_order(order_id)
         if order["state"] != "changes":
@@ -614,7 +670,7 @@ def studio():
         return design_view(s.revision(db(), order["design"]), order_id, route=order["route"])
     if design_id:
         row = s.revision(db(), design_id)
-        if not row or row["buyer"] != session["buyer"]:
+        if not row or row["buyer"] != session["buyer"] or retired(design_id):
             abort(404)
         return design_view(row)
     product_key = request.args.get("product", DEFAULT_PRODUCT)
@@ -629,7 +685,7 @@ def resume(token):
         return redirect(url_for("seller"))
     source = db().execute("SELECT * FROM designs WHERE resume = ?", (token,)).fetchone()
     source_version = request.args.get("r", type=int)
-    if not source:
+    if not source or retired(source["id"]):
         abort(404)
     row = s.revision(db(), source["id"], source_version)
     if not row:
@@ -646,6 +702,10 @@ def catalogue():
     public_products = studio_products()
     return {"product": public_products[DEFAULT_PRODUCT], "products": public_products,
             "motifs": MOTIFS, "colors": COLORS, "rules": s.workspace_rules_for(db(), session["buyer"])}
+
+
+def retired(design):
+    return db().execute("SELECT 1 FROM retired_designs WHERE design=?", (design,)).fetchone() is not None
 
 
 def draft_scope(product, design=None, order=None):
@@ -673,7 +733,7 @@ def save_draft():
                 if commission["design"] != design or commission["state"] != "changes":
                     abort(409, "The commission is not awaiting this revision.")
             current = s.revision(db(), design)
-            if not current or current["buyer"] != workspace:
+            if not current or current["buyer"] != workspace or (not order and retired(design)):
                 abort(404)
             if type(version) is not int or current["version"] != version:
                 abort(409, "A newer design revision exists. Reopen the saved design to continue.")
@@ -715,6 +775,15 @@ def save_design(payload):
         row = s.revision(db(), design_id)
         if not row or row["buyer"] != session["buyer"]:
             abort(404)
+        if retired(design_id):
+            # Only an active order revision may bring a deleted design back.
+            order_id = payload.get("order")
+            if not isinstance(order_id, str):
+                abort(404)
+            order = scoped_order(order_id)
+            if order["design"] != design_id or order["state"] != "changes":
+                abort(409)
+            db().execute("DELETE FROM retired_designs WHERE design=?", (design_id,))
         if row["recipe"] == raw:
             clear_matching_draft(payload, recipe)
             return row
@@ -857,23 +926,88 @@ def request_quote():
     return {"url": url_for("order", order_id=order_id)}
 
 
+def library_rows(owner):
+    drafts = db().execute("""SELECT d.scope AS id, d.product, d.recipe, d.updated, d.base_version
+        FROM design_drafts d WHERE d.workspace = ? ORDER BY d.updated DESC, d.scope""", (owner,)).fetchall()
+    saved = db().execute("""SELECT designs.id, revisions.version, revisions.recipe, d.updated
+        FROM designs JOIN revisions ON designs.id = revisions.design
+        LEFT JOIN design_drafts d ON d.workspace=designs.buyer AND d.scope='design:' || designs.id
+        WHERE designs.buyer = ? AND designs.id NOT IN (SELECT design FROM retired_designs)
+        AND revisions.version = (SELECT MAX(version) FROM revisions WHERE design = designs.id)
+        ORDER BY designs.rowid DESC""", (owner,)).fetchall()
+    return {"drafts": drafts, "saved": saved}
+
+
+def library_stamp(rows):
+    # Bind confirmation to what was shown, including any edits in a second tab.
+    return hashlib.sha256(encode([tuple(row) for row in rows]).encode()).hexdigest()
+
+
+@app.post("/orders/designs/delete")
+def delete_design():
+    require("buyer")
+    owner = g.account["id"]
+    kind = request.form.get("kind")
+    target = request.form.get("target")
+    if kind not in ("drafts", "saved") or not target or request.form.get("confirm") != "delete":
+        abort(400)
+    with s.write(db()):
+        rows = [row for row in library_rows(owner)[kind] if target in ("all", row["id"])]
+        if not rows:
+            abort(404)
+        if library_stamp(rows) != request.form.get("stamp"):
+            abort(409, tr("Your designs changed. Refresh and review them before deleting.",
+                          "تغيّرت تصاميمك. حدّث الصفحة وراجعها قبل الحذف."))
+        for row in rows:
+            key = row["id"]
+            scope = key if kind == "drafts" else draft_scope(None, key)
+            db().execute("DELETE FROM design_drafts WHERE workspace=? AND scope=?", (owner, scope))
+            if kind == "drafts":
+                continue
+            if db().execute("SELECT 1 FROM orders WHERE design=?", (key,)).fetchone():
+                # Keep the immutable source for production, revisions and public records.
+                # Retire all old share URLs, including if the owner later saves a revision.
+                db().execute("UPDATE designs SET resume=? WHERE id=?", (secrets.token_urlsafe(24), key))
+                db().execute("INSERT INTO retired_designs VALUES (?)", (key,))
+            else:
+                db().execute("DELETE FROM revisions WHERE design=?", (key,))
+                db().execute("DELETE FROM designs WHERE id=?", (key,))
+    flash(tr("Drafts updated.", "تم تحديث المسودات.") if kind == "drafts"
+          else tr("Saved designs updated.", "تم تحديث التصاميم المحفوظة."))
+    return redirect(url_for("orders", _anchor="designs"), code=303)
+
+
+def library_view(kind, rows):
+    items = []
+    for row in rows:
+        recipe = json.loads(row["recipe"])
+        key = row["id"]
+        target = {"design": key}
+        note = tr("Revision", "الإصدار") + " " + str(row["version"]) if kind == "saved" else tr("Continue", "تابع")
+        if kind == "drafts":
+            scope, _, ref = key.partition(":")
+            if scope == "design":
+                target = {"design": ref}
+                note = tr("Unsaved edits", "تعديلات غير محفوظة")
+            elif scope == "order":
+                target = {"order": ref}
+                note = tr("Order", "طلب") + " " + ref[:8].upper()
+            else:
+                target = {"product": key}
+        elif row["updated"] is not None:
+            note += tr(" · Draft in progress", " · مسودة قيد التعديل")
+        items.append({"id": key, "recipe": recipe, "product": product_for(recipe), "note": note,
+                      "url": url_for("studio", **target), "stamp": library_stamp([row])})
+    return {"entries": items, "stamp": library_stamp(rows)}
+
+
 @app.get("/orders")
 def orders():
     require("buyer")
     rows = db().execute("SELECT * FROM orders WHERE buyer = ? ORDER BY created DESC",
                         (session["buyer"],)).fetchall()
-    drafts = db().execute("""SELECT product, recipe FROM design_drafts
-        WHERE workspace = ? AND scope = product ORDER BY updated DESC""", (session["buyer"],)).fetchall()
-    saved = db().execute("""SELECT designs.id, revisions.version, revisions.recipe FROM designs
-        JOIN revisions ON designs.id = revisions.design
-        WHERE designs.buyer = ? AND revisions.version = (
-            SELECT MAX(version) FROM revisions WHERE design = designs.id
-        ) ORDER BY designs.rowid DESC""", (session["buyer"],)).fetchall()
-    drafts = [{**row, "recipe": json.loads(row["recipe"])} for row in drafts]
-    saved = [{**row, "recipe": json.loads(row["recipe"])} for row in saved]
-    for item in saved:
-        item["product"] = product_for(item["recipe"])
-    return render_template("dashboard.html", page="orders", rows=with_products(rows), drafts=drafts, saved=saved)
+    library = {kind: library_view(kind, entries) for kind, entries in library_rows(session["buyer"]).items()}
+    return render_template("dashboard.html", page="orders", rows=with_products(rows), library=library)
 
 
 def with_products(rows):
@@ -1056,26 +1190,77 @@ def update_rules():
     return redirect(url_for("operator"))
 
 
+def customer_timeline(row, events):
+    """Project persisted transitions into milestones without exposing audit notes."""
+    labels = {
+        "requested": tr("Commission requested", "تم تقديم الطلب"),
+        "matching": tr("Matching started", "بدأ البحث عن حرفية"),
+        "changes": tr("Design changes requested", "طُلب تعديل التصميم"),
+        "resubmitted": tr("Revised design submitted", "تم تقديم التصميم المعدّل"),
+        "offer_accepted": tr("Weaver accepted", "قبلت الحرفية الطلب"),
+        "quote_issued": tr("Quote sent", "تم إرسال عرض السعر"),
+        "revised": tr("Quote revised", "تم تعديل عرض السعر"),
+        "approved": tr("Quote approved", "تمت الموافقة على العرض"),
+        "receipt": tr("Payment received", "تم استلام الدفعة"),
+        "weaving": tr("Making started", "بدأ النسج"),
+        "rework": tr("Returned for adjustments", "أُعيدت القطعة للتعديل"),
+        "quality": tr("Submitted for quality review", "أُرسلت القطعة لفحص الجودة"),
+        "ready_handover": tr("Finishing checks completed", "اكتملت فحوص التشطيب"),
+        "dispatch_ready": tr("Quality review completed", "اكتمل فحص الجودة"),
+        "ready_pickup": tr("Ready for pickup", "جاهزة للاستلام"),
+        "dispatched": tr("Dispatched", "تم الشحن"),
+        "held": tr("Handover paused", "عُلّق التسليم"),
+        "resolved": tr("Handover resumed", "استؤنف التسليم"),
+        "delivered": tr("Receipt confirmed", "تأكّد الاستلام"),
+        "collected": tr("Pickup confirmed", "تأكّد الاستلام من الموقع"),
+        "canceled": tr("Commission canceled", "أُلغي الطلب"),
+    }
+    actors = {"buyer": tr("You", "أنت"), "maker": tr("Weaver", "الحرفية")}
+    timeline = []
+
+    def add(key, at, actor):
+        if key in labels and (not timeline or timeline[-1]["key"] != key or key == "revised"):
+            timeline.append({"key": key, "title": labels[key], "at": at,
+                             "actor": actors.get(actor, tr("Studio", "الاستوديو"))})
+
+    add("requested", row["created"], "buyer")
+    quoted = False
+    for event in events:
+        key, actor, note = event["state"], event["actor"], event["note"] or ""
+        if actor == "operator" and note == "Public record revoked.":
+            continue
+        if key in ("ready_pickup", "dispatched", "ready_handover") and note.startswith("Fulfilment "):
+            key = "held" if note.startswith("Fulfilment report:") else "resolved"
+        elif key in ("eligible", "offer_open", "waitlisted"):
+            if timeline[-1]["key"] == "changes" and actor == "buyer":
+                add("resubmitted", event["at"], actor)
+            key, actor = "matching", "system"
+        elif key == "review" and actor == "buyer" and timeline[-1]["key"] == "changes":
+            key = "resubmitted"
+        elif key == "quote_issued":
+            key = "revised" if quoted else key
+            quoted = True
+        elif key in ("ready", "payment_pending") and actor == "buyer":
+            key = "approved"
+        elif key == "paid" and actor == "operator" and row["payment_state"] == "recorded":
+            if db().execute("SELECT 1 FROM payment_receipts WHERE order_id=?", (row["id"],)).fetchone():
+                key = "receipt"
+        elif key == "weaving" and actor == "operator":
+            key = "rework"
+        elif row["route"] == "pickup":
+            key = {"delivered": "collected", "dispatched": "ready_pickup"}.get(key, key)
+        add(key, event["at"], actor)
+    return timeline
+
+
 @app.get("/orders/<order_id>")
 def order(order_id):
     row = scoped_order(order_id)
     recipe = json.loads(s.revision(db(), row["design"], row["revision"])["recipe"])
     product = product_for(recipe)
-    events = db().execute("SELECT * FROM events WHERE order_id = ? ORDER BY id DESC", (order_id,)).fetchall()
+    events = db().execute("SELECT * FROM events WHERE order_id = ? ORDER BY at, id", (order_id,)).fetchall()
     if session.get("role", "buyer") == "buyer":
-        # Public progress is a small customer journey, not the operational audit
-        # stream. Collapse allocation changes and remove internal notes/actors.
-        public_states = {"eligible": "review", "offer_open": "review", "waitlisted": "review"}
-        projected = []
-        for event in events:
-            state = public_states.get(event["state"], event["state"])
-            if event["actor"] == "demo_payment" and state == "paid":
-                state = "payment_pending" if row["state"] == "payment_pending" else "quote_issued"
-            if projected and projected[-1]["state"] == state:
-                continue
-            projected.append({"id": event["id"], "at": event["at"], "state": state,
-                              "actor": "customer", "note": None})
-        events = projected
+        events = customer_timeline(row, events)
     offer = s.live_offer(db(), order_id, session.get("maker") if session.get("role") == "maker" else None)
     quote = s.latest_quote(db(), order_id)
     record = db().execute("SELECT * FROM records WHERE order_id = ?", (order_id,)).fetchone()
@@ -1501,7 +1686,7 @@ def verify(token):
     record = public_record(token)
     public_recipe = json.loads(record["recipe"])
     return render_template("verify.html", public=True, record=record,
-                           product=product_for(public_recipe), recipe=public_recipe)
+                           product=product_for(public_recipe), recipe=public_recipe), 410 if record["revoked"] else 200
 
 
 @app.get("/verify/<token>/qr")

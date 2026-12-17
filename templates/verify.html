@@ -35,7 +35,13 @@
          data-weave-error="{{ tr('Preview unavailable. See the yarns and pattern below.','المعاينة غير متاحة. اطّلع على الخيوط والزخارف أدناه.') }}">
       <p role="status">{{ tr('Preparing the textile…','جارٍ تجهيز القطعة…') }}</p>
     </div>
-    <p class="record-caption">{{ tr('Design dimensions','أبعاد التصميم') }} <bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi></p>
+    <div class="record-caption">
+      <bdi dir="ltr">{{ product.width }} × {{ product.length }} mm</bdi>
+      <button class="record-detail" type="button" hidden aria-controls="record-preview" aria-pressed="false"
+              data-detail-label="{{ tr('Detail of the approved weave','تفاصيل النسيج المعتمد') }}">
+        {{ icon('zoom-in',18) }}{{ tr('Weave detail','تفاصيل النسيج') }}
+      </button>
+    </div>
   </section>
   <section class="record-details" aria-labelledby="record-details-title">
     <h2 id="record-details-title">{{ tr('Design record','سجل التصميم') }}</h2>

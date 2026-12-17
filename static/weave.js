@@ -922,12 +922,26 @@
       return;
     }
     const status = target.querySelector('[role="status"]');
-    const observer = new ResizeObserver(([entry]) => {
-      const viewport = entry.contentRect;
-      if (!viewport.width || !viewport.height) return;
-      paint(target, data.recipe, data.colors, {...options, viewport}).catch(() => {
+    const toggle = target.id && document.querySelector(`[data-detail-label][aria-controls="${target.id}"]`);
+    let viewport;
+    function update() {
+      if (!viewport?.width || !viewport.height) return;
+      const detail = toggle ? toggle.getAttribute("aria-pressed") === "true" : options.detail;
+      const label = toggle && detail ? toggle.dataset.detailLabel : options.label;
+      paint(target, data.recipe, data.colors, {...options, viewport, detail, label}).then(() => {
+        if (toggle) toggle.hidden = false;
+      }).catch(() => {
         if (status?.isConnected) status.textContent = target.dataset.weaveError;
       });
+    }
+    if (toggle) toggle.addEventListener("click", () => {
+      toggle.setAttribute("aria-pressed", String(toggle.getAttribute("aria-pressed") !== "true"));
+      update();
+    });
+    target.addEventListener("contextrestored", update, true);
+    const observer = new ResizeObserver(([entry]) => {
+      viewport = entry.contentRect;
+      update();
     });
     const observe = () => observer.observe(target);
     if (entrance && options.shop) entrance.finished.then(observe, observe);

@@ -3,7 +3,7 @@
 import os
 
 from playwright.sync_api import expect, sync_playwright
-from studio_flow import advance_to_lettering, review_design
+from studio_flow import advance_to_lettering, choose_textile, review_design
 
 
 def check_language_and_review(page):
@@ -20,12 +20,12 @@ def check_language_and_review(page):
     page.reload()
     expect(page.locator("#flat-mode")).to_have_attribute("aria-pressed", "true")
     page.locator("#model-mode").click()
-    page.locator('[data-product="pillow"]').click()
+    choose_textile(page, "pillow")
     expect(page.locator("#flat-mode")).to_have_attribute("aria-pressed", "true")
-    page.locator('[data-product="dress"]').click()
+    choose_textile(page, "dress")
     expect(page.locator("#model-mode")).to_have_attribute("aria-pressed", "true")
     page.locator("#mock-mode").click()
-    page.locator('[data-product="bookmark"]').click()
+    choose_textile(page, "bookmark")
     expect(page.locator("#mock-mode")).to_have_attribute("aria-pressed", "true")
     page.locator("#colorway-2").click()
     expect(page.locator("#mock-mode")).to_have_attribute("aria-pressed", "true")
@@ -39,7 +39,8 @@ def check_language_and_review(page):
     expect(page.locator("html")).to_have_attribute("dir", "rtl")
     expect(page.locator("#inscription")).to_have_value("Liwa ليوا")
     expect(page.locator("#editor-tab-lettering")).to_have_attribute("aria-selected", "true")
-    for selector in ('[data-product="bookmark"]', "#mock-mode", "#colorway-2"):
+    expect(page.locator("#product-name")).to_have_attribute("data-studio-product", "bookmark")
+    for selector in ("#mock-mode", "#colorway-2"):
         expect(page.locator(selector)).to_have_attribute("aria-pressed", "true")
     stage = page.locator("#weave")
     stage.press("+")

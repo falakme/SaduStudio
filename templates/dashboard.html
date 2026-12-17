@@ -4,7 +4,8 @@
 {% block title %}{{ {'maker':tr('Weaver desk','مكتب الحرفية'),'operator':tr('Operations','العمليات'),'orders':tr('My orders','طلباتي')}[page] }} · Sadu Studio{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='atelier-ops.css') }}">
-  {% if page == 'orders' and role == 'buyer' %}<link rel="stylesheet" href="{{ url_for('static', filename='atelier-customer.css') }}">{% endif %}
+  {% if page == 'orders' and role == 'buyer' %}<link rel="stylesheet" href="{{ url_for('static', filename='atelier-customer.css') }}">
+  <script src="{{ url_for('static', filename='design-library.js') }}" defer></script>{% endif %}
   <script src="{{ url_for('static', filename='ops.js') }}" defer></script>
 {% endblock %}
 {% block content %}
@@ -166,15 +167,43 @@
       </div>
       {% endif %}
       <div class="buyer-designs" id="designs">
-        <section aria-labelledby="drafts-title">
-          <h2 id="drafts-title">{{ tr('Autosaved drafts','المسودات المحفوظة تلقائياً') }}</h2>
-          {% for draft in drafts %}<a href="{{ url_for('studio', product=draft.product) }}">{{ thumbnail(draft.recipe) }}<strong>{{ tr(products[draft.product].name,products[draft.product].ar) }}</strong><span>{{ tr('Continue','تابع') }}</span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Your drafts will appear here.','ستظهر مسوداتك هنا.') }}</p>{% endfor %}
+        {% for kind, group in library.items() %}
+        {% set is_draft = kind == 'drafts' %}
+        {% set title = tr('Autosaved drafts','المسودات المحفوظة تلقائياً') if is_draft else tr('Saved designs','التصاميم المحفوظة') %}
+        <section aria-labelledby="{{ kind }}-title">
+          <div class="library-heading">
+            <h2 id="{{ kind }}-title">{{ title }}</h2>
+            {% if group.entries %}
+            <button type="button" class="library-clear" data-kind="{{ kind }}" data-target="all" data-stamp="{{ group.stamp }}"
+                    data-question="{{ tr('Delete all drafts?', 'حذف كل المسودات؟') if is_draft else tr('Delete all saved designs?', 'حذف كل التصاميم المحفوظة؟') }}"
+                    aria-label="{{ tr('Clear all drafts','حذف كل المسودات') if is_draft else tr('Clear all saved designs','حذف كل التصاميم المحفوظة') }}" aria-haspopup="dialog">{{ tr('Clear all','حذف الكل') }}</button>
+            {% endif %}
+          </div>
+          {% for item in group.entries %}
+          {% set name = tr(item.product.name,item.product.ar) %}
+          {% set action = tr('Delete draft','حذف المسودة') if is_draft else tr('Delete saved design','حذف التصميم المحفوظ') %}
+          <div class="library-row">
+            <a href="{{ item.url }}">{{ thumbnail(item.recipe) }}<div><strong>{{ name }}</strong><small>{{ item.note }}</small></div>{{ icon('arrow',16) }}</a>
+            <button type="button" class="library-delete" data-kind="{{ kind }}" data-target="{{ item.id }}" data-stamp="{{ item.stamp }}"
+                    data-question="{{ action }} · {{ name }}{{ tr('?', '؟') }}" aria-label="{{ action }} · {{ name }} · {{ item.note }}" aria-haspopup="dialog">{{ icon('trash',18) }}</button>
+          </div>
+          {% else %}
+          <p>{{ tr('Your drafts will appear here.','ستظهر مسوداتك هنا.') if is_draft else tr('Use Save design in the studio to keep a revision here.','اختر حفظ التصميم في الاستوديو للاحتفاظ بإصدار هنا.') }}</p>
+          {% endfor %}
         </section>
-        <section aria-labelledby="saved-title">
-          <h2 id="saved-title">{{ tr('Saved designs','التصاميم المحفوظة') }}</h2>
-          {% for design in saved %}<a href="{{ url_for('studio',design=design.id) }}">{{ thumbnail(design.recipe) }}<strong>{{ tr(design.product.name,design.product.ar) }}</strong><span>{{ tr('Revision','الإصدار') }} <bdi dir="ltr">r{{ design.version }}</bdi></span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Use Save design in the studio to keep a revision here.','اختر حفظ التصميم في الاستوديو للاحتفاظ بإصدار هنا.') }}</p>{% endfor %}
-        </section>
+        {% endfor %}
       </div>
+      <dialog class="library-confirm" aria-labelledby="delete-title" aria-describedby="delete-note">
+        <form method="post" action="{{ url_for('delete_design') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="kind"><input type="hidden" name="target"><input type="hidden" name="stamp">
+          <h2 id="delete-title"></h2>
+          <p id="delete-note" data-drafts="{{ tr('These edits will be lost. Saved designs and orders will stay unchanged.', 'ستفقد هذه التعديلات. لن تتأثر التصاميم المحفوظة والطلبات.') }}"
+             data-saved="{{ tr('This removes the saved revisions and their draft edits. Shared links will stop working. Your orders will stay unchanged.', 'ستُحذف الإصدارات المحفوظة ومسودات تعديلها وتتوقف روابط المشاركة عن العمل. لن تتأثر طلباتك.') }}"></p>
+          <div><button type="button" class="button outlined" data-close autofocus>{{ tr('Cancel','إلغاء') }}</button>
+          <button class="button primary" name="confirm" value="delete">{{ tr('Delete','حذف') }}</button></div>
+        </form>
+      </dialog>
       {% endif %}
     </div>
 

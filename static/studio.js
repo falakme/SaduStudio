@@ -1,13 +1,12 @@
 (() => {
   if (!window.SaduWeave) return; // Leave the server-rendered reference and reload link available.
   const data = JSON.parse(document.getElementById("studio-data").textContent);
-  const {rules, colors, motifs, products} = data;
+  const {rules, colors, motifs, product} = data;
   const $ = id => document.getElementById(id);
   const t = (en, ar) => data.locale === "ar" ? ar : en;
   const clone = value => typeof structuredClone === "function"
     ? structuredClone(value) : JSON.parse(JSON.stringify(value));
   const legacyDraftKey = () => `sadu-draft:${design || "starter"}:${data.order || ""}`;
-  const databaseDrafts = data.drafts;
   const pendingDrafts = new Map();
   let draftTimer;
   let lastEditTime = 0;
@@ -28,7 +27,10 @@
     modelView = mode === "model";
     detail = mode === "detail";
     if (persist) {
-      try { localStorage.setItem(preferenceKey, mode); } catch { /* Private mode. */ }
+      try { localStorage.setItem(preferenceKey, mode); }
+      catch {
+        try { sessionStorage.setItem(preferenceKey, mode); } catch { /* Storage unavailable. */ }
+      }
     }
   }
   function price(fils) {
@@ -46,9 +48,7 @@
 
   function readDraft() {
     if (data.exact) return;
-    const product = data.loaded || data.explicitProduct ? recipe.product : data.draftProduct || recipe.product;
-    if (databaseDrafts[product]) {
-      recipe = {...clone(databaseDrafts[product]), locale: data.locale};
+    if (data.draft) {
       status = t("Draft autosaved", "حُفظت المسودة تلقائياً");
       return;
     }
@@ -58,7 +58,7 @@
       const previous = JSON.parse(localStorage.getItem(key));
       if (previous && previous.version === (version || null)) {
         const draft = {product: "bookmark", ...previous.recipe, locale: data.locale};
-        if (!data.explicitProduct || draft.product === product) {
+        if (draft.product === recipe.product) {
           recipe = draft;
           storeDraft(key);
         }
@@ -465,7 +465,6 @@
   }
 
   function updatePreview() {
-    const product = products[recipe.product];
     const name = t(product.name,product.ar);
     const dayRange = product.days.join("–");
     const days = t(dayRange, `\u2066${dayRange}\u2069`);
@@ -476,7 +475,6 @@
     $("product-size").textContent = `${product.width} × ${product.length} mm`;
     $("product-price").textContent = price(product.item);
     $("review-price").textContent = $("product-price").textContent;
-    document.title = t(`Design a ${name.toLowerCase()} · Sadu Studio`, `صمّم ${name} · استوديو السدو`);
     $("product-days").textContent = `${days} ${t("days to make","يوماً للنسج")}`;
     $("request-size").textContent = $("product-size").textContent;
     $("request-estimate").textContent = $("product-price").textContent;
@@ -490,13 +488,10 @@
       : t("Small tag", "بطاقة صغيرة");
     $("preview-state").textContent = t(...colors[recipe.palette[0]]) + " · " +
       t(`${recipe.bands.length} bands`, `${recipe.bands.length} أشرطة`);
-    document.querySelectorAll("[data-product]").forEach(button => {
-      button.setAttribute("aria-pressed",String(button.dataset.product === recipe.product));
-    });
     $("save-status").lastElementChild.textContent = status;
     $("undo").disabled = back.length === 0;
     $("redo").disabled = forward.length === 0;
-    $("reset").disabled = choices(recipe) === choices(data.starters[recipe.product]);
+    $("reset").disabled = choices(recipe) === choices(data.starter);
     $("model-mode").hidden = !hasModel();
     const onModel = modelView && hasModel();
     $("model-mode").setAttribute("aria-pressed", String(onModel));
@@ -521,7 +516,6 @@
   function paintCurrentPreview() {
     const target = previewTarget;
     const displayedRecipe = recipe;
-    const product = products[recipe.product];
     const productName = t(product.name, product.ar);
     const model = modelView && hasModel();
     // Set final padding before measuring, so the first paint does not require
@@ -726,7 +720,6 @@
     savedRecipeFingerprint = JSON.stringify(savedRecipe);
     updateDraftStatus(t(`Saved revision ${version}`,`تم حفظ الإصدار ${version}`));
     pendingDrafts.delete(oldScope);
-    if (!payload.design) productDrafts.delete(savedRecipe.product);
     if (recipe !== savedRecipe) storeDraft();
     const url = new URL(window.location.href);
     if (!data.order) {
@@ -797,8 +790,9 @@
     if (data.exact && JSON.stringify(recipe) !== savedRecipeFingerprint) {
       url.pathname = data.studioUrl;
       url.searchParams.delete("r");
+      url.searchParams.delete("copy_order");
     }
-    if (url.pathname === data.studioUrl && !design && !data.order) {
+    if (url.pathname === data.studioUrl && !design && !data.order && !url.searchParams.has("copy_order")) {
       url.searchParams.set("product",recipe.product);
     } else url.searchParams.delete("product");
     if (design && !data.order && url.pathname === data.studioUrl) url.searchParams.set("design",design);
@@ -895,8 +889,7 @@
     restoreTicket++;
     restoring = false;
     $("editor-error").hidden = true;
-    const switched = previous.product !== recipe.product;
-    if (switched || JSON.stringify(previous.palette) !== JSON.stringify(recipe.palette) ||
+    if (JSON.stringify(previous.palette) !== JSON.stringify(recipe.palette) ||
         previous.rules_version !== recipe.rules_version) {
       completed = 0;
       proof = null;
@@ -904,23 +897,16 @@
       completed = Math.min(1,completed);
     } else completed = Math.min(2,completed);
     $("product-change-note").textContent = "";
-    if (switched) {
-      productDrafts.set(previous.product, clone(previous));
-      selected = selectedYarn = 0;
-      chooseMode(preferredMode);
-      zoom = 1;
-    }
-    if (switched || recipe.inscription.trim()) {
+    if (recipe.inscription.trim()) {
       noLettering.checked = false;
       heldLettering = null;
     }
     syncLettering();
-    if (editorStep > completed) openEditorStep(completed, false, switched);
+    if (editorStep > completed) openEditorStep(completed);
     else {
       syncSteps();
-      syncLocation(switched);
+      syncLocation();
     }
-    if (switched) restoreProgress();
   }
 
   // Skipping is reversible within this edit. Drafts and commissions always
@@ -1018,13 +1004,13 @@
     openEditorStep(index,true);
   }
   $("review-back").onclick = () => editFromReview(2);
-  document.querySelector('a[href="#product-picker"]')?.addEventListener("click", event => {
+  $("choose-textile").addEventListener("click", async event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (busy || advancing) return;
-    if (!review.hidden) editFromReview(0);
-    window.scrollTo({top:0,behavior:"instant"});
-    $("product-picker").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+    const destination = event.currentTarget.href;
+    if (await flushDrafts()) location.assign(destination);
+    else report(new Error(t("Draft not saved. Retry to continue.", "تعذّر حفظ المسودة. أعد المحاولة للمتابعة.")), "studio-alert");
   });
   review.querySelectorAll("[data-edit-step]").forEach(control => {
     control.onclick = () => editFromReview(Number(control.dataset.editStep));
@@ -1039,23 +1025,12 @@
     if (state.review && review.hidden) reviewDesign(false);
   });
 
-  const productDrafts = new Map(Object.entries(databaseDrafts));
   $("reset").onclick = () => {
     noLettering.checked = false;
-    change({...clone(data.starters[recipe.product]), locale:data.locale});
+    change({...clone(data.starter), locale:data.locale});
     syncLettering();
     $("product-change-note").textContent = t("Starter design restored. Undo to return to your changes.", "استُعيد التصميم الأولي. تراجع للعودة إلى تعديلاتك.");
   };
-  $("product-picker").addEventListener("click", event => {
-    const button = event.target.closest("[data-product]");
-    if (!button) return;
-    const product = button.dataset.product;
-    if (product === recipe.product) {
-      updatePreview();
-      return;
-    }
-    change({...clone(productDrafts.get(product) || data.starters[product]), locale:data.locale});
-  });
   $("lettering-tag")?.addEventListener("click", () => patch(next => { delete next.inscription_band; }));
   $("lettering-full-band")?.addEventListener("click", () => {
     if (Number.isInteger(recipe.inscription_band)) return;
@@ -1143,7 +1118,7 @@
     const {route,shipping_region,address} = window.SaduAddress?.values() || {
       route:$("request-route").value, shipping_region:$("request-region").value
     };
-    const item = products[recipe.product].item;
+    const item = product.item;
     const amount = window.shippingEstimate(route,shipping_region,item,$("request-shipping").dataset);
     $("request-delivery-line").hidden = route === "pickup";
     $("international-note").hidden = route !== "international";
@@ -1221,7 +1196,9 @@
     const destination = new URL(data.studioUrl, location.origin);
     if (data.order) destination.searchParams.set("order", data.order);
     else if (design) destination.searchParams.set("design", design);
-    else destination.searchParams.set("product", recipe.product);
+    else if (data.exact && new URL(location.href).searchParams.has("copy_order")) {
+      destination.searchParams.set("copy_order", new URL(location.href).searchParams.get("copy_order"));
+    } else destination.searchParams.set("product", recipe.product);
     destination.searchParams.set("step", editorStep);
     destination.searchParams.set("mode",preferredMode);
     if (!review.hidden) destination.searchParams.set("review","1");
@@ -1251,7 +1228,10 @@
   selectedYarn = position("yarn", recipe.palette.length);
   let initialMode = view.get("mode") || history.state?.mode;
   if (!initialMode) {
-    try { initialMode = localStorage.getItem(preferenceKey); } catch { /* Use the default. */ }
+    try { initialMode = localStorage.getItem(preferenceKey); }
+    catch {
+      try { initialMode = sessionStorage.getItem(preferenceKey); } catch { /* Use the default. */ }
+    }
   }
   chooseMode(["detail","model","flat"].includes(initialMode) ? initialMode : "model");
   zoom = Math.max(1, Math.min(zoomLimit(), Number(view.get("zoom")) || 1));

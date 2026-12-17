@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS designs (
     id TEXT PRIMARY KEY, buyer TEXT NOT NULL, resume TEXT NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS designs_by_buyer ON designs(buyer);
+CREATE TABLE IF NOT EXISTS retired_designs (
+    design TEXT PRIMARY KEY NOT NULL REFERENCES designs(id)
+);
 CREATE TABLE IF NOT EXISTS revisions (
     design TEXT NOT NULL REFERENCES designs(id), version INTEGER NOT NULL,
     recipe TEXT NOT NULL, PRIMARY KEY (design, version)
@@ -63,6 +66,7 @@ CREATE TABLE IF NOT EXISTS orders (
     submission_key TEXT, marketplace INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY (design, revision) REFERENCES revisions(design, version)
 );
+CREATE INDEX IF NOT EXISTS orders_by_design ON orders(design);
 CREATE TABLE IF NOT EXISTS matching_clock (
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), due INTEGER NOT NULL
 );

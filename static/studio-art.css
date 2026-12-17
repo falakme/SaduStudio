@@ -11,22 +11,9 @@
   box-shadow: none;
 }
 
-.page-studio .preview-panel .product-picker {
-  border-block-end-color: var(--sadu-line);
-}
 
-.page-studio .preview-panel .product-picker button {
-  color: var(--sadu-muted);
-}
 
-.page-studio .preview-panel .product-picker button[aria-pressed="true"] {
-  color: var(--sadu-wine);
-  box-shadow: inset 0 -2px var(--sadu-wine);
-}
 
-.page-studio .preview-panel .product-picker button[aria-pressed="true"] svg {
-  color: inherit;
-}
 
 .page-studio .preview-panel :is(h2, #product-size, .preview-state, .preview-note, .save-status) {
   color: var(--sadu-ink);

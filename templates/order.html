@@ -18,7 +18,7 @@
   {% if offer.state == 'open' %}
   <div>
     <dt>{{ tr('Respond by','الرد قبل') }}</dt>
-    <dd><bdi dir="ltr">{{ date(offer.expires) }}</bdi></dd>
+    <dd><bdi dir="{{ tr('ltr','rtl') }}">{{ date(offer.expires) }}</bdi></dd>
   </div>
   {% endif %}
 </dl>
@@ -63,7 +63,7 @@
       {% endfor %}
     </ol>
     {% endif %}
-    {% if row.state in ['checkout_ready','payment_failed','payment_pending','quote_issued','changes','ready_pickup','dispatched'] %}
+    {% if not row.fulfilment_issue and row.state in ['checkout_ready','payment_failed','payment_pending','quote_issued','changes','ready_pickup','dispatched'] %}
     <a class="order-jump" href="#commission-next">{{ tr('Go to next step','انتقل إلى الخطوة التالية') }} {{ icon('arrow-down',16) }}</a>
     {% endif %}
     {% endif %}
@@ -151,7 +151,7 @@
           <div><dt>{{ tr('Studio coordination','تنسيق الاستوديو') }}</dt><dd>{{ aed(quote.coordination_fee) }}</dd></div>
           {% endif %}
           {% endif %}
-          {% if row.state in ['checkout_ready','payment_failed','quote_issued'] %}<div><dt>{{ tr('Valid until','صالح حتى') }}</dt><dd><bdi dir="ltr">{{ date(quote.expires) }}</bdi></dd></div>{% endif %}
+          {% if row.state in ['checkout_ready','payment_failed','quote_issued'] %}<div><dt>{{ tr('Valid until','صالح حتى') }}</dt><dd><bdi dir="{{ tr('ltr','rtl') }}">{{ date(quote.expires) }}</bdi></dd></div>{% endif %}
           {% if role != 'buyer' %}
           <div><dt>{{ tr('Design / Quote / Terms','التصميم / العرض / الشروط') }}</dt><dd><bdi dir="ltr">r{{ quote.revision }} / v{{ quote.version }}</bdi> · {{ quote.policy }}</dd></div>
           {% endif %}
@@ -181,6 +181,7 @@
         <h2 id="commission-next" tabindex="-1">{{ tr('Checkout','إتمام الطلب') if checking_out and role == 'buyer' else tr('Next step','الخطوة التالية') }}</h2>
         {% if role == 'buyer' %}
           {% if checking_out %}
+            <p>{{ tr('Review the total and confirm to release your design for weaving.', 'راجِع المجموع وأكّد الطلب لتتمكن الحرفية من بدء النسج.') }}</p>
             {% set missing_destination = row.route != 'pickup' and not row.delivery_address %}
             {% if missing_destination %}
               <p>{{ tr('This order needs a delivery address. If the delivery charge changes, review the new quote before confirming.', 'يحتاج هذا الطلب إلى عنوان توصيل. إذا تغيّرت الرسوم، راجع العرض الجديد قبل التأكيد.') }}</p>
@@ -199,7 +200,7 @@
           {% endif %}
           {% if row.state == 'canceled' %}
             <p>{{ tr('This request is closed. You can use the design again.', 'أُغلق هذا الطلب. يمكنك استخدام التصميم مجدداً.') }}</p>
-            <a class="button outlined" href="{{ url_for('studio',design=row.design) }}">{{ tr('Create another','صمّم قطعة أخرى') }}</a>
+            <a class="button outlined" href="{{ url_for('studio',copy_order=row.id) }}">{{ tr('Create another','صمّم قطعة أخرى') }}</a>
           {% elif row.fulfilment_issue %}
             <p>{{ tr('Operations will review the issue. You can confirm receipt once handover resumes.', 'سيراجع فريق العمليات المشكلة. يمكنك تأكيد الاستلام بعد استئناف التسليم.') }}</p>
           {% elif row.state == 'ready_handover' %}<p>{{ tr('Your weaver has finished the piece and is preparing it for collection or dispatch.', 'أكملت الحرفية قطعتك وتجهّزها للاستلام أو الشحن.') }}</p>
@@ -232,14 +233,25 @@
             <p>{{ tr('Dispatch recorded. Confirm only after receiving your textile.', 'سُجّل الشحن. أكّد الاستلام بعد تسلّم قطعتك فقط.') }}</p>
             {{ open_form('confirm_delivery') }}{{ submit(tr('Confirm I received it','أكّد استلامي'),'button primary') }}</form>
           {% elif row.state == 'delivered' %}<p>{{ tr('Your textile journey is complete. Thank you for supporting the craft.','اكتملت رحلة قطعتك. شكراً لدعمك هذه الحرفة.') }}</p>
-            <a class="button outlined" href="{{ url_for('studio',design=row.design) }}">{{ tr('Create another','صمّم قطعة أخرى') }}{{ icon('arrow',16) }}</a>
-            <a class="button outlined" href="{{ url_for('market.support',order_id=row.id) }}">{{ tr('Get support','تواصل مع الدعم') }}</a>
+            <a class="button outlined" href="{{ url_for('studio',copy_order=row.id) }}">{{ tr('Create another','صمّم قطعة أخرى') }}{{ icon('arrow',16) }}</a>
           {% else %}<p>{{ tr('Follow your textile’s progress here.','تابع تقدم قطعتك هنا.') }}</p>{% endif %}
-          {% if row.state in ['review','changes','offer_open','offer_accepted','waitlisted','quote_issued','checkout_ready','payment_failed','payment_pending','ready'] %}
-            {{ open_form('cancel') }}{{ submit(tr('Cancel request','ألغِ الطلب'),'button outlined') }}</form>
+          {% set can_message = row.marketplace and account_role != "operator" and offer and offer.state in ['accepted','complete'] %}
+          {% set awaiting_maker = row.state in ['paid','ready','weaving','ready_handover','offer_accepted'] and not row.fulfilment_issue %}
+          {% if can_message %}
+          <a class="button {{ 'primary' if awaiting_maker else 'outlined' }}" href="{{ url_for('market.thread',order_id=row.id) }}">{{ tr('Message your weaver','راسل الحرفية') }} {{ icon('arrow',15) }}</a>
           {% endif %}
-          {% if account_role != "operator" and offer and offer.state in ['accepted', 'complete'] %}<a class="text-link order-message-link" href="{{ url_for('market.thread',order_id=row.id) }}">{{ tr('Message your weaver','راسل الحرفية') }} {{ icon('arrow',15) }}</a>{% endif %}
-          {% if row.marketplace and row.state not in ['delivered','payment_pending'] %}<a class="text-link order-message-link" href="{{ url_for('market.support',order_id=row.id) }}">{{ tr('Get help with this order','احصل على مساعدة بخصوص الطلب') }} {{ icon('arrow',15) }}</a>{% endif %}
+          {% if row.marketplace %}
+          <a class="button {{ 'primary' if row.fulfilment_issue or row.state in ['review','waitlisted','offer_open','eligible'] else 'outlined' }}" href="{{ url_for('market.support',order_id=row.id) }}">{{ tr('Get help with this order','احصل على مساعدة بخصوص الطلب') }} {{ icon('arrow',15) }}</a>
+          {% endif %}
+          {% if row.state in ['review','changes','offer_open','offer_accepted','waitlisted','quote_issued','checkout_ready','payment_failed','payment_pending','ready'] %}
+          <details class="cancel-commission">
+            <summary>{{ tr('Cancel request','ألغِ الطلب') }} {{ icon('chevron',16) }}</summary>
+            {{ open_form('cancel') }}
+              <p>{{ tr('This closes your request and releases any reserved weaving time. You can’t undo this.', 'سيُغلق الطلب ويُتاح وقت النسج المحجوز لغيرك. لا يمكن التراجع عن الإلغاء.') }}</p>
+              {{ submit(tr('Confirm cancellation','تأكيد الإلغاء'),'button outlined') }}
+            </form>
+          </details>
+          {% endif %}
           {% if row.state == 'delivered' %}
           <form class="customer-review" method="post" action="{{ url_for('market.review',order_id=row.id) }}">
             <input type="hidden" name="csrf" value="{{ csrf }}"><h3>{{ tr('How was your experience?','كيف كانت تجربتك؟') }}</h3>
@@ -309,7 +321,7 @@
         <ol class="commission-timeline">
           {% for attempt in matching_log %}
           <li>
-            <time><bdi dir="ltr">{{ date(attempt.at) }}</bdi></time>
+            <time><bdi dir="{{ tr('ltr','rtl') }}">{{ date(attempt.at) }}</bdi></time>
             <p>{{ tr('New offers','عروض جديدة') }} {{ attempt.offered }} · {{ tr('Open offers','عروض مفتوحة') }} {{ attempt.pending }}</p>
           </li>
           {% endfor %}
@@ -326,18 +338,30 @@
         </div>
       </section>
       {% endif %}
-      <details class="commission-card commission-journey" {% if role != "buyer" %}open{% endif %}>
-        <summary id="commission-timeline">{{ tr('Order history','سير الطلب') }}</summary>
-        <ol class="commission-timeline">
-          {% set show_milestones = role == 'buyer' and row.marketplace %}
-          {% set history = events|rejectattr('state','equalto','quote_issued') if show_milestones else events %}
-          {% for event in history %}
-          <li><div class="commission-event"><strong>{{ commission_state(event.state, role == 'buyer') }}</strong><time><bdi dir="ltr">{{ date(event.at) }}</bdi></time></div>
-            {% if event.note and role != 'buyer' and (event.actor != 'allocation' or role == 'operator') %}<p>{{ event.note }}</p>{% endif %}
+      <section class="commission-card commission-journey" aria-labelledby="commission-timeline">
+        <h2 id="commission-timeline">{{ tr('Timeline','التسلسل الزمني') }}</h2>
+        <ol class="commission-timeline" role="list">
+          {% set current_event = role == 'buyer' and events and events[-1].key == row.state %}
+          {% for event in events %}
+          <li{% if current_event and loop.last %} aria-current="step"{% endif %}>
+            <div class="commission-event">
+              <strong>{{ event.title if role == 'buyer' else commission_state(event.state) }}</strong>
+              <time><bdi dir="{{ tr('ltr','rtl') }}">{{ date(event.at) }}</bdi></time>
+            </div>
+            {% if role == 'buyer' %}<span class="timeline-actor">{{ event.actor }}</span>
+            {% elif event.note %}<p>{{ event.note }}</p>{% endif %}
           </li>
           {% endfor %}
+          {% if role == 'buyer' and not current_event and row.state not in ['delivered','canceled'] %}
+          <li aria-current="step">
+            <div class="commission-event">
+              <strong>{{ tr('Handover on hold','التسليم معلّق') if row.fulfilment_issue else tr('Review your quote','راجع عرض السعر') if checking_out else commission_state(row.state, true) }}</strong>
+              <span>{{ tr('Now','الآن') }}</span>
+            </div>
+          </li>
+          {% endif %}
         </ol>
-      </details>
+      </section>
     </div>
   </div>
 </div>
