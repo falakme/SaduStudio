@@ -144,7 +144,7 @@
         {% for row in rows %}
         {% set action = {
           'checkout_ready':tr('Review quote','راجع العرض'), 'payment_failed':tr('Review quote','راجع العرض'),
-          'payment_pending':tr('Arrange payment','نسّق الدفع'),
+          'payment_pending':tr('Pay','ادفع'),
           'quote_issued':tr('Review quote','راجع العرض'), 'changes':tr('Revise design','عدّل التصميم'),
           'ready_pickup':tr('Confirm pickup','أكّد الاستلام'), 'dispatched':tr('Confirm receipt','أكّد الاستلام'),
         }.get(row.state) %}

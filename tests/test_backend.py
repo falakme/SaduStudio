@@ -783,7 +783,7 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(changed.json['state'], 'approval_required')
         self.assertEqual(changed.json['delivery'], shipping_fee('international', quote['item'], 'world'))
         paid = buyer.post(f'/orders/{order_id}/checkout', json={**checkout, 'quote': changed.json['quote'], 'approved_total': changed.json['total']}, headers=headers)
-        self.assertEqual(paid.json['state'], 'payment_pending')
+        self.assertEqual(paid.json['state'], 'ready')
         with web.app.app_context():
             row = s.order_row(web.db(), order_id)
             self.assertEqual(row['shipping_region'], 'world')
@@ -938,7 +938,7 @@ class BackendTests(unittest.TestCase):
         with web.app.app_context():
             self.assertEqual(s.order_row(web.db(), order_id)["state"], "ready_handover")
 
-    def test_pickup_requires_verified_receipt_and_is_idempotent(self):
+    def test_pickup_one_tap_checkout_and_legacy_receipts(self):
         """Exercise request, maker acceptance, demo purchase, completion and pickup."""
         buyer = web.app.test_client()
         weaver = web.app.test_client()
@@ -989,11 +989,10 @@ class BackendTests(unittest.TestCase):
             "approved_total": checkout.json["total"],
         }, headers={"X-CSRF-Token": buyer_token})
         self.assertEqual(purchase.status_code, 200, purchase.get_data(as_text=True))
-        self.assertEqual(purchase.json["state"], "payment_pending")
+        self.assertEqual(purchase.json["state"], "ready")
         self.assertNotIn("reference", purchase.json)
         self.assertEqual(buyer.post(f"/orders/{order_id}/checkout", json={"payment_result":"success"},
                                     headers={"X-CSRF-Token": buyer_token}).status_code, 400)
-        self.assertEqual(weaver.post(f"/orders/{order_id}/start", data={"csrf": maker_token}).status_code, 409)
         for actor, token in ((buyer, buyer_token), (weaver, maker_token)):
             self.assertEqual(actor.post(f"/orders/{order_id}/record_receipt", data={
                 "csrf": token, "quote": checkout.json["quote"], "amount": checkout.json["total"],
@@ -1002,13 +1001,22 @@ class BackendTests(unittest.TestCase):
             "route": "pickup", "quote": "ignored", "approved_total": 1,
         }, headers={"X-CSRF-Token": buyer_token})
         self.assertEqual(duplicate.status_code, 200)
-        self.assertEqual(duplicate.json["state"], "payment_pending")
-        self.assertIn(b"Payment pending", buyer.get(order_url).data)
+        self.assertEqual(duplicate.json["state"], "ready")
+        self.assertIn(b"Ready to weave", buyer.get(order_url).data)
         # The previous build persisted simulated successes. They cannot serve
         # as evidence of settlement or silently authorize new production work.
         with web.app.app_context(), s.write(web.db()):
             web.db().execute("UPDATE orders SET state='paid',payment_state='success' WHERE id=?", (order_id,))
-        self.assertIn(b"Payment pending", buyer.get(order_url).data)
+        page = buyer.get(order_url).data
+        self.assertIn(b">Pay</button>", page)
+        self.assertNotIn(b"Contact Studio support", page)
+        self.assertNotIn(b"No verified payment", page)
+        self.assertEqual(buyer.post(order_url + "/checkout", data={
+            "csrf": buyer_token, "quote": checkout.json["quote"], "approved_total": checkout.json["total"]
+        }).status_code, 302)
+        self.assertIn(b"Ready to weave", buyer.get(order_url).data)
+        with web.app.app_context(), s.write(web.db()):
+            web.db().execute("UPDATE orders SET state='payment_pending',payment_state='pending' WHERE id=?", (order_id,))
         self.assertEqual(weaver.post(f"/orders/{order_id}/start", data={"csrf": maker_token}).status_code, 409)
         self.record_external_payment(order_id, checkout.json["quote"], checkout.json["total"])
         order_page = buyer.get(order_url).get_data(as_text=True)
@@ -1133,8 +1141,10 @@ class BackendTests(unittest.TestCase):
         purchase = buyer.post(f"/orders/{order_id}/checkout", json={
             "quote": approval.json["quote"], "approved_total": approval.json["total"],
         }, headers={"X-CSRF-Token": buyer_token})
-        self.assertEqual(purchase.json["state"], "payment_pending")
-        self.record_external_payment(order_id, approval.json["quote"], approval.json["total"])
+        self.assertEqual(purchase.json["state"], "ready")
+        with web.app.app_context():
+            self.assertEqual(s.order_row(web.db(), order_id)["payment_state"], "not_collected")
+            self.assertIsNone(web.db().execute("SELECT 1 FROM payment_receipts WHERE order_id=?", (order_id,)).fetchone())
         self.assertEqual(weaver.post(f"/orders/{order_id}/start", data={"csrf": maker_token}).status_code, 302)
         from io import BytesIO
         from PIL import Image

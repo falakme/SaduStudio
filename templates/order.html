@@ -31,7 +31,7 @@
 <script src="{{ url_for('static',filename='weave.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-{% set checking_out = row.state in ['checkout_ready','payment_failed'] %}
+{% set checking_out = row.state in ['checkout_ready','payment_failed','payment_pending'] %}
 {% set issued = quote and row.state in ['quote_issued','checkout_ready','payment_failed','payment_pending','paid','ready','weaving','quality','ready_handover','ready_pickup','dispatch_ready','dispatched','delivered'] %}
 {% set maker_offer = role == 'maker' and row.state == 'offer_open' %}
 {% set back_url = url_for({'buyer':'orders','maker':'seller','operator':'operator'}[role]) %}
@@ -63,7 +63,7 @@
       {% endfor %}
     </ol>
     {% endif %}
-    {% if row.state in ['checkout_ready','payment_failed','quote_issued','changes','ready_pickup','dispatched'] %}
+    {% if row.state in ['checkout_ready','payment_failed','payment_pending','quote_issued','changes','ready_pickup','dispatched'] %}
     <a class="order-jump" href="#commission-next">{{ tr('Go to next step','انتقل إلى الخطوة التالية') }} {{ icon('arrow-down',16) }}</a>
     {% endif %}
     {% endif %}
@@ -140,7 +140,7 @@
               {% endif %}
             {% endfor %}
           {% endif %}
-          {% if row.marketplace and row.accepted_quote %}<div><dt>{{ tr('Payment','الدفع') }}</dt><dd>{{ payment_status(row) }}</dd></div>{% endif %}
+          {% if row.marketplace and row.payment_state == 'recorded' %}<div><dt>{{ tr('Payment','الدفع') }}</dt><dd>{{ payment_status(row) }}</dd></div>{% endif %}
           <div class="total"><dt>{{ total_label(row,quote) }}</dt><dd id="checkout-grand-total">{{ aed(quote.item + quote.delivery) }}</dd></div>
           {% if quote.maker_payout is not none and quote.materials is not none and quote.packaging is not none and quote.coordination_fee is not none %}
           {% if role != 'buyer' %}
@@ -151,7 +151,7 @@
           <div><dt>{{ tr('Studio coordination','تنسيق الاستوديو') }}</dt><dd>{{ aed(quote.coordination_fee) }}</dd></div>
           {% endif %}
           {% endif %}
-          {% if checking_out or row.state == 'quote_issued' %}<div><dt>{{ tr('Valid until','صالح حتى') }}</dt><dd><bdi dir="ltr">{{ date(quote.expires) }}</bdi></dd></div>{% endif %}
+          {% if row.state in ['checkout_ready','payment_failed','quote_issued'] %}<div><dt>{{ tr('Valid until','صالح حتى') }}</dt><dd><bdi dir="ltr">{{ date(quote.expires) }}</bdi></dd></div>{% endif %}
           {% if role != 'buyer' %}
           <div><dt>{{ tr('Design / Quote / Terms','التصميم / العرض / الشروط') }}</dt><dd><bdi dir="ltr">r{{ quote.revision }} / v{{ quote.version }}</bdi> · {{ quote.policy }}</dd></div>
           {% endif %}
@@ -161,7 +161,7 @@
         </dl>
         {% if issued and quote.note and quote.note != 'Standard marketplace pricing' %}<p class="quote-note"><strong>{{ tr('Quote details','تفاصيل العرض') }}</strong> <bdi>{{ quote.note }}</bdi></p>{% endif %}
         {% if role == 'buyer' and row.delivery_address and row.route != 'pickup' %}
-        <details class="delivery-recap"{% if checking_out %} open{% endif %}>
+        <details class="delivery-recap">
           <summary>{{ tr('Delivery address','عنوان التوصيل') }}</summary>
           <p dir="auto">{{ row.delivery_address }}</p>
         </details>
@@ -180,7 +180,7 @@
       <section class="commission-card commission-next" aria-labelledby="commission-next">
         <h2 id="commission-next" tabindex="-1">{{ tr('Checkout','إتمام الطلب') if checking_out and role == 'buyer' else tr('Next step','الخطوة التالية') }}</h2>
         {% if role == 'buyer' %}
-          {% if row.state in ['checkout_ready','payment_failed'] %}
+          {% if checking_out %}
             {% set missing_destination = row.route != 'pickup' and not row.delivery_address %}
             {% if missing_destination %}
               <p>{{ tr('This order needs a delivery address. If the delivery charge changes, review the new quote before confirming.', 'يحتاج هذا الطلب إلى عنوان توصيل. إذا تغيّرت الرسوم، راجع العرض الجديد قبل التأكيد.') }}</p>
@@ -191,14 +191,9 @@
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="quote" value="{{ quote.id }}">
               <input type="hidden" name="approved_total" value="{{ quote.item + quote.delivery }}">
-              {% if row.state == 'payment_failed' %}<p class="checkout-failed" role="alert">{{ tr('Review and accept the current quote to continue.', 'راجع العرض الحالي واقبله للمتابعة.') }}</p>{% endif %}
-              <p>{{ tr('Accepting locks the quote. Payment is arranged separately through Studio support. You will not be charged online.', 'تثبّت الموافقة عرض السعر. يُنسّق الدفع بشكل منفصل مع دعم الاستوديو. لن يُخصم أي مبلغ عبر الموقع.') }}</p>
               <p class="checkout-error" hidden role="alert">{{ tr('Could not confirm the order. Check your connection and refresh to see the latest status.', 'تعذّر تأكيد الطلب. تحقّق من الاتصال وحدّث الصفحة لمعرفة آخر حالة.') }}</p>
-              <button class="button primary wide" type="submit" data-progress="{{ tr('Confirming…','جارٍ التأكيد…') }}">{{ tr('Accept quote','اقبل العرض') }}</button>
+              <button class="button primary wide" type="submit" data-progress="{{ tr('Confirming…','جارٍ التأكيد…') }}">{{ tr('Pay','ادفع') }}</button>
             </form>
-          {% elif row.state == 'payment_pending' %}
-            <p class="payment-confirmation payment-pending">{{ tr('Quote accepted. Contact Studio support to arrange payment. Weaving begins after the studio confirms it. Never send card details in a message.', 'تم قبول العرض. تواصل مع دعم الاستوديو لتنسيق الدفع. يبدأ النسج بعد تأكيد الاستوديو للدفع. لا ترسل بيانات البطاقة في رسالة.') }}</p>
-            <a class="button primary wide" href="{{ url_for('market.support',order_id=row.id) }}">{{ tr('Contact Studio support','تواصل مع دعم الاستوديو') }}</a>
           {% elif row.state == 'paid' %}
             <div class="payment-confirmation"><span class="payment-confirmation-icon" aria-hidden="true">{{ icon('check', 18) }}</span><div><strong>{{ tr('Order confirmed','تم تأكيد الطلب') }}</strong><p>{{ tr('Your weaver can now begin making your textile.','يمكن للحرفية الآن البدء في نسج قطعتك.') }}</p></div></div>
           {% endif %}

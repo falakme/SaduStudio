@@ -69,7 +69,8 @@ ACTIVITY = {
     "canceled": ("Request cancelled", "أُلغي الطلب"),
     "payment_failed": ("Payment incomplete", "لم يكتمل الدفع"),
     "checkout_ready": ("Weaver accepted · Review quote", "وافقت الحرفية · راجع العرض"),
-    "payment_pending": ("Quote accepted · Payment pending", "تم قبول العرض · بانتظار الدفع"),
+    "payment_pending": ("Checkout", "الدفع"),
+    "ready": ("Ready to weave", "جاهز للنسج"),
     "paid": ("Order confirmed", "تم تأكيد الطلب"),
     "weaving": ("Weaving started", "بدأ النسج"),
     "ready_handover": ("Textile ready", "قطعتك جاهزة"),
@@ -220,9 +221,9 @@ def register(app, db, scoped_order):
             return False
         scope = """o.buyer=:account AND o.state IN
             ('checkout_ready','changes','dispatched','ready_pickup')""" if role == "buyer" else """
-            o.state IN ('offer_open','paid') AND EXISTS (
+            o.state IN ('offer_open','paid','ready') AND EXISTS (
                 SELECT 1 FROM offers f WHERE f.order_id=o.id AND f.maker=:account
-                AND (f.state='open' OR (f.state='accepted' AND o.payment_state='recorded')))"""
+                AND (f.state='open' OR (f.state='accepted' AND (o.state='ready' OR o.payment_state='recorded'))))"""
         return bool(db().execute(f"""SELECT EXISTS(
             SELECT 1 FROM orders o WHERE {scope}
             AND (SELECT MAX(e.id) FROM events e WHERE e.order_id=o.id AND e.state=o.state)

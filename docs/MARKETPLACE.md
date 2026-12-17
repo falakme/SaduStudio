@@ -9,14 +9,13 @@ Customers and weavers have separate account experiences. Customers can preview t
 | Request | Customer | Stores the design revision and attempts assignment in a transaction |
 | Matching | System | [Offers the request to eligible weavers](MATCHING.md) in submission order. The first valid acceptance claims it |
 | Accept | Weaver | Opens checkout for the locked design and standard price |
-| Checkout | Customer | Accepts the current quotation for the chosen delivery or pickup option |
-| Payment pending | Operations | Verifies full settlement outside the app and records it before production |
+| Pay | Customer | Confirms the current quote and releases the order to the weaver |
 | Making | Weaver | Starts confirmed work and uses the locked production guide |
 | Ready | Weaver | Records the finishing checklist and uploads a private finished-product photograph |
 | Handover | Weaver and customer | Records actual carrier and tracking details or pickup readiness. The customer confirms receipt |
 | Complete | System | Credits the accepted maker terms once and keeps a public textile passport |
 
-Quote acceptance saves the order and moves it to **Payment pending**. It does not collect card details or trigger a transfer. Arrange external payment through Studio support. Keep financial credentials out of the conversation. Only Operations can attest settlement after independently checking the full amount against the accepted quote. The receipt table records the order, quote, operator account, amount in fils and Unix timestamp once per order. Stale acknowledgments and repeated confirmations cannot start weaving twice. Historical simulated payments remain in the database for migration purposes and never create a verified receipt.
+**Pay** advances the order to **Ready to weave** in the Making stage. No card information is requested, money collected or payment receipt generated. SQLite records the accepted quotation and the separate payment state `not_collected`. A changed quote requires review before checkout. Previously accepted pending orders can use the same button at their locked price. Historical external receipts remain separate from this flow.
 
 Weavers enter dispatch details manually. The customer's receipt confirmation credits the accepted compensation once. A credit represents earnings owed. No money moves in the application. Bank details and payout requests are disabled on public deployments.
 

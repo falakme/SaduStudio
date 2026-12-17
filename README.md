@@ -34,7 +34,7 @@ Create a customer account and a weaver account in separate browser profiles. Use
 
 1. Open **Shop**, choose a textile, and customize the pattern, yarns or woven name. Continue through Materials, Pattern and Lettering. Add text or select no personalization. Review the design and choose a delivery preference or Liwa pickup before sending the request. No payment is taken.
 2. Open **My work** as an eligible weaver. Check the preview and making requirements, then accept to claim the order and open messaging.
-3. Open **My orders** as the customer. Review and **Accept quote**. Payment stays pending while the customer and support coordinate settlement outside the app. In **Operations**, filter by **Payment pending**. Only after verifying full settlement separately, open the order and select **Record external payment**.
+3. Open **My orders** and select **Pay**. The current quote is locked and the order moves directly to Making. No money is collected.
 4. Open the weaving guide, start work, and upload a photograph of the finished piece with the finishing checks. Record the carrier and tracking reference after dispatch or mark the piece ready for pickup.
 5. Confirm receipt as the customer. Open the textile passport and check the order-level credit in the weaver’s earnings.
 

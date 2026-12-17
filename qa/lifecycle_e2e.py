@@ -1,7 +1,6 @@
-"""Browser acceptance path for a customer order with manual payment reconciliation by Operations.
+"""Browser acceptance path for a customer order with one-step checkout.
 
-Run against a fresh local Flask app with a disposable SADU_DATA_DIR and a
-provisioned SADU_OPERATIONS_PASSWORD in both environments. Example:
+Run against a fresh local Flask app with a disposable SADU_DATA_DIR. Example:
 
   SADU_BASE_URL=http://127.0.0.1:3118 CHROMIUM_PATH=/usr/bin/chromium \
     python qa/lifecycle_e2e.py --route uae --output qa/lifecycle-output
@@ -13,7 +12,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
-from auth import register, sign_in_as_admin
+from auth import register
 from address_flow import fill_uae, select_route
 from urllib.parse import urlsplit
 
@@ -166,7 +165,7 @@ def main():
         # A stale price must never cause a successful payment.
         approved = checkout.locator("[name=approved_total]")
         amount = approved.input_value()
-        pay = checkout.get_by_role("button", name="Accept quote", exact=True)
+        pay = checkout.get_by_role("button", name="Pay", exact=True)
         expect(checkout.locator("input:not([type=hidden])")).to_have_count(0)
         expect(checkout.locator("button")).to_have_count(1)
         compensation = "AED 25"
@@ -196,27 +195,19 @@ def main():
         pay.click()
         expect(customer.locator(".payment-confirmation")).to_have_count(0)
         expect(approved).to_have_value(amount)
-        pay.click()
-        expect(customer.locator(".payment-confirmation")).to_contain_text("Quote accepted")
-        expect(customer.locator(".commission-heading .pill")).to_have_text("Payment pending")
-        snap(customer, "payment-pending")
-        premature = weaver.request.post(f"{BASE}/orders/{order_id}/start", form={"csrf": token})
-        assert premature.status == 409
-        operator = browser.new_page()
-        operator.on("pageerror", lambda error: failures.append(str(error)))
-        sign_in_as_admin(operator, BASE)
-        operator.locator("#queue-stage").select_option("payment")
-        click_order_link(operator, order_id)
-        expect(operator.locator("input[name=amount]")).to_have_value(amount)
-        operator.locator("input[name=verified]").check()
-        snap(operator, "receipt-review")
-        operator.get_by_role("button", name="Record external payment").click()
-        expect(operator.locator(".commission-heading .pill")).to_have_text("Order confirmed")
-        operator.close()
         customer.reload()
-        expect(customer.locator(".payment-confirmation")).to_contain_text("Order confirmed")
-        expect(customer.locator(".commission-quote")).to_contain_text("External payment recorded")
-        snap(customer, "paid")
+        desktop = customer.viewport_size
+        customer.set_viewport_size({"width": 390, "height": 780})
+        pay.evaluate("button => button.scrollIntoView({block:'center',behavior:'instant'})")
+        expect(customer.get_by_text("Contact Studio support", exact=True)).to_have_count(0)
+        assert pay.bounding_box()["y"] + pay.bounding_box()["height"] <= customer.locator(".primary-nav").bounding_box()["y"]
+        customer.screenshot(path=OUT / f"{args.route}-pay.png")
+        pay.click()
+        expect(customer.locator(".commission-heading .pill")).to_have_text("Ready to weave")
+        expect(customer.locator(".commission-steps [aria-current]")).to_have_text("Making")
+        expect(customer.locator(".customer-checkout")).to_have_count(0)
+        customer.screenshot(path=OUT / f"{args.route}-making.png")
+        customer.set_viewport_size(desktop)
 
         weaver.goto(f"{BASE}/maker")
         click_order_link(weaver, order_id)

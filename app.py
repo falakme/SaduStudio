@@ -1181,7 +1181,10 @@ def maker_action(row, action):
             s.allocate(db(), order_id)
     elif action == "start":
         expect(state, "ready", "paid")
-        if row["marketplace"] and not db().execute(
+        if row["marketplace"] and state == "ready" and (
+                not row["accepted_quote"] or row["payment_state"] != "not_collected"):
+            abort(409)
+        if row["marketplace"] and state == "paid" and not db().execute(
                 "SELECT 1 FROM payment_receipts WHERE order_id=? AND quote_id=?",
                 (order_id, row["accepted_quote"])).fetchone():
             abort(409)
@@ -1406,18 +1409,22 @@ def checkout(order_id):
         row = scoped_order(order_id)
         if not row["marketplace"]:
             abort(404)
-        if row["accepted_quote"] and row["state"] != "canceled":
+        if row["accepted_quote"] and row["state"] not in ("canceled", "payment_pending"):
             if is_json:
                 return {"state": row["state"], "url": url_for("order", order_id=order_id)}
             return redirect(url_for("order", order_id=order_id))
-        expect(row["state"], "checkout_ready", "payment_failed")
+        expect(row["state"], "checkout_ready", "payment_failed", "payment_pending")
+        locked = row["state"] == "payment_pending"
         route, address, region = row["route"], row["delivery_address"], row["shipping_region"]
-        if any(key in payload for key in ("address", "route", "shipping_region")):
+        if not locked and any(key in payload for key in ("address", "route", "shipping_region")):
             route, address, region = parse_delivery(dict(payload))
         if route != "pickup" and not address:
             raise DesignError("Enter a delivery address.")
         quote = s.latest_quote(db(), order_id)
-        if quote["expires"] <= s.now():
+        # Already accepted terms remain locked, even after the quote window.
+        if not quote or quote["revision"] != row["revision"] or (locked and row["accepted_quote"] != quote["id"]):
+            abort(409)
+        if not locked and quote["expires"] <= s.now():
             db().execute("UPDATE offers SET state='released' WHERE order_id=? AND state='accepted'", (order_id,))
             s.change(db(), order_id, "waitlisted", "system", "The accepted price expired before checkout; a new match is needed.")
             if is_json:
@@ -1430,7 +1437,7 @@ def checkout(order_id):
         amount = quote["item"] + quote["delivery"]
         current = (payload.get("quote") == quote["id"] and not isinstance(approved_total, bool)
                    and str(approved_total) == str(amount))
-        if current and ("address" in payload or route != row["route"]):
+        if current and not locked and ("address" in payload or route != row["route"]):
             delivery_fee = (quote["delivery"] if (route, region) == (row["route"], row["shipping_region"])
                             else shipping_fee(route, quote["item"], region))
             save_snapshot(order_id, route, payload)
@@ -1449,10 +1456,10 @@ def checkout(order_id):
             flash(tr("Review the current quote and total before accepting.",
                      "راجع عرض السعر والإجمالي الحالي قبل الموافقة."))
             return redirect(url_for("order", order_id=order_id))
-        db().execute("""UPDATE orders SET accepted_quote=?, payment_state='pending',
+        db().execute("""UPDATE orders SET accepted_quote=?, payment_state='not_collected',
                       payment_reference=NULL WHERE id=?""", (quote["id"], order_id))
-        s.change(db(), order_id, "payment_pending", "buyer", "Quote accepted. Awaiting external payment.")
-        response = {"state": "payment_pending", "total": amount, "url": url_for("order", order_id=order_id)}
+        s.change(db(), order_id, "ready", "buyer", "Checkout completed. No funds collected.")
+        response = {"state": "ready", "total": amount, "url": url_for("order", order_id=order_id)}
     if is_json:
         return response
     return redirect(url_for("order", order_id=order_id))

@@ -63,5 +63,6 @@ UAE | Canada
 --- | ---
 ![UAE](uae-ar-390-detail.webp) | ![Canada](international-ca-390-detail.webp)
 
-![Customer payment pending](uae-payment-pending.webp)
-![Operations receipt review](uae-receipt-review.webp)
+Pay | Making
+--- | ---
+![One-step checkout](uae-pay.webp) | ![Ready to weave](uae-making.webp)
