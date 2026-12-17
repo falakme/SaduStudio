@@ -244,6 +244,19 @@ def revision(db, design, version=None):
     """, (design, version, version)).fetchone()
 
 
+def order_recipes(db, authorized_ids):
+    """Batch only caller-authorized orders, always at the commissioned revision."""
+    recipes = {}
+    ids = list(dict.fromkeys(authorized_ids))
+    for offset in range(0, len(ids), 500):
+        batch = ids[offset:offset + 500]
+        marks = ",".join("?" for _ in batch)
+        rows = db.execute(f"""SELECT o.id, r.recipe FROM orders o JOIN revisions r
+            ON r.design=o.design AND r.version=o.revision WHERE o.id IN ({marks})""", batch)
+        recipes.update((row["id"], json.loads(row["recipe"])) for row in rows)
+    return recipes
+
+
 def order_row(db, order_id):
     return db.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
 

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components.html" import icon, view_form, commission_state with context %}
+{% from 'components.html' import thumbnail with context %}
 {% block title %}{{ {'maker':tr('Weaver desk','مكتب الحرفية'),'operator':tr('Operations','العمليات'),'orders':tr('My orders','طلباتي')}[page] }} · Sadu Studio{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='atelier-ops.css') }}">
@@ -61,7 +62,7 @@
               {% for row in group %}
               <li data-offer-state="{{ row.offer_state }}">
                 <a href="{{ url_for('order', order_id=row.id) }}">
-                  <span class="item-art">{{ icon('logo', 23) }}</span>
+                  {{ thumbnail(row.recipe) }}
                   <span class="order-title"><strong>{{ tr(row.product.name, row.product.ar) }}</strong>
                     <small>{{ tr('COMMISSION','الطلب') }} <bdi dir="ltr">{{ row.id[:8]|upper }}</bdi> <span class="middot">·</span><bdi dir="ltr">{{ row.hours }} h</bdi> <span class="middot">·</span>{{ aed(row.payout) }}{% if key == 'offers' %}<span class="middot">·</span>{{ tr('Reply by','الرد قبل') }} <bdi dir="ltr">{{ date(row.expires) }}</bdi>{% endif %}</small>
                   </span>
@@ -114,7 +115,7 @@
         {% set stage = 'review' if row.state in ['review','changes'] else 'matching' if row.state in ['eligible','waitlisted','offer_open'] else 'quote' if row.state in ['offer_accepted','quote_issued','checkout_ready','payment_failed'] else 'production' if row.state in ['paid','ready','weaving','quality'] else 'handover' if row.state in ['ready_handover','ready_pickup','dispatch_ready','dispatched'] else 'closed' %}
         <li data-queue="{{ stage }}" data-state="{{ 'handover_hold' if row.fulfilment_issue else row.state }}" data-reference="{{ row.id }}">
           <a href="{{ url_for('order', order_id=row.id) }}">
-            <span class="order-title"><strong>{{ tr(row.product.name, row.product.ar) }}</strong>
+            <span class="order-title">{{ thumbnail(row.recipe) }}<strong>{{ tr(row.product.name, row.product.ar) }}</strong>
               <small><bdi dir="ltr">{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }}</small>
             </span>
             <bdi dir="ltr" class="queue-date">{{ date(row.created) }}</bdi>
@@ -148,8 +149,8 @@
           'waitlisted':tr('Check availability','تحقق من التوفر') if row.marketplace else ''
         }.get(row.state) %}
         <li><a href="{{ url_for('order',order_id=row.id) }}">
-          <span class="commission-yarns" dir="ltr" aria-hidden="true">{% for yarn in row.recipe.palette %}<i class="yarn-{{ yarn }}"></i>{% endfor %}</span>
-          <span class="order-title"><strong>{{ tr(row.product.name,row.product.ar) }}</strong><small><bdi>{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }} · <bdi dir="ltr">{{ date(row.created) }}</bdi></small></span>
+          {{ thumbnail(row.recipe) }}
+          <span class="order-title"><strong>{{ tr(row.product.name,row.product.ar) }}</strong><small><bdi>{{ row.id[:8]|upper }}</bdi> · {{ tr(routes[row.route][0],routes[row.route][1]) }} · <bdi>{{ date(row.created) }}</bdi></small></span>
           <span class="order-phase">
             {% if row.fulfilment_issue %}<strong>{{ tr('Handover on hold','التسليم معلّق') }}</strong>
             {% else %}{{ commission_state(row.state, true) }}{% if action %}<strong>{{ action }}</strong>{% endif %}{% endif %}
@@ -167,11 +168,11 @@
       <div class="buyer-designs" id="designs">
         <section aria-labelledby="drafts-title">
           <h2 id="drafts-title">{{ tr('Autosaved drafts','المسودات المحفوظة تلقائياً') }}</h2>
-          {% for draft in drafts %}<a href="{{ url_for('studio', product=draft.product) }}"><strong>{{ tr(products[draft.product].name,products[draft.product].ar) }}</strong><span>{{ tr('Continue','تابع') }}</span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Your drafts will appear here.','ستظهر مسوداتك هنا.') }}</p>{% endfor %}
+          {% for draft in drafts %}<a href="{{ url_for('studio', product=draft.product) }}">{{ thumbnail(draft.recipe) }}<strong>{{ tr(products[draft.product].name,products[draft.product].ar) }}</strong><span>{{ tr('Continue','تابع') }}</span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Your drafts will appear here.','ستظهر مسوداتك هنا.') }}</p>{% endfor %}
         </section>
         <section aria-labelledby="saved-title">
           <h2 id="saved-title">{{ tr('Saved designs','التصاميم المحفوظة') }}</h2>
-          {% for design in saved %}<a href="{{ url_for('studio',design=design.id) }}"><strong>{{ tr(design.product.name,design.product.ar) }}</strong><span>{{ tr('Revision','الإصدار') }} <bdi dir="ltr">r{{ design.version }}</bdi></span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Use Save design in the studio to keep a revision here.','اختر حفظ التصميم في الاستوديو للاحتفاظ بإصدار هنا.') }}</p>{% endfor %}
+          {% for design in saved %}<a href="{{ url_for('studio',design=design.id) }}">{{ thumbnail(design.recipe) }}<strong>{{ tr(design.product.name,design.product.ar) }}</strong><span>{{ tr('Revision','الإصدار') }} <bdi dir="ltr">r{{ design.version }}</bdi></span>{{ icon('arrow',16) }}</a>{% else %}<p>{{ tr('Use Save design in the studio to keep a revision here.','اختر حفظ التصميم في الاستوديو للاحتفاظ بإصدار هنا.') }}</p>{% endfor %}
         </section>
       </div>
       {% endif %}

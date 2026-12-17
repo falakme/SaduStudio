@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components.html" import icon %}
+{% from 'components.html' import thumbnail with context %}
 {% block title %}{{ tr('Earnings','الأرباح') }} · Sadu Studio{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='weaver.css') }}">{% endblock %}
 {% block content %}
@@ -41,7 +42,7 @@
   </section>
   {% endif %}
   {% set earnings = earnings|rejectattr('offer_state','equalto','open')|list %}
-  {% if earnings %}<h2 class="weaver-section-title weaver-earning-heading">{{ tr('By order','حسب الطلب') }}</h2><ul class="weaver-earnings-list">{% for item in earnings %}<li><a href="{{ url_for('order', order_id=item.id) }}" class="weaver-earning-row"><span><strong>{{ tr(item.product.name,item.product.ar) }}</strong><small>{{ tr('Completed · Credited','مكتمل · مسجّل') if item.offer_state == 'complete' else tr('Expected','متوقع') }} · <bdi>{{ item.id[:8]|upper }}</bdi></small></span><b><bdi>{{ aed(item.payout) }}</bdi></b></a></li>{% endfor %}</ul>{% else %}<section class="weaver-empty"><span>{{ icon('logo',34) }}</span><h2>{{ tr('No earnings yet','لا توجد أرباح بعد') }}</h2><p>{{ tr('When you accept a request, its expected compensation will appear here.', 'عند قبولك طلباً، سيظهر المقابل المتوقع هنا.') }}</p><a class="weaver-primary" href="{{ url_for('seller') }}">{{ tr('View my work','عرض أعمالي') }}</a></section>{% endif %}
+  {% if earnings %}<h2 class="weaver-section-title weaver-earning-heading">{{ tr('By order','حسب الطلب') }}</h2><ul class="weaver-earnings-list">{% for item in earnings %}<li><a href="{{ url_for('order', order_id=item.id) }}" class="weaver-earning-row">{{ thumbnail(item.recipe) }}<span><strong>{{ tr(item.product.name,item.product.ar) }}</strong><small>{{ tr('Completed · Credited','مكتمل · مسجّل') if item.offer_state == 'complete' else tr('Expected','متوقع') }} · <bdi>{{ item.id[:8]|upper }}</bdi></small></span><b><bdi>{{ aed(item.payout) }}</bdi></b></a></li>{% endfor %}</ul>{% else %}<section class="weaver-empty"><span>{{ icon('logo',34) }}</span><h2>{{ tr('No earnings yet','لا توجد أرباح بعد') }}</h2><p>{{ tr('When you accept a request, its expected compensation will appear here.', 'عند قبولك طلباً، سيظهر المقابل المتوقع هنا.') }}</p><a class="weaver-primary" href="{{ url_for('seller') }}">{{ tr('View my work','عرض أعمالي') }}</a></section>{% endif %}
 
 </div>
 {% endblock %}

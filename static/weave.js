@@ -810,7 +810,7 @@
     const [x, y, w, h] = options.detail ? detailCrop(product, recipe, text) : [0, 0, 1, 1];
     const bounds = {x: x * photo.width, y: y * photo.height, width: w * photo.width, height: h * photo.height};
     const crop = previewCrop(bounds, recipe, options);
-    const scale = previewScale(crop, options.viewport, target.id === "weave");
+    const scale = previewScale(crop, options.viewport, target.id === "weave" || options.thumbnail);
     // Rasterize the yarn pattern densely enough to resolve edges after projection.
     const textureScale = map.model && product === "dress" ? 12 : Math.max(4, Math.min(8, Math.ceil(scale * 2)));
     // During a drag only the crop changes. Reuse the current yarn artwork

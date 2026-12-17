@@ -97,3 +97,11 @@
   </span>
 </span>
 {% endmacro %}
+
+{% macro thumbnail(recipe, variant='') -%}
+  {% if recipe %}
+    {% set product = products[recipe.product|default('bookmark')] %}
+    <span class="textile-thumb {{ variant }}" dir="ltr" data-textile='{{ recipe|tojson }}'
+          data-label="{{ tr(product.name, product.ar) }}" aria-hidden="true"></span>
+  {% endif %}
+{%- endmacro %}

@@ -48,3 +48,21 @@ Preload the locally served WOFF2 faces relevant to the page and language. The Ar
 - Keep role access on the server. Only Operations can switch workspace views. An offer, a revised quote, an approved amount and a simulated payment are distinct. Never treat a chat reply as approval. The public record excludes private lettering, and withdrawal replaces the design with a status message.
 
 See [art direction](ART-DIRECTION.md), [reference research](REFERENCES.md) and [visual QA](V2-QA.md).
+
+## Functional screens and textile summaries
+
+Keep the homepage editorial. Inside the application, use the title, section,
+body, label and support tokens from art-system.css through workspace.css.
+Use DM Sans in English and Noto Sans Arabic in Arabic. Align names and metadata
+to the reading edge. Keep textile projection independent of text direction.
+
+Use the thumbnail macro in components.html for order references. Load recipes
+in batches from authorized orders by their locked design and revision. Saved
+designs use their own latest revision and drafts use their own recipe.
+The browser projects nearby rows with the Studio renderer, reusing up to 24
+rendered recipes per page. If an asset fails, show the product name.
+
+Updates shows the latest status per order and groups messages by conversation.
+Keep the event history in the order detail and individual messages in the thread.
+
+[See bilingual workspace examples](textile-rows/README.md).

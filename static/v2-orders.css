@@ -7,7 +7,6 @@
   box-shadow: none;
   display: block;
 }
-.buyer-list-mast .role-mast-copy h1 { font-family: var(--serif); color: var(--wine); }
 .buyer-list-mast .role-mast-copy p { color: var(--muted); }
 .buyer-commission-list .role-columns-buyer { display:block; }
 .buyer-commission-list .buyer-list a {
@@ -18,9 +17,6 @@
 .buyer-list a:hover { background:var(--paper); }
 .buyer-list .order-title small { font-size:13px; }
 .buyer-list .order-title strong { font-size:17px; }
-.commission-yarns { display:flex; width:54px; height:48px; align-items:stretch; }
-.commission-yarns i { flex:1; box-shadow:inset 0 0 0 1px #34252a0c; }
-.commission-yarns i:first-child { flex:2; }
 .order-phase { font-size:14px; }
 .order-phase strong { display:block; color:var(--wine); }
 .buyer-commission-list .buyer-designs section {
@@ -61,7 +57,6 @@
 .commission-next h2 { scroll-margin-top:100px; }
 @media(max-width:600px) {
   .buyer-commission-list .buyer-list a { grid-template-columns:auto minmax(0,1fr) auto; gap:6px 12px; }
-  .commission-yarns { grid-row:1/3; width:36px; }
   .order-phase { grid-column:2; }
   .buyer-list a>svg { grid-row:1/3; grid-column:3; }
   .commission-steps .done::before { content:''; }

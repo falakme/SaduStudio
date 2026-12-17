@@ -181,7 +181,7 @@
   accent-color:var(--wine);
   flex:none;
 }
-.weaver-page .weaver-thumb.product-media {
+.weaver-page .weaver-thumb.textile-thumb {
   inline-size:98px;
   block-size:116px;
   flex-basis:98px;
@@ -223,7 +223,7 @@
   .craft-choices { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .craft-choices label { font-size:14px; gap:6px; padding:8px }
   .weaver-page :is(.weaver-work-link,.active-card) { grid-template-columns:85px minmax(0,1fr) }
-  .weaver-page .weaver-thumb.product-media { grid-row:span 2; inline-size:85px; block-size:128px }
+  .weaver-page .weaver-thumb.textile-thumb { grid-row:span 2; inline-size:85px; block-size:128px }
   .weaver-page .weaver-price { grid-column:2; display:flex; align-items:baseline; flex-wrap:wrap; gap:6px }
   .weaver-page .work-jumps { gap:0 12px }
   .weaver-page .weaver-earnings-total { padding:16px }

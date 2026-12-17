@@ -1,0 +1,134 @@
+/* Application roles share the type scale from art-system.css. Leave the
+   storefront's editorial typography and the physical textile direction alone. */
+#main {
+  --row-gap: clamp(10px, 1.3vw, 18px);
+  --row-pad: clamp(12px, 1.4vw, 18px);
+  --type-row: 600 16px/1.5 var(--sans);
+  font: var(--type-body);
+}
+#main h1, #main h1 > span:first-child {
+  font: var(--type-title);
+  letter-spacing: normal;
+  color: var(--text);
+  text-transform: none;
+}
+#main h2 { font: var(--type-section); letter-spacing: normal; color: var(--text); }
+#main :is(h3, .chat-person h2, .order-title strong, .weaver-earning-row strong, .weaver-work-copy strong, .conversation-copy strong) {
+  font: var(--type-row);
+  letter-spacing: normal;
+}
+#main :is(.button, .weaver-primary, .weaver-secondary, .field-label, .editor-label, .pill, .order-phase) {
+  font: var(--type-label);
+  letter-spacing: normal;
+}
+#main :is(.button, .weaver-primary, .weaver-secondary) { min-height: 44px; border-radius: 4px; }
+#main :is(.role-mast-copy, .settings-heading, .weaver-welcome, .market-reading) > p,
+#main :is(.role-empty, .weaver-empty, .message-placeholder, .message-nav) > p {
+  font: var(--type-body);
+  color: var(--muted);
+}
+#main :is(.order-title, .conversation-copy, .weaver-work-copy, .weaver-earning-row, .activity-entry, .chat-person) :is(small, p),
+#main :is(.queue-date, .chat-meta, .queue-count, .activity-date) {
+  color: var(--muted);
+  font: var(--type-support);
+  letter-spacing: normal;
+}
+#main .textile-thumb {
+  --size: 68px;
+  display: grid;
+  place-items: center;
+  inline-size: var(--size);
+  block-size: calc(var(--size) * 1.16);
+  flex: none;
+  padding: 2px;
+  overflow: hidden;
+  background: var(--paper);
+  border-radius: 3px;
+  line-height: 1;
+  box-sizing: border-box;
+}
+#main .textile-thumb canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+#main .textile-thumb.unavailable { font: var(--type-support); color: var(--muted); }
+#main .weaver-work-card .textile-thumb { --size: 88px; }
+#main .weaver-earning-row { grid-template-columns: auto minmax(0,1fr) auto; align-items: center; }
+#main .buyer-designs a { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; gap: 10px; align-items: center; }
+#main .operator-list .order-title { display:grid; grid-template-columns: auto minmax(0,1fr); align-items:center; column-gap:10px; }
+#main .operator-list .textile-thumb { --size: 50px; grid-row: span 2; }
+#main .operator-list .order-title strong { align-self:end; }
+#main .operator-list .order-title small { align-self:start; }
+#main .messages-page .message-nav { background: transparent; border: 0; }
+#main .message-nav h2 { padding: 0 0 14px; border-bottom: 2px solid var(--text); }
+#main .conversation-copy { display:grid; gap: 3px; min-width:0; flex:1; }
+#main .conversation-copy small { white-space:normal; overflow-wrap:anywhere; }
+#main .message-nav a, #main .weaver-earning-row, #main .buyer-list a,
+#main .activity-entry, #main .buyer-designs a {
+  padding: var(--row-pad) 6px;
+  gap: var(--row-gap);
+  border-block-start: 0;
+  border-block-end: 1px solid var(--line);
+  align-items: center;
+}
+#main .message-nav a { display:flex; }
+#main .message-nav a[aria-current] { background: var(--blush); }
+#main .chat-header .textile-thumb, #main .message-nav .textile-thumb { --size: 52px; }
+#main .summary-piece { display:flex; align-items:center; gap:12px; margin-block-end:12px; }
+#main .activity-entry {
+  width:100%;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  text-align:start;
+  background:transparent;
+  color:var(--text);
+}
+#main .activity-entry strong { font: var(--type-row); }
+#main .activity-entry small, #main .activity-date { display:block; }
+#main .activity-entry.unread { border-inline-start: 3px solid var(--wine); background:var(--paper); }
+#main :is(.activity-badge, .message-unread) { color:var(--wine); font:var(--type-label); }
+#main :is(.activity-entry, .buyer-list a, .message-nav a, .weaver-earning-row, .buyer-designs a):is(:hover,:focus-visible) {
+  background:var(--blush);
+}
+@media (max-width: 700px) {
+  #main .textile-thumb { --size: 58px; }
+  #main .weaver-work-card .textile-thumb { --size: 78px; }
+  #main .weaver-completed .textile-thumb { --size: 50px; }
+  #main .chat-header .textile-thumb { --size: 42px; }
+  #main .chat-header { padding: 10px; gap: 8px; }
+  #main .operator-list .textile-thumb { --size: 42px; }
+  #main .buyer-designs a { grid-template-columns:auto minmax(0,1fr) auto; }
+  #main .buyer-designs a > svg { display:none; }
+}
+
+/* The three lists share a reading width and the same title baseline. */
+:is(.page-messages, .page-orders, .page-notifications) #main :is(.messages-page, .buyer-commission-list, .market-reading) {
+  width: min(100%, 1080px);
+  max-width: none;
+  margin: clamp(26px,4vw,56px) auto 56px;
+  padding: 0;
+}
+#main :is(.buyer-list-mast, .messages-page .settings-heading) { margin:0 0 28px; padding:0; }
+#main :is(.market-reading, .buyer-list-mast, .settings-heading) h1 { margin:0; }
+#main :is(.buyer-list-mast .role-mast-copy, .settings-heading, .market-reading) > h1 + p { margin:8px 0 0; }
+.page-messages #main .messages-layout { display:block; }
+.page-messages #main .message-nav .textile-thumb { --size:68px; }
+.page-messages #main .message-nav a { padding-inline:6px; }
+.page-messages #main .message-nav h2 { padding-bottom:15px; }
+.page-notifications #main .market-activity-list { margin-top:28px; border-top:2px solid var(--text); }
+#main .buyer-list li { border:0; }
+#main .conversation-copy > strong, #main .chat-person h2 { text-align:start; }
+#main .activity-badge { white-space:nowrap; }
+#main :is(.activity-entry,.message-nav a) .textile-thumb { background:var(--paper); }
+@media(max-width:700px) {
+  .page-messages #main .message-nav .textile-thumb { --size:58px; }
+}
+
+@media (max-width: 600px) {
+  #main .buyer-list .textile-thumb { grid-row: 1/3; }
+}

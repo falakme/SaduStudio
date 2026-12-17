@@ -1,17 +1,20 @@
 {% extends 'base.html' %}
 {% from 'components.html' import icon %}
-{% block title %}{% if page == 'photo' %}{{ tr('Photo of the finished piece','صورة القطعة المكتملة') }}{% elif page == 'notifications' %}{{ tr('Notifications','التنبيهات') }}{% else %}{{ tr('Messages','الرسائل') }}{% endif %} · Sadu Studio{% endblock %}
+{% from 'components.html' import thumbnail with context %}
+{% block title %}{% if page == 'photo' %}{{ tr('Photo of the finished piece','صورة القطعة المكتملة') }}{% elif page == 'notifications' %}{{ tr('Updates','التنبيهات') }}{% else %}{{ tr('Messages','الرسائل') }}{% endif %} · Sadu Studio{% endblock %}
 {% block head %}
 {% if page == 'photo' %}
   {% if inspection_recipe %}
     <script id="inspection-design" type="application/json">{{ {'recipe':inspection_recipe,'colors':colors}|tojson }}</script>
-    <script src="{{ url_for('static', filename='weave.js') }}" defer></script>
   {% endif %}
   <script src="{{ url_for('static', filename='photo-upload.js') }}" defer></script>
 {% endif %}
 {% endblock %}
 {% block content %}
 <section class="market-reading">
+{% if page in ('support','photo') %}
+  <div class="summary-piece">{{ thumbnail(textiles.get(row.id)) }}<bdi>{{ row.id[:8]|upper }}</bdi></div>
+{% endif %}
 {% if page == "thread" %}
   <a href="{{ url_for('order', order_id=row.id) }}">{{ tr('Back to order','العودة إلى الطلب') }}</a>
   <h1>{{ tr('Order messages','رسائل الطلب') }}</h1>
@@ -93,7 +96,7 @@
   <ul class="market-activity-list support-queue">
     {% for case in cases %}
     <li>
-      <div class="support-queue-header"><span class="support-case-status{{ ' is-resolved' if case.resolved }}">{{ tr('Ticket','التذكرة') }} #{{ '%06d'|format(case.id) }} · {{ tr('Resolved','تم الحل') if case.resolved else tr('Awaiting support','بانتظار الدعم') }}</span><a href="{{ url_for('order', order_id=case.order_id) }}">{{ tr('Order','الطلب') }} <bdi>{{ case.order_id[:8]|upper }}</bdi> {{ icon('arrow',15) }}</a></div>
+      <div class="support-queue-header">{{ thumbnail(textiles.get(case.order_id)) }}<span class="support-case-status{{ ' is-resolved' if case.resolved }}">{{ tr('Ticket','التذكرة') }} #{{ '%06d'|format(case.id) }} · {{ tr('Resolved','تم الحل') if case.resolved else tr('Awaiting support','بانتظار الدعم') }}</span><a href="{{ url_for('order', order_id=case.order_id) }}">{{ tr('Order','الطلب') }} <bdi>{{ case.order_id[:8]|upper }}</bdi> {{ icon('arrow',15) }}</a></div>
       <p class="support-case-description" dir="auto">{{ case.description }}</p>
       <a class="support-conversation-link" href="{{ url_for('market.support_thread',case_id=case.id) }}">{{ tr('Open conversation','فتح المحادثة') }} {{ icon('arrow',15) }}</a>
       {% if not case.resolved %}
@@ -108,21 +111,22 @@
     {% endfor %}
   </ul>
 {% else %}
-  <h1>{{ tr('Notifications','التنبيهات') }}</h1>
+  <h1>{{ tr('Updates','التنبيهات') }}</h1>
+  <p>{{ tr('Latest status and messages for each order.', 'آخر المستجدات والرسائل لكل طلب.') }}</p>
   {% if entries %}
   <ul class="market-activity-list">
-    {% for kind, item, order, timestamp, label in entries %}
+    {% for kind, item, order, timestamp, label, unread in entries %}
     <li>
       <form method="post" action="{{ url_for('market.read_activity') }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="kind" value="{{ kind }}">
         <input type="hidden" name="item" value="{{ item }}">
         <input type="hidden" name="order" value="{{ order }}">
-        <button class="activity-entry{{ ' unread' if (kind,item) not in seen }}">
-          {{ icon('chat' if kind == 'message' else 'layers',19) }}
-          <strong>{{ tr(*label) }}<small>{{ tr('Order','الطلب') }} <bdi>{{ order[:8]|upper }}</bdi></small></strong>
-          <bdi>{{ date(timestamp) }}</bdi>
-          {% if (kind, item) not in seen %}<span>{{ tr('New','جديد') }}</span>{% endif %}
+        <button class="activity-entry{{ ' unread' if unread }}">
+          {{ thumbnail(textiles.get(order)) }}
+          {% set product = products[textiles[order].product|default('bookmark')] %}
+          <strong>{{ tr(*label) }}<small>{{ tr(product.name,product.ar) }} · <bdi>{{ order[:8]|upper }}</bdi></small><bdi class="activity-date">{{ date(timestamp) }}</bdi></strong>
+          {% if unread %}<span class="activity-badge">{{ tr('New','جديد') }}{% if unread > 1 %} · {{ unread }}{% endif %}</span>{% endif %}
         </button>
       </form>
     </li>

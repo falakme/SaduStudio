@@ -845,23 +845,24 @@ def orders():
     require("buyer")
     rows = db().execute("SELECT * FROM orders WHERE buyer = ? ORDER BY created DESC",
                         (session["buyer"],)).fetchall()
-    drafts = db().execute("""SELECT product FROM design_drafts
+    drafts = db().execute("""SELECT product, recipe FROM design_drafts
         WHERE workspace = ? AND scope = product ORDER BY updated DESC""", (session["buyer"],)).fetchall()
     saved = db().execute("""SELECT designs.id, revisions.version, revisions.recipe FROM designs
         JOIN revisions ON designs.id = revisions.design
         WHERE designs.buyer = ? AND revisions.version = (
             SELECT MAX(version) FROM revisions WHERE design = designs.id
         ) ORDER BY designs.rowid DESC""", (session["buyer"],)).fetchall()
-    saved = [{**row, "product": product_for(json.loads(row["recipe"]))} for row in saved]
+    drafts = [{**row, "recipe": json.loads(row["recipe"])} for row in drafts]
+    saved = [{**row, "recipe": json.loads(row["recipe"])} for row in saved]
+    for item in saved:
+        item["product"] = product_for(item["recipe"])
     return render_template("dashboard.html", page="orders", rows=with_products(rows), drafts=drafts, saved=saved)
 
 
 def with_products(rows):
-    result = []
-    for row in rows:
-        recipe = json.loads(s.revision(db(), row["design"], row["revision"])["recipe"])
-        result.append({**row, "product": product_for(recipe), "recipe": recipe})
-    return result
+    recipes = s.order_recipes(db(), [row["id"] for row in rows])
+    return [{**row, "product": product_for(recipes[row["id"]]), "recipe": recipes[row["id"]]}
+            for row in rows]
 
 
 def maker_profile():
@@ -886,6 +887,8 @@ def seller():
         JOIN offers ON offers.order_id = orders.id
         WHERE offers.maker = ? AND offers.state IN ('open', 'accepted', 'complete')
         ORDER BY orders.created DESC""", (maker["id"],)).fetchall()
+    if workspace:
+        rows = [row for row in rows if row["buyer"] == workspace]
     makers = (db().execute("SELECT * FROM workspace_makers WHERE workspace = ? ORDER BY id",
                            (workspace,)).fetchall() if workspace else [])
     return render_template("weaver_dashboard.html", page="maker", rows=with_products(rows), maker=maker, makers=makers,

@@ -57,6 +57,12 @@
   {% for sheet in styles.get(page, [] if public else ['maker'] if request.endpoint == 'work_order' else []) %}
   <link rel="stylesheet" href="{{ url_for('static', filename='v2-' ~ sheet ~ '.css') }}">
   {% endfor %}
+  {% if page in ['maker','maker_earnings','orders','operator','messages','thread','support-thread','support-queue','support','photo','notifications'] %}
+    <script id="thumbnail-colors" type="application/json">{{ colors|tojson }}</script>
+    <script src="{{ url_for('static',filename='weave.js') }}" defer></script>
+    <script src="{{ url_for('static',filename='thumbnails.js') }}" defer></script>
+  {% endif %}
+  {% if page != 'story' %}<link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">{% endif %}
 </head>
 <body class="page-{{ page|default('public') }} role-{{ role|default('public') }}">
   {% block opening %}{% endblock %}
